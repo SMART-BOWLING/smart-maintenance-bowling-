@@ -1,1 +1,722 @@
 
+
+*{box-sizing:border-box} :root{font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif;color:#172334;background:#eef1f5;--red:#dc143c;--navy:#25394d;--cell:46px;--lane:52px;--sum:86px} body{margin:0} .app{height:100vh;height:100dvh;display:flex;flex-direction:column;gap:12px;padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));overflow:hidden} header,.toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap} header{justify-content:space-between} .brand{display:flex;align-items:center;gap:10px}.brand img{width:38px;height:38px;object-fit:contain}.brand strong{font-size:19px;letter-spacing:.03em}.brand small{display:block;color:#687587;font-size:11px} .controls{display:flex;align-items:center;gap:6px;flex-wrap:wrap} button,input,select{font:inherit;color:inherit;border:1px solid #d6dde5;background:white;border-radius:8px;min-height:40px;padding:8px 12px} button{cursor:pointer} button:active{background:#e1e7ef} button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #557fa8} .toolbar{justify-content:space-between}.metric{font-size:12px;color:#687587}.metric strong{font-size:19px;color:#172334;margin-left:8px;font-variant-numeric:tabular-nums}.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:11px;color:#536174}.legend span{display:flex;align-items:center;gap:5px}.swatch{width:12px;height:12px;border-radius:3px;border:1px solid #d6dde5}.cycle{background:#25394d;color:white}.off{background:#fff0f2;color:#c3193b}.unknown{background:#e9edf2;color:#8793a2}.on{background:white}.viewport{flex:1;min-height:0;overflow:auto;background:white;border:1px solid #d6dde5;border-radius:12px;overscroll-behavior:contain;-webkit-overflow-scrolling:touch} table{border-collapse:separate;border-spacing:0;table-layout:fixed;width:max-content;min-width:100%;font-variant-numeric:tabular-nums} th,td{height:34px;min-width:var(--cell);width:var(--cell);text-align:center;border-right:1px solid #e0e5eb;border-bottom:1px solid #e0e5eb;font-size:12px;padding:0;white-space:nowrap} thead th{position:sticky;top:0;background:#f4f6f9;z-index:3;height:42px} thead button{border:0;background:transparent;padding:4px;min-height:36px;width:100%;font-size:11px} thead button small{display:block;color:#64748b} .lane,.sum{position:sticky;z-index:2;background:#f8fafc;font-weight:650}.lane{left:0;width:var(--lane);min-width:var(--lane);max-width:var(--lane);color:#fff;background:var(--red)}.sum{left:var(--lane);width:var(--sum);min-width:var(--sum);max-width:var(--sum);box-shadow:2px 0 4px #17233412} thead .lane,thead .sum{z-index:5;background:#25394d;color:white} td{cursor:pointer} td.mixed{background:var(--timeline);color:#172334} td.mixed span{background:#ffffffdf;border-radius:4px;padding:2px 4px;font-weight:700} .hourstart{border-left:2px solid #aab6c4} #status:empty{display:none} #status,#detail{font-size:12px;padding:8px 12px;border-radius:8px;background:#fff} #status.error{color:#b91c35;background:#fff0f2}  @media(max-width:600px){:root{--lane:40px;--sum:68px;--cell:44px}.app{gap:8px;padding:8px}.brand strong{font-size:16px}.brand img{width:30px;height:30px}.controls{width:100%}.controls input{flex:1;min-width:115px}.legend{gap:8px;font-size:10px} th,td{height:32px}.metric strong{font-size:16px}} @media(max-height:550px) and (orientation:landscape){.app{gap:5px;padding:5px max(8px,env(safe-area-inset-right)) 5px max(8px,env(safe-area-inset-left))}.brand small{display:none}.brand img{width:26px;height:26px}.brand strong{font-size:15px}button,input,select{min-height:32px;padding:4px 8px;font-size:12px}.toolbar{gap:5px}th,td{height:23px}thead th{height:32px}thead button{min-height:28px}.legend{font-size:10px}.metric strong{font-size:15px}} 
+.app{gap:6px;padding:6px} header{justify-content:flex-start} header .controls{width:100%;gap:4px;flex-wrap:wrap} header button,header input,header select{min-height:32px;padding:4px 8px;font-size:12px;border-radius:6px} header button{min-width:32px} header input{flex:0 1 auto;min-width:112px} header select{max-width:115px} @media(max-width:600px){.app{padding:4px;gap:4px} header .controls{gap:3px} header button,header input,header select{min-height:34px;padding:3px 5px;font-size:12px} header input{min-width:110px} } @media(orientation:landscape) and (max-height:550px){.app{padding:4px max(4px,env(safe-area-inset-right)) 4px max(4px,env(safe-area-inset-left))} header button,header input,header select{min-height:28px}}
+
+html,body{width:100%;height:100%;overflow:hidden;overscroll-behavior:none;position:fixed;inset:0;margin:0}
+.app{height:100vh;height:100dvh;overflow:hidden;overscroll-behavior:none;padding:max(4px,env(safe-area-inset-top)) max(4px,env(safe-area-inset-right)) max(4px,env(safe-area-inset-bottom)) max(4px,env(safe-area-inset-left));gap:4px}
+header,#status,#detail{flex:none} #status,#detail{padding:3px 6px;font-size:10px;line-height:1.2}
+.viewport{overflow-x:auto;overflow-y:hidden;overscroll-behavior:none;touch-action:pan-x;-webkit-overflow-scrolling:auto;min-height:0;flex:1}
+#table{height:100%;} #table th,#table td{height:auto;line-height:1; padding:0} #table thead tr{height:8%} #table tbody tr{height:6.57142857%} #table thead button{min-height:0;height:100%;padding:0 2px;line-height:1;font-size:clamp(8px,2.6dvh,11px)} #table thead button small{font-size:inherit} #table tbody th{font-size:clamp(8px,3dvh,12px)}
+@media(max-height:400px){header button,header input,header select{min-height:24px;padding:2px 5px;font-size:11px} .app{gap:2px} #table thead button small{display:inline;margin-left:2px}}
+
+/* Equal-height lanes, independent of native table row distribution. */
+#table{display:block;height:auto;min-width:100%;width:max-content}
+#table thead,#table tbody{display:block}
+#table thead tr,#table tbody tr{display:flex;height:var(--lane-height,20px);width:max-content;min-width:100%}
+#table thead tr{height:var(--heading-height,28px)}
+#table th,#table td{display:flex;align-items:center;justify-content:center;flex:0 0 var(--cell);height:100%;min-height:0;max-height:100%;overflow:hidden}
+#table .lane{flex-basis:var(--lane)} #table .sum{flex-basis:var(--sum)}
+#table thead button{display:block;overflow:hidden;max-height:100%}
+#table tbody th{font-size:min(12px,calc(var(--lane-height,20px) * .65))}
+
+.app{gap:4px;padding: calc(env(safe-area-inset-top, 0px) + 6px) max(4px,env(safe-area-inset-right)) max(4px,env(safe-area-inset-bottom)) max(4px,env(safe-area-inset-left))}
+header{order:3;flex:none} #status,#detail{order:2} .viewport{order:1}
+header .controls{display:flex;flex-wrap:nowrap;width:100%;gap:4px;align-items:center}
+header button,header input,header select{min-height:44px;height:44px;font-size:14px;padding:4px 8px;touch-action:manipulation}
+header button{min-width:44px;flex:0 0 44px} header input{flex:1;min-width:0;width:130px} header select{min-width:0;max-width:none;flex:1}
+@media(max-width:480px){header .controls{flex-wrap:wrap} header input{flex:1 1 100px} header select{flex:1 1 40%}}
+#table tbody th{font-size:clamp(5px,calc(var(--lane-height,20px) * .65),12px)}
+
+/* Fill available width without shrinking timeline cells below their minimum. */
+#table{width:max(100%,calc(var(--lane) + var(--sum) + var(--column-count,24) * var(--cell)))}
+#table thead tr,#table tbody tr{width:100%;min-width:0}
+#table th:not(.lane):not(.sum),#table td{flex:1 0 var(--cell);min-width:var(--cell)}
+/* Reliable mobile header taps; horizontal swipes remain native. */
+#table thead button{touch-action:pan-x;position:relative;pointer-events:auto;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#table thead button small{pointer-events:none}
+#table thead th[data-start]{touch-action:pan-x}
+
+/* Settings dialog, outside the scrolling table. */
+#settings{border:1px solid #d6dde5;border-radius:14px;padding:16px;width:min(380px,calc(100% - 24px));max-height:calc(100dvh - 24px);overflow:auto;color:#172334;background:#fff;box-shadow:0 12px 48px #17233440}
+#settings::backdrop{background:#17233466}
+.settings-title{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;font-weight:650}
+#settings .controls{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:8px;width:100%}
+#settings button,#settings input,#settings select{height:44px;min-height:44px;min-width:0;width:100%;font-size:14px;touch-action:manipulation}
+#settings label{grid-column:1/-1;display:grid;gap:4px;font-size:12px;color:#536174}
+#settings #refresh{grid-column:1/-1}
+#settingsClose{width:44px!important}
+#table thead #settingsOpen{display:flex;align-items:center;justify-content:center;width:100%;height:100%;border:0;border-radius:0;color:inherit;background:transparent;touch-action:manipulation;padding:0}
+#settingsOpen svg{width:18px;height:18px;max-height:85%;pointer-events:none}
+
+/* Settings: inline Lucide SVG icons, no CDN dependency. */
+#settings{padding:18px;border-radius:16px;max-height:calc(100dvh - 24px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));overscroll-behavior:contain;touch-action:pan-y}
+#settings .settings-title{font-size:18px;margin-bottom:14px}
+#settings .controls{grid-template-columns:minmax(0,1fr);gap:14px}
+#settings .ui-icon{width:20px;height:20px;flex:none;pointer-events:none}
+#settings .field-label{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:600;color:#536174}
+#settings .field-label .ui-icon{width:16px;height:16px}
+#settings .date-field,#settings label{display:grid;gap:6px;min-width:0}
+#settings .date-nav{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:6px}
+#settings button{display:flex;align-items:center;justify-content:center;gap:8px;padding:0 10px;border-radius:8px}
+#settings input,#settings select{font-size:16px;padding:0 10px;border-radius:8px;max-width:100%;margin:0}
+#settings input[type=date]{display:block;appearance:auto;-webkit-appearance:auto;text-align:center}
+#settings .select-wrap{position:relative;display:block;min-width:0}
+#settings select{appearance:none;-webkit-appearance:none;padding-right:36px}
+#settings .select-wrap>.ui-icon{position:absolute;right:12px;top:50%;transform:translateY(-50%);width:17px;height:17px;color:#536174}
+#settings #settingsClose{border:0;background:#f1f4f7}
+#settings #refresh{background:#25394d;color:white;border-color:#25394d;font-weight:600}
+@media(orientation:landscape) and (max-height:550px){#settings{width:min(560px,calc(100% - 32px));padding:12px 16px}#settings .settings-title{margin-bottom:8px}#settings .controls{grid-template-columns:1fr 1fr;gap:8px 12px}#settings .date-field{grid-column:1/-1}#settings label{grid-column:auto}#settings #refresh{grid-column:1/-1}}
+
+/* Responsive landscape stage, including the settings overlay. */
+#stage{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;container-type:size}
+#stage.rotated{inset:auto;left:50%;top:50%;width:var(--screen-h);height:var(--screen-w);transform:translate(-50%,-50%) rotate(90deg);transform-origin:center}
+#stage .app{height:100%;width:100%;padding:6px max(4px,env(safe-area-inset-right)) max(4px,env(safe-area-inset-bottom)) max(4px,env(safe-area-inset-left))}
+#stage.rotated .app{padding:max(6px,env(safe-area-inset-left)) max(4px,env(safe-area-inset-top)) max(4px,env(safe-area-inset-right)) max(4px,env(safe-area-inset-bottom))}
+#stage .viewport,#stage #table thead button,#stage #table thead th[data-start]{touch-action:auto}
+#settingsShade{position:absolute;inset:0;z-index:20;background:#17233466;display:none}
+#settingsShade.visible{display:block}
+#stage #settings{position:absolute;inset:0;margin:auto;z-index:21;width:min(400px,calc(100% - 24px));height:max-content;max-height:calc(100% - 20px);padding:14px;overflow:auto;overscroll-behavior:contain;touch-action:auto}
+#stage #settings .settings-title{font-size:17px;gap:8px;margin-bottom:10px}
+#stage #settings .controls{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+#stage #settings .date-field,#stage #settings label{min-width:0;grid-column:1/-1}
+#stage #settings .date-nav{grid-template-columns:44px minmax(0,1fr) 44px;gap:6px}
+#stage #settings button,#stage #settings input,#stage #settings select{box-sizing:border-box;height:44px;min-height:44px;min-width:0;max-width:100%;font-size:16px;line-height:normal;margin:0}
+#stage #settings input[type=date]{width:100%;padding:0 4px;text-align:center}
+#stage #settings input[type=date]::-webkit-date-and-time-value{text-align:center;min-width:0}
+#stage #settings .ui-icon{display:block;width:20px;height:20px;flex:0 0 20px;pointer-events:none}
+#stage #settings .field-label .ui-icon{width:16px;height:16px;flex-basis:16px}
+#stage #settings .select-wrap>.ui-icon{width:17px;height:17px}
+#stage #settings #refresh{grid-column:1/-1}
+#stage #settingsClose{flex:0 0 44px}
+@container (min-width:480px) and (max-height:550px){
+ #stage #settings{width:min(570px,calc(100% - 28px));padding:10px 14px}
+ #stage #settings .controls{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 12px}
+ #stage #settings label{grid-column:auto}
+ #stage #settings .date-field{grid-column:1/-1}
+ #stage #settings .settings-title{margin-bottom:6px}
+}
+#stage #table thead #settingsOpen svg{width:20px;height:20px;max-width:80%;max-height:85%;flex:none}
+
+/* Explicit viewport geometry; no percentage translation or intrinsic stage sizing. */
+html,body{position:static;width:100%;height:100%;margin:0;overflow:hidden}
+#stage,#stage.rotated{position:fixed;inset:auto;left:0;top:0;width:var(--stage-w,100vw);height:var(--stage-h,100dvh);transform:none;transform-origin:0 0;container-type:normal}
+#stage.rotated{transform:translateX(var(--screen-w)) rotate(90deg)}
+#stage .app,#stage.rotated .app{padding:6px 4px 4px;min-width:0;min-height:0}
+#stage .viewport{width:100%;min-width:0;max-width:100%;}
+#stage #settings{width:min(420px,calc(100% - 24px));max-width:calc(100% - 24px);max-height:calc(100% - 16px);height:auto;inset:50% auto auto 50%;transform:translate(-50%,-50%);margin:0;padding:12px;overflow:auto}
+#stage #settings .controls{width:100%;min-width:0;grid-template-columns:minmax(0,1fr);gap:10px}
+#stage #settings .date-nav{width:100%;min-width:0;grid-template-columns:44px minmax(0,1fr) 44px}
+#stage #settings .date-nav button{padding:0}
+#stage #settings .select-wrap,#stage #settings select{width:100%;min-width:0}
+#stage #settings select{padding:0 32px 0 10px}
+#stage #settings .select-wrap>.ui-icon{right:10px;flex:none}
+#stage #settings input[type=date]{min-inline-size:0;max-inline-size:100%;font-size:16px}
+#stage #settings input[type=date]::-webkit-datetime-edit{padding:0}
+#stage #settings .settings-title{margin-bottom:8px}
+#stage.wide-menu #settings{width:min(580px,calc(100% - 24px))}
+#stage.wide-menu #settings .controls{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 12px}
+#stage.wide-menu #settings label{grid-column:auto}
+#stage.wide-menu #settings .date-field{grid-column:1/-1}
+#stage #settings .field-label{line-height:1.25;white-space:normal}
+
+/* Compact controls, sized against the actual rotated stage. */
+#stage .app,#stage.rotated .app{padding:4px;}
+#stage #settings,#stage.wide-menu #settings{width:min(400px,calc(100% - 16px));padding:10px 12px;border-radius:12px;max-height:calc(100% - 16px)}
+#stage #settings .settings-title{font-size:16px;margin-bottom:6px;line-height:1.2}
+#stage #settings .controls{gap:7px 10px}
+#stage #settings .date-field,#stage #settings label{gap:4px}
+#stage #settings .field-label{font-size:12px;gap:5px}
+#stage #settings .date-nav{grid-template-columns:44px minmax(0,1fr) 44px;gap:5px}
+#stage #settings button,#stage #settings input,#stage #settings select{height:44px;min-height:44px;font-size:16px;border-radius:7px}
+#stage #settings #settingsClose{width:44px;flex:0 0 44px;padding:0}
+#stage #settings .ui-icon{width:18px;height:18px;flex:0 0 18px}
+#stage #settings .field-label .ui-icon{width:14px;height:14px;flex-basis:14px}
+#stage #settings .select-wrap>.ui-icon{width:16px;height:16px}
+#stage #settings #refresh{font-size:14px}
+#stage #settings :focus:not(:focus-visible){outline:none}
+
+/* Apple-inspired color and visual treatment only — original geometry unchanged. */
+:root {
+  font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", "Segoe UI", Arial, sans-serif;
+  color:#1d1d1f;
+  background:#f5f5f7;
+  --red:#f5f5f7;
+  --navy:#1d1d1f;
+  --accent:#0071e3;
+  --state-cycle:#79c99c;
+  --state-online:#ffffff;
+  --state-offline:#fbe1df;
+  --state-unknown:#ececef;
+  --soft-line:#e6e6ea;
+  color-scheme:light;
+}
+body { background:#f5f5f7 }
+.brand strong { color:#1d1d1f; letter-spacing:-.025em }
+.brand small,.metric,.legend { color:#747479 }
+.metric strong { color:#1d1d1f }
+button,input,select {
+  background:#f5f5f7;
+  color:#1d1d1f;
+  border-color:#e5e5e9;
+  border-radius:9px;
+}
+button:active { background:#e9e9ee }
+button:focus-visible,input:focus-visible,select:focus-visible { outline-color:var(--accent) }
+.viewport {
+  background:#fff;
+  border-color:#dfdfe4;
+  border-radius:10px;
+  box-shadow:0 1px 3px rgba(0,0,0,.04);
+  scrollbar-color:#c7c7cc transparent;
+}
+th,td { border-color:var(--soft-line); color:#1d1d1f }
+thead th { background:#f5f5f7; color:#55555b }
+thead button { background:transparent; color:#48484d }
+thead button small { color:var(--accent) }
+thead button:disabled { opacity:1 }
+.lane { background:#f5f5f7; color:#3a3a3c; font-weight:600 }
+.sum { background:#fafafa; color:#1d1d1f; box-shadow:2px 0 4px rgba(0,0,0,.035) }
+thead .lane,thead .sum { background:#eaeaec; color:#3a3a3c }
+.hourstart { border-left-color:#d1d1d6 }
+.cycle { background:var(--state-cycle); color:#1d1d1f }
+.on { background:var(--state-online) }
+.off { background:var(--state-offline); color:#a34540 }
+.unknown { background:var(--state-unknown); color:#8e8e93 }
+.swatch { border-color:#e0e0e5 }
+td.mixed {
+  background:var(--timeline);
+  color:#1d1d1f;
+}
+td.mixed span { background:#ffffffdf; border-radius:4px; }
+#status,#detail { color:#636366; background:#fff; border-radius:8px }
+#status.error { background:#fff1f0; color:#a93434 }
+#settingsShade { background:rgba(29,29,31,.28); backdrop-filter:blur(5px); -webkit-backdrop-filter:blur(5px) }
+#settings::backdrop { background:rgba(29,29,31,.28) }
+#stage #settings,#stage.wide-menu #settings {
+  background:#fff;
+  color:#1d1d1f;
+  border-color:#e5e5ea;
+  border-radius:16px;
+  box-shadow:0 16px 48px rgba(0,0,0,.17);
+}
+#stage #settings .settings-title { color:#1d1d1f; font-weight:650; letter-spacing:-.02em }
+#stage #settings .field-label { color:#6e6e73; font-weight:550 }
+#stage #settings button,#stage #settings input,#stage #settings select {
+  background:#f5f5f7;
+  color:#1d1d1f;
+  border-color:#e5e5ea;
+  border-radius:10px;
+}
+#stage #settings .date-nav button { color:var(--accent) }
+#stage #settings .select-wrap>.ui-icon { color:#8e8e93 }
+#stage #settings #settingsClose { background:#f1f1f4; color:#6e6e73; border-radius:50% }
+#stage #settings #refresh { background:var(--accent); color:#fff; border-color:var(--accent); font-weight:600 }
+#stage #settings #refresh:active { background:#005bb8 }
+#stage #settings button:not(#refresh):active { background:#e8e8ec }
+
+/* Settings rebuilt for the actual stage dimensions (including rotated phones). */
+#stage #settings, #stage.wide-menu #settings {
+  width:min(440px,calc(100% - 20px));
+  max-width:calc(100% - 20px);
+  max-height:calc(100% - 16px);
+  height:auto;
+  padding:14px;
+  box-sizing:border-box;
+  overflow-x:hidden;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  touch-action:auto;
+  -webkit-overflow-scrolling:touch;
+  scrollbar-width:thin;
+}
+#stage #settings[open] { display:block }
+#stage #settings [hidden] { display:none!important }
+#stage #settings .settings-title {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:10px;
+  margin:0 0 10px;
+  font-size:19px;
+  line-height:1.15;
+  min-width:0;
+}
+#stage #settings #settingsTitle { min-width:0; overflow-wrap:anywhere }
+#stage #settings #settingsClose {
+  flex:0 0 44px;
+  width:44px;
+  min-width:44px;
+  max-width:44px;
+  height:44px;
+  min-height:44px;
+  margin:0;
+}
+#stage #settings .menu-fields {
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  grid-auto-flow:row;
+  align-items:start;
+  gap:10px;
+  width:100%;
+  min-width:0;
+}
+#stage #settings .menu-fields > .menu-field {
+  display:grid;
+  grid-column:auto;
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows:auto 44px;
+  align-content:start;
+  gap:5px;
+  min-width:0;
+  width:100%;
+  margin:0;
+}
+#stage #settings .menu-fields > .menu-field.date-field { grid-column:1/-1 }
+#stage #settings .field-label {
+  min-width:0;
+  display:flex;
+  align-items:center;
+  gap:5px;
+  line-height:16px;
+  font-size:12px;
+  white-space:normal;
+}
+#stage #settings .date-nav {
+  display:grid;
+  grid-template-columns:44px minmax(0,1fr) 44px;
+  gap:6px;
+  width:100%;
+  min-width:0;
+  height:44px;
+}
+#stage #settings button,
+#stage #settings input,
+#stage #settings select {
+  box-sizing:border-box;
+  height:44px;
+  min-height:44px;
+  width:100%;
+  min-width:0;
+  max-width:100%;
+  margin:0;
+  font-size:16px;
+  line-height:normal;
+}
+#stage #settings button {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:7px;
+  padding:0 10px;
+  white-space:normal;
+}
+#stage #settings .date-nav > button {
+  width:44px;
+  height:44px;
+  padding:0;
+  flex:none;
+}
+#stage #settings .date-nav > input[type=date] {
+  display:block;
+  appearance:none;
+  -webkit-appearance:none;
+  width:100%;
+  min-width:0;
+  min-inline-size:0;
+  max-width:100%;
+  max-inline-size:100%;
+  overflow:hidden;
+  padding:0 5px;
+  text-align:center;
+  font-size:16px;
+}
+#stage #settings input[type=date]::-webkit-date-and-time-value {
+  display:block;
+  text-align:center;
+  min-width:0;
+  margin:0;
+}
+#stage #settings input[type=date]::-webkit-datetime-edit {
+  display:block;
+  min-width:0;
+  padding:0;
+  margin:0;
+}
+#stage #settings .select-wrap {
+  display:block;
+  position:relative;
+  min-width:0;
+  width:100%;
+  height:44px;
+}
+#stage #settings .select-wrap > select {
+  appearance:none;
+  -webkit-appearance:none;
+  display:block;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  padding:0 30px 0 10px;
+  width:100%;
+}
+#stage #settings .select-wrap > .ui-icon {
+  position:absolute;
+  pointer-events:none;
+  right:10px;
+  top:50%;
+  transform:translateY(-50%);
+}
+#stage #settings .menu-fields > .menu-actions {
+  grid-column:1/-1;
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:8px;
+  width:100%;
+  min-width:0;
+}
+#stage #settings #cyclePaletteOpen {
+  justify-content:space-between;
+  padding:0 12px;
+  font-size:14px;
+  font-weight:550;
+}
+#stage #settings .cycle-preview {
+  display:block;
+  flex:0 0 21px;
+  width:21px;
+  height:21px;
+  border-radius:50%;
+  background:var(--state-cycle);
+  border:1px solid #00000016;
+}
+#stage #settings #cyclePaletteOpen .palette-button-text {
+  flex:1 1 auto;
+  min-width:0;
+  text-align:left;
+  line-height:1.1;
+}
+#stage #settings #refresh {
+  grid-column:auto;
+  min-width:0;
+  font-size:14px;
+}
+#stage #settings .palette-panel {
+  display:grid;
+  gap:12px;
+  min-width:0;
+  width:100%;
+}
+#stage #settings .palette-grid {
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:7px;
+  width:100%;
+}
+#stage #settings .palette-swatch {
+  --swatch:#79c99c;
+  background:var(--swatch);
+  color:#1d1d1f;
+  border:2px solid transparent;
+  border-radius:10px;
+  padding:0;
+  position:relative;
+  box-shadow:inset 0 0 0 1px #00000010;
+}
+#stage #settings .palette-swatch:active {
+  background:var(--swatch);
+  filter:brightness(.94);
+}
+#stage #settings .palette-swatch[aria-pressed="true"] {
+  border-color:#1d1d1f;
+}
+#stage #settings .palette-swatch[aria-pressed="true"]::after {
+  content:"✓";
+  display:grid;
+  place-items:center;
+  width:20px;
+  height:20px;
+  border-radius:50%;
+  background:#ffffffd9;
+  color:#1d1d1f;
+  font-size:13px;
+  font-weight:700;
+}
+#stage #settings .custom-color-row {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) 70px;
+  align-items:center;
+  gap:8px;
+  background:#f5f5f7;
+  border:1px solid #e5e5ea;
+  border-radius:10px;
+  padding:5px 5px 5px 12px;
+  min-width:0;
+  width:100%;
+}
+#stage #settings .custom-color-row > .custom-color-text {
+  display:flex;
+  flex-direction:column;
+  gap:3px;
+  min-width:0;
+  color:#3a3a3c;
+  font-size:14px;
+}
+#stage #settings #cycleHex { font-size:11px;color:#6e6e73;font-variant-numeric:tabular-nums }
+#stage #settings #cycleColorPicker {
+  width:70px;
+  min-width:0;
+  height:44px;
+  padding:3px;
+  border-radius:8px;
+  border:1px solid #dcdce2;
+  cursor:pointer;
+}
+#stage #settings #cycleColorPicker::-webkit-color-swatch-wrapper { padding:0 }
+#stage #settings #cycleColorPicker::-webkit-color-swatch { border:0; border-radius:5px }
+#stage #settings #cycleColorPicker::-moz-color-swatch { border:0; border-radius:5px }
+#stage #settings #cyclePaletteDone {
+  background:var(--accent);
+  border-color:var(--accent);
+  color:white;
+  font-weight:600;
+  font-size:14px;
+}
+#stage.wide-menu #settings {
+  width:min(560px,calc(100% - 20px));
+  padding:12px 14px;
+}
+#stage.wide-menu #settings .menu-fields {
+  grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+  gap:9px 12px;
+}
+#stage.wide-menu #settings .menu-fields > .menu-actions { grid-template-columns:minmax(0,1fr) minmax(0,1fr) }
+#stage.wide-menu #settings .palette-grid { grid-template-columns:repeat(8,minmax(0,1fr)) }
+#stage.wide-menu #settings .palette-panel { gap:9px }
+
+
+/* A fixed-width visual date label avoids clipped native iOS date text.
+   The underlying native date input still opens the system calendar. */
+#stage #settings .date-display {
+  position:relative;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  min-width:0;
+  width:100%;
+  height:44px;
+  overflow:hidden;
+  border:1px solid #e5e5ea;
+  border-radius:10px;
+  background:#f5f5f7;
+  color:#1d1d1f;
+}
+#stage #settings .date-display:focus-within { outline:2px solid var(--accent); outline-offset:-2px }
+#stage #settings #dateText {
+  display:block;
+  min-width:0;
+  padding:0 3px;
+  text-align:center;
+  font-size:15px;
+  font-weight:550;
+  font-variant-numeric:tabular-nums;
+  line-height:1.2;
+  white-space:nowrap;
+  pointer-events:none;
+}
+#stage #settings .date-display > input#date {
+  position:absolute;
+  inset:0;
+  display:block;
+  width:100%;
+  height:100%;
+  min-height:0;
+  min-width:0;
+  max-width:100%;
+  padding:0;
+  margin:0;
+  border:0;
+  opacity:0;
+  cursor:pointer;
+  touch-action:manipulation;
+}
+#stage #settings .date-display > input#date::-webkit-calendar-picker-indicator {
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  padding:0;
+  margin:0;
+  opacity:0;
+  cursor:pointer;
+}
+
+/* Every picker is inside the rotated stage — no OS calendar, select or color sheets. */
+#stage #settings .settings-title { min-height:44px }
+#stage #settings #settingsTitle { flex:1 1 auto; min-width:0 }
+#stage #settings #menuBack {
+  width:44px; min-width:44px; max-width:44px; flex:0 0 44px;
+  height:44px; min-height:44px; padding:0; border-radius:50%; color:var(--accent);
+}
+#stage #settings #dateOpen {
+  display:flex; align-items:center; justify-content:center;
+  height:44px; padding:0 5px; min-width:0; border-radius:10px;
+}
+#stage #settings .menu-select {
+  display:flex; align-items:center; justify-content:space-between;
+  height:44px; width:100%; min-width:0; padding:0 10px; text-align:left;
+  font-size:16px; font-weight:450;
+}
+#stage #settings .menu-select > span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+#stage #settings .menu-select > .ui-icon { color:#8e8e93; flex:0 0 16px; width:16px; height:16px }
+#stage #settings .picker-panel { display:grid; width:100%; min-width:0; gap:9px }
+#stage #settings .calendar-month {
+  display:grid; grid-template-columns:44px minmax(0,1fr) 44px; gap:8px; align-items:center;
+}
+#stage #settings .calendar-month > button { padding:0; color:var(--accent); font-size:23px }
+#stage #settings #calendarMonthText {
+  text-align:center; font-size:16px; font-weight:600; text-transform:capitalize; min-width:0;
+}
+#stage #settings .calendar-weekdays,
+#stage #settings #calendarDays { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:4px }
+#stage #settings .calendar-weekdays span { text-align:center; font-size:11px; color:#8e8e93; font-weight:550; line-height:16px }
+#stage #settings .calendar-day {
+  width:100%; min-width:0; height:37px; min-height:37px; padding:0;
+  border-radius:8px; border:1px solid transparent; font-size:14px;
+  background:#f5f5f7; font-variant-numeric:tabular-nums;
+}
+#stage #settings .calendar-day[data-today="true"] { color:var(--accent); border-color:#0071e340; font-weight:650 }
+#stage #settings .calendar-day[aria-pressed="true"],
+#stage #settings .picker-option[aria-pressed="true"] {
+  background:var(--accent); border-color:var(--accent); color:white; font-weight:600;
+}
+#stage #settings #calendarToday { background:#eaf3ff; color:var(--accent); font-weight:600; font-size:14px }
+#stage #settings .option-grid { display:grid; grid-template-columns:minmax(0,1fr); gap:7px; width:100%; min-width:0 }
+#stage #settings .option-grid.time-grid { grid-template-columns:repeat(4,minmax(0,1fr)) }
+#stage #settings .picker-option { font-size:14px; font-variant-numeric:tabular-nums; white-space:nowrap; padding:0 4px; }
+#stage #settings .custom-color-controls {
+  display:grid; gap:7px; min-width:0; padding:9px 10px; border:1px solid #e5e5ea;
+  border-radius:11px; background:#f5f5f7;
+}
+#stage #settings .custom-color-heading {
+  display:flex; align-items:center; gap:8px; font-size:13px; color:#3a3a3c;
+}
+#stage #settings .custom-color-heading .cycle-preview { width:22px; height:22px; flex-basis:22px }
+#stage #settings .custom-color-heading #cycleHex { margin-left:auto; font-size:12px; color:#6e6e73 }
+#stage #settings .color-slider-row {
+  display:grid; grid-template-columns:86px minmax(0,1fr) 38px; grid-column:auto; align-items:center;
+  gap:7px; min-width:0; margin:0; font-size:11px; color:#55555b;
+}
+#stage #settings .color-slider-row > span { min-width:0; font-weight:550 }
+#stage #settings .color-slider-row > output { text-align:right; font-size:10px; font-variant-numeric:tabular-nums }
+#stage #settings .color-slider-row input[type=range] {
+  appearance:none; -webkit-appearance:none; display:block; height:26px; min-height:26px; min-width:0;
+  width:100%; border:0; background:transparent; margin:0; padding:0; cursor:pointer; touch-action:none;
+}
+#stage #settings input[type=range]::-webkit-slider-runnable-track {
+  height:8px; border-radius:10px; background:var(--slider-track,#d8d8df);
+}
+#stage #settings input[type=range]::-webkit-slider-thumb {
+  appearance:none; -webkit-appearance:none; width:22px; height:22px; border:1px solid #d2d2d7;
+  border-radius:50%; margin-top:-7px; background:#fff; box-shadow:0 1px 3px #0002;
+}
+#stage #settings input[type=range]::-moz-range-track {
+  height:8px; border-radius:10px; background:var(--slider-track,#d8d8df);
+}
+#stage #settings input[type=range]::-moz-range-thumb {
+  width:20px; height:20px; border:1px solid #d2d2d7; border-radius:50%;
+  background:#fff; box-shadow:0 1px 3px #0002;
+}
+#stage #settings #cycleHue { --slider-track:linear-gradient(to right,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00) }
+#stage.wide-menu #settings .calendar-day { height:29px; min-height:29px; font-size:13px }
+#stage.wide-menu #settings .calendar-month > button { height:36px; min-height:36px }
+#stage.wide-menu #settings #calendarToday { height:36px; min-height:36px }
+#stage.wide-menu #settings .picker-panel { gap:6px }
+#stage.wide-menu #settings .option-grid.time-grid { grid-template-columns:repeat(6,minmax(0,1fr)) }
+#stage.wide-menu #settings .custom-color-controls { padding:7px 10px; gap:4px }
+#stage.wide-menu #settings .color-slider-row input[type=range] { height:24px; min-height:24px }
+
+
+/* Date occupies the entire center track; only the arrow buttons are square. */
+#stage #settings .date-nav { grid-template-columns:44px minmax(0,1fr) 44px; grid-template-rows:44px }
+#stage #settings .date-nav > #prev { grid-column:1; grid-row:1; width:44px }
+#stage #settings .date-nav > #next { grid-column:3; grid-row:1; width:44px }
+#stage #settings .date-nav > #dateOpen {
+  grid-column:2; grid-row:1; justify-self:stretch;
+  width:100%; min-width:0; max-width:100%; height:44px; min-height:44px;
+  padding:0 6px;
+}
+#stage #settings #dateText { font-size:16px; font-weight:600 }
+/* Tap the former "Время" header to open the same calendar; no extra columns. */
+#stage #table thead #tableDateOpen {
+  display:flex; align-items:center; justify-content:center;
+  width:100%; height:100%; min-width:0; min-height:0; max-height:100%;
+  border:0; border-radius:0; padding:0 2px;
+  background:transparent; color:var(--accent);
+  font-size:clamp(9px,2.9dvh,12px); font-weight:650;
+  font-variant-numeric:tabular-nums; white-space:nowrap;
+  line-height:1; touch-action:manipulation;
+}
+#stage #table thead #tableDateOpen:active { background:#e3edfa }
+
+
+#stage #table thead button small.collapse-mark {
+  color:#d63b42;
+  font-weight:700;
+}
+
+
+#stage #settings .settings-heading {
+  display:flex; flex-direction:column; justify-content:center;
+  gap:3px; flex:1 1 auto; min-width:0;
+}
+#stage #settings .club-name {
+  color:#6e6e73; font-size:10px; line-height:1;
+  letter-spacing:.085em; font-weight:700;
+  white-space:nowrap;
+}
+#stage #settings #scaleOptions {
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:8px;
+}
+#stage.wide-menu #settings #scaleOptions { grid-template-columns:repeat(3,minmax(0,1fr)) }
+
+
+/* Authentication is shown outside the rotating monitoring stage. */
+#stage[hidden],#authGate[hidden]{display:none!important}
+#authGate{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;overflow:auto;padding:24px;background:#f5f5f7;overscroll-behavior:contain}
+#authForm{width:min(100%,360px);margin:auto;padding:28px;border:1px solid #e5e5ea;border-radius:22px;background:#fff;box-shadow:0 12px 36px rgba(0,0,0,.07);display:grid;gap:14px}
+#authForm h1{margin:0 0 8px;color:#1d1d1f;font-size:25px;letter-spacing:-.04em;font-weight:700}
+#authForm label{display:grid;gap:6px;font-size:13px;font-weight:550;color:#636366}
+#authForm input{min-width:0;width:100%;min-height:48px;padding:12px 14px;font-size:16px;border:1px solid #e5e5ea;border-radius:11px;background:#f5f5f7}
+#authForm input:focus{outline:2px solid #0071e3;outline-offset:1px}
+#loginButton{min-height:48px;margin-top:4px;background:var(--accent);border:0;color:#fff;font-size:15px;font-weight:650;border-radius:11px}
+#loginButton:disabled{opacity:.55;cursor:wait}
+#loginStatus{font-size:13px;color:#636366;line-height:1.35}
+#loginStatus:empty{display:none}
+#loginStatus.error{color:#b52a35}
+#stage #settings .club-switch{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:3px;padding:3px;background:#f1f1f4;border-radius:10px}
+#stage #settings .club-switch button{height:37px;min-height:37px;border:0;border-radius:8px;background:transparent;font-size:12px;font-weight:650;letter-spacing:.015em}
+#stage #settings .club-switch[hidden],#stage #settings .club-switch button[hidden]{display:none!important}
+#stage #settings .club-switch button[aria-pressed="true"]{background:#fff;color:var(--accent);box-shadow:0 1px 4px #00000015}
+#stage #settings .account-row{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:3px;border-top:1px solid #efeff2}
+#stage #settings #accountName{min-width:0;max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#6e6e73;font-size:12px}
+#stage #settings #logoutButton{width:auto;height:36px;min-height:36px;padding:0 15px;background:transparent;color:#b52a35;border:0;font-size:13px;font-weight:600}
+
+/* Reserve the cell information line even before any cell is selected. */
+#detail,#detail:empty{
+  display:block;
+  flex:0 0 22px;
+  height:22px;
+  min-height:22px;
+  max-height:22px;
+  padding:3px 6px;
+  font-size:10px;
+  line-height:16px;
+  white-space:nowrap;
+  overflow-x:auto;
+  overflow-y:hidden;
+  scrollbar-width:none;
+}
+#detail::-webkit-scrollbar{display:none}
+
+:root{font-family:Roboto,Arial,sans-serif;--accent:#1a73e8;background:#f7f8fa}body{background:#f7f8fa}#stage .viewport{overflow:auto;touch-action:auto}#stage #settings .club-switch,#stage #settings .account-row{display:none!important}#table thead{position:sticky;top:0;z-index:6}#authGate{padding:12px}#authForm{padding:20px}#stage .app{padding:6px}#stage #settings .club-name{display:none}
