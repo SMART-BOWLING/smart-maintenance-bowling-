@@ -1,5 +1,4 @@
 
-
 const URL_BASE='https://gntmfiuqvjyfhgjrqxim.supabase.co', KEY='sb_publishable_KQoT4zIA2JnrmUBaCJ15Qw_teZx82cd';
 const $=id=>document.getElementById(id), date=$('date'), table=$('table'), viewport=$('viewport');
 // Public project key only. Passwords are verified by Supabase Auth.
@@ -516,3 +515,5 @@ restoreLogin();
 setInterval(()=>{if(authReady&&date.value===kyiv(new Date()).slice(0,10))load();},300000);
 
 window.gameAccount=()=>({login:authReady?authSession?.login:null,active:authReady?activeClub:null,clubs:authReady?allowedClubs.map(id=>({id,name:CLUBS[id].name})):[]});window.gameSelectClub=selectClub;window.gameLogout=signOut;
+window.gameAuthState=()=>({ready:authReady,busy:$('loginButton').disabled,message:$('loginStatus').textContent,error:$('loginStatus').classList.contains('error')});
+window.gameSignIn=async(login,password)=>{if($('loginButton').disabled||authReady)return; $('loginName').value=login;$('loginPassword').value=password;try{await signIn({preventDefault(){}});}finally{$('loginPassword').value='';}};
