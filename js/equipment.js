@@ -62,7 +62,7 @@ function photo(item,large=false){const e=node('div','eq-photo'+(large?' eq-photo
  try{const url=new URL(String(item.photo_path||''));if(url.protocol==='https:'){const img=node('img');img.alt=item.name||'Оборудование';img.referrerPolicy='no-referrer';img.loading='lazy';const b=node('button','eq-photo-open');b.type='button';b.setAttribute('aria-label','Открыть фото: '+img.alt);b.title='Открыть фото';b.onclick=event=>{event.stopPropagation();showPhotoViewer(url.href,img.alt)};img.onload=()=>{b.append(img);e.replaceChildren(b)};img.onerror=()=>{};img.src=url.href}}catch{}
  return e;
 }
-function wrap(){closeEditor();closePhotoViewer();const w=node('div','eq-wrap');host.replaceChildren(w);return w}
+function wrap(list=false){closeEditor();closePhotoViewer();host.classList.toggle('eq-listing',list);const w=node('div',list?'eq-wrap eq-list-wrap':'eq-wrap');host.replaceChildren(w);return w}
 function backToList(){cancelLoad();selected=null;loadList();host.scrollTop=0}
 function topAction(label,name,fn,tone,loading){const b=action(label,name,fn,'smb-header-action eq-top-action eq-tone-'+tone);b.disabled=loading;return b}
 function closeSearch(){searchOpen=false;searchText='';setTopBar(null);drawSearch?.()}
@@ -91,12 +91,12 @@ function listCard(item){
  card.onclick=e=>{if(!e.target.closest('button'))openDetail(item)};return card
 }
 function renderList(){
- const w=wrap();setTopBar();const count=node('div','eq-count eq-search-count');w.append(count);const grid=node('div','eq-grid');w.append(grid);
+ const w=wrap(true);setTopBar();const count=node('div','eq-count eq-search-count');w.append(count);const grid=node('div','eq-grid');w.append(grid);
  function draw(){grid.replaceChildren();const q=searchText.trim().toLocaleLowerCase();const filtered=items.filter(x=>String(x.name||'').toLocaleLowerCase().includes(q)||String(x.equipment_id||'').toLocaleLowerCase().includes(q));count.hidden=!searchOpen;count.textContent=filtered.length+' из '+items.length;if(!filtered.length){grid.append(stateCard(q?'Ничего не найдено':'Техника не добавлена',q?'Попробуйте другой запрос.':'В выбранном клубе пока нет оборудования.'));return}for(const item of filtered)grid.append(listCard(item))}
  drawSearch=draw;draw();
 }
 async function loadList(){
- if(!visible||!club)return;selected=null;drawSearch=null;const req=beginLoad(),w=wrap();setTopBar(null,true);w.append(stateCard('Загрузка оборудования…',''));
+ if(!visible||!club)return;selected=null;drawSearch=null;const req=beginLoad(),w=wrap(true);setTopBar(null,true);w.append(stateCard('Загрузка оборудования…',''));
  try{const data=await readRows('equipment',{select:'equipment_id,bowling_center,name,photo_path',bowling_center:'eq.'+club.name,order:'name.asc,equipment_id.asc'},req.signal);if(!current(req))return;items=data;renderList();host.scrollTop=0}
  catch(e){if(current(req)){w.replaceChildren();setTopBar();w.append(stateCard('Не удалось загрузить оборудование',e.message))}}
 }
