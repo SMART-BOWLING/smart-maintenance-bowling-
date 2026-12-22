@@ -49,6 +49,7 @@ function loginStatus(text='',error=false){
   $('loginStatus').classList.toggle('error',error);
 }
 function setLoginBusy(busy){
+  document.body.classList.toggle('login-loading',Boolean(busy)&&window.parent===window);
   $('loginButton').disabled=busy;
   $('loginName').disabled=busy;
   $('loginPassword').disabled=busy;
@@ -150,7 +151,7 @@ function showMonitor(){
 async function restoreLogin(){
   authSession=savedSession();
   if(!authSession)return;
-  setLoginBusy(true);loginStatus('Проверка сеанса…');
+  setLoginBusy(true);loginStatus();
   const epoch=authEpoch;
   try{
     const role=await checkMonitoringAccess();
@@ -166,7 +167,7 @@ async function signIn(e){
   e.preventDefault();
   const login=$('loginName').value.trim().toLowerCase(),password=$('loginPassword').value;
   if(!/^[a-z0-9][a-z0-9_-]{0,39}$/.test(login)||!password){loginStatus('Введите логин и пароль.',true);return}
-  setLoginBusy(true);loginStatus('Вход…');
+  setLoginBusy(true);loginStatus();
   let signedIn=false;const epoch=++authEpoch;
   try{
     const data=await authRequest('token?grant_type=password',{email:loginEmail(login),password});
@@ -469,7 +470,7 @@ async function load(){
     rows=deviceIds.map(()=>({states:new Uint8Array(1440),count:null,active:0}));
     render();
   }
-  $('detail').textContent='';status('Загрузка…');
+  $('detail').textContent='';status();
   try{
     const role=await checkMonitoringAccess(signal);
     if(id!==seq||!authReady)return;

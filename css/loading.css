@@ -1,0 +1,10 @@
+/* One text-free matte loading treatment shared by every SMB section. */
+:root{--smb-loading-tint:rgba(247,248,250,.56);--smb-loading-blur:6px}
+body::after{content:"";position:fixed;inset:0;z-index:1000;pointer-events:none;opacity:0;background:var(--smb-loading-tint);backdrop-filter:blur(var(--smb-loading-blur));-webkit-backdrop-filter:blur(var(--smb-loading-blur));transition:opacity .18s ease}
+body:is(.page-loading,.auth-checking,.equipment-loading,.parts-loading,.videos-loading,.notebook-loading,.busy,.scheme-image-loading,.search-loading,.marker-loading,.standalone-loading,.login-loading,.settings-active.settings-loading)::after{opacity:1!important;background:var(--smb-loading-tint)!important;backdrop-filter:blur(var(--smb-loading-blur))!important;-webkit-backdrop-filter:blur(var(--smb-loading-blur))!important}
+body:is(.auth-checking,.login-loading,.busy,.marker-loading,.scheme-image-loading,.notebook-loading)::after{pointer-events:auto}
+body.auth-checking .app{pointer-events:none}
+body.busy .app,body.busy #content{filter:none!important;opacity:1!important}
+body.search-loading::after{pointer-events:none}
+.eq-dialog[aria-busy="true"]::after,.note-dialog-busy::after{content:"";position:absolute;inset:0;z-index:10;pointer-events:auto;background:var(--smb-loading-tint);backdrop-filter:blur(var(--smb-loading-blur));-webkit-backdrop-filter:blur(var(--smb-loading-blur))}
+@media(prefers-reduced-motion:reduce){body::after{transition:none}}

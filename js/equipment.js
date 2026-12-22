@@ -28,9 +28,10 @@ function amountValue(v){return v===null||v===undefined||v===''?null:Number.isFin
 function amountText(v){const n=amountValue(v);return n===null?'Не указана':amountFmt.format(n)}
 function dateText(value){if(!value)return 'Дата не указана';const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(value));return m?m[3]+'.'+m[2]+'.'+m[1]:String(value)}
 let visible=false,signature='',state=null,club=null,items=[],aborter=null,serial=0,selected=null,searchText='',searchOpen=false,drawSearch=null,dialog=null,photoViewer=null,listLoading=false;
-function cancelLoad(){serial++;aborter?.abort();aborter=null}
+function matte(on){document.body.classList.toggle('equipment-loading',Boolean(on))}
+function cancelLoad(){serial++;aborter?.abort();aborter=null;matte(false)}
 function closeEditor(){if(dialog){if(dialog.open)dialog.close();dialog.remove();dialog=null}}
-function beginLoad(){cancelLoad();aborter=new AbortController();return {id:serial,signal:aborter.signal}}
+function beginLoad(){cancelLoad();aborter=new AbortController();matte(true);return {id:serial,signal:aborter.signal}}
 function current(req){return visible&&req.id===serial&&!req.signal.aborted}
 async function readRows(table,params,signal){
  const api=document.getElementById('gameFrame').contentWindow;
@@ -96,9 +97,10 @@ function renderList(){
  drawSearch=draw;draw();
 }
 async function loadList(){
- if(!visible||!club)return;selected=null;listLoading=true;drawSearch=null;const req=beginLoad(),w=wrap(true);setTopBar(null,true);w.append(stateCard('Загрузка оборудования…',''));
+ if(!visible||!club)return;selected=null;listLoading=true;drawSearch=null;const req=beginLoad();setTopBar(null,true);
  try{const data=await readRows('equipment',{select:'equipment_id,bowling_center,name,photo_path',bowling_center:'eq.'+club.name,order:'name.asc,equipment_id.asc'},req.signal);if(!current(req))return;listLoading=false;items=data;renderList();host.scrollTop=0}
- catch(e){if(current(req)){listLoading=false;w.replaceChildren();setTopBar();w.append(stateCard('Не удалось загрузить оборудование',e.message))}}
+ catch(e){if(current(req)){listLoading=false;const w=wrap(true);setTopBar();w.append(stateCard('Не удалось загрузить оборудование',e.message))}}
+ finally{if(current(req))matte(false)}
 }
 function detailHeader(w,item,loading=false){
  setTopBar(item,loading);const head=node('div','eq-detail-head'),info=node('div','eq-card-info');info.append(node('h1','',item.name||'Без названия'),node('span','eq-card-club',item.bowling_center||''),copyId(item.equipment_id));head.append(photo(item,true),info);w.append(head)
@@ -120,9 +122,10 @@ function renderWorks(w,item,works){
 }
 async function openDetail(item){
  if(!visible||!club||item.bowling_center!==club.name)return;
- selected=item;searchOpen=false;searchText='';drawSearch=null;const req=beginLoad(),w=wrap();detailHeader(w,item,true);w.append(stateCard('Загрузка истории…',''));host.scrollTop=0;
+ selected=item;searchOpen=false;searchText='';drawSearch=null;const req=beginLoad(),w=wrap();detailHeader(w,item,true);host.scrollTop=0;
  try{const works=await readRows('equipment_works',{select:'work_id,equipment_id,bowling_center,description,phone,amount,work_date',equipment_id:'eq.'+item.equipment_id,bowling_center:'eq.'+club.name,order:'work_date.desc,work_id.asc'},req.signal);if(!current(req))return;w.replaceChildren();detailHeader(w,item);renderWorks(w,item,works)}
  catch(e){if(!current(req))return;w.replaceChildren();detailHeader(w,item);w.append(stateCard('Не удалось загрузить историю',e.message))}
+ finally{if(current(req))matte(false)}
 }
 async function writeRow(table,method,id,values,clubName,equipmentId){
  if(!['equipment','equipment_works'].includes(table)||!['POST','PATCH'].includes(method)||!clubName)throw Error('Недопустимая операция');
@@ -147,10 +150,10 @@ function editDialog(title,fields,save){
  for(const f of fields){const label=node('label','eq-form-label');label.append(node('span','',f.label));const input=node(f.type==='textarea'?'textarea':'input');if(f.type!=='textarea')input.type=f.type||'text';if(f.required)input.required=true;if(f.step)input.step=f.step;if(f.max)input.maxLength=f.max;if(f.placeholder)input.placeholder=f.placeholder;input.value=String(f.value??'');inputMap[f.key]=input;label.append(input);box.append(label)}
  const msg=node('p','eq-form-status');msg.setAttribute('role','status');box.append(msg);const row=node('div','eq-dialog-actions');const cancel=action('Отмена',null,()=>{if(!pending)closeEditor()}),submit=node('button','eq-button eq-primary','Сохранить');submit.type='submit';row.append(cancel,submit);box.append(row);modal.append(box);host.append(modal);
  modal.addEventListener('cancel',e=>{e.preventDefault();if(!pending)closeEditor()});
- box.onsubmit=async e=>{e.preventDefault();if(pending||origin!==signature||dialog!==modal)return;const values=Object.fromEntries(Object.entries(inputMap).map(([k,v])=>[k,String(v.value??'').trim()]));pending=true;for(const el of box.querySelectorAll('button,input,textarea'))el.disabled=true;msg.textContent='Сохраняю в базе…';
+ box.onsubmit=async e=>{e.preventDefault();if(pending||origin!==signature||dialog!==modal)return;const values=Object.fromEntries(Object.entries(inputMap).map(([k,v])=>[k,String(v.value??'').trim()]));pending=true;for(const el of box.querySelectorAll('button,input,textarea'))el.disabled=true;msg.textContent='';modal.setAttribute('aria-busy','true');
  try{const next=await save(values);if(dialog!==modal||signature!==origin||!visible)return;closeEditor();await next()}
  catch(err){if(dialog===modal&&signature===origin){msg.textContent=err.message;msg.classList.add('eq-form-error')}}
- finally{pending=false;if(dialog===modal)for(const el of box.querySelectorAll('button,input,textarea'))el.disabled=false}
+ finally{pending=false;if(dialog===modal){modal.removeAttribute('aria-busy');for(const el of box.querySelectorAll('button,input,textarea'))el.disabled=false}}
  };
  modal.showModal();
 }
@@ -180,12 +183,12 @@ function editWork(item,work){
 function sync(account,auth,isVisible){
  if(!isVisible){if(visible){visible=false;signature='';cancelLoad();closeEditor();closePhotoViewer();selected=null;items=[];searchOpen=false;searchText='';drawSearch=null;document.body.classList.remove('eq-search-open');host.replaceChildren();crumbs.replaceChildren();topActions.replaceChildren()}return}
  visible=true;
- if(!auth||auth.checking){if(signature!=='checking'){signature='checking';cancelLoad();items=[];selected=null;setTopBar(null,false,false);wrap().append(stateCard('Проверка аккаунта…',''))}return}
+ if(!auth||auth.checking){if(signature!=='checking'){signature='checking';cancelLoad();items=[];selected=null;setTopBar(null,false,false);host.replaceChildren();matte(true)}return}
  if(!account?.login){if(signature!=='signed-out'){signature='signed-out';cancelLoad();items=[];selected=null;setTopBar(null,false,false);wrap().append(stateCard('Войдите в аккаунт','Для просмотра техники требуется вход.',action('Перейти в настройки',null,()=>{location.hash='settings'})))}return}
  const chosen=account.clubs?.find(c=>c.id===account.active);
  const next=String(account.login)+'|'+String(chosen?.id||'');
  if(signature===next)return;
- signature=next;state=account;club=chosen;items=[];selected=null;searchOpen=false;searchText='';drawSearch=null;cancelLoad();
+ signature=next;state=account;club=chosen;items=[];selected=null;searchOpen=false;searchText='';drawSearch=null;cancelLoad();host.replaceChildren();
  if(!club){setTopBar(null,false,false);wrap().append(stateCard('Боулинг-центр не выбран','Выберите доступный клуб в настройках.',action('Перейти в настройки',null,()=>{location.hash='settings'})));return}
  loadList();
 }

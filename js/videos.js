@@ -31,10 +31,11 @@ function card(item){
  const url=httpsUrl(item.video_url);if(!url){b.disabled=true;b.title='Видео недоступно'}else b.onclick=()=>openVideo(item,url);
  return b;
 }
-function cancel(){requestId++;aborter?.abort();aborter=null}
+function matte(on){document.body.classList.toggle('videos-loading',Boolean(on))}
+function cancel(){requestId++;aborter?.abort();aborter=null;matte(false)}
 async function load(){
  if(!visible||!identity||identity==='checking'||identity==='signed-out')return;
- cancel();const id=requestId;aborter=new AbortController();const signal=aborter.signal;refresh.disabled=true;host.replaceChildren(message('Загрузка видео…'));
+ cancel();const id=requestId;aborter=new AbortController();const signal=aborter.signal;refresh.disabled=true;matte(true);
  try{
   const token=await document.getElementById('gameFrame').contentWindow.gameManualToken();if(signal.aborted)return;
   const params=new URLSearchParams({select:'video_id,name,video_url',order:'video_id.asc'});
@@ -44,13 +45,13 @@ async function load(){
   const list=node('div','smb-video-list');for(const item of data){if(item?.name)list.append(card(item))}
   host.replaceChildren(list.childElementCount?list:message('Видео пока нет'));host.scrollTop=0;
  }catch(e){if(visible&&id===requestId&&!signal.aborted)host.replaceChildren(message('Не удалось загрузить видео',e.message))}
- finally{if(visible&&id===requestId)refresh.disabled=false}
+ finally{if(visible&&id===requestId){refresh.disabled=false;matte(false)}}
 }
 function reset(){cancel();closeViewer();refresh.disabled=true;host.replaceChildren()}
 function sync(account,auth,isVisible){
  if(!isVisible){if(visible){visible=false;identity='';reset()}return}
  visible=true;
- if(!auth||auth.checking){if(identity!=='checking'){identity='checking';reset();host.replaceChildren(message('Проверка аккаунта…'))}return}
+ if(!auth||auth.checking){if(identity!=='checking'){identity='checking';reset();host.replaceChildren();matte(true)}return}
  if(!account?.login){if(identity!=='signed-out'){identity='signed-out';reset();const box=message('Войдите в аккаунт','Для просмотра видео требуется вход.');const b=node('button','eq-button','Перейти в настройки');b.type='button';b.onclick=()=>{location.hash='settings'};box.append(b);host.replaceChildren(box)}return}
  const next=String(account.login);if(identity===next)return;identity=next;reset();load();
 }
