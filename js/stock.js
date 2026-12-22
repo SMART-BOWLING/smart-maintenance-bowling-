@@ -60,7 +60,7 @@ function stockAction(label,positive,item){
 }
 function card(item,detail=false,eager=false){
  const article=node('article','stock-card'+(detail?' stock-card-detail':'')),head=node(detail?'div':'button','stock-card-head'),details=node('span','stock-card-details');if(!detail){head.type='button';head.setAttribute('aria-label','Открыть запчасть '+item.part_number);head.onclick=()=>openDetail(item)}
- details.append(node('strong','stock-number',item.part_number),node('span','stock-center',item.bowling_center));
+ details.append(node('strong','stock-number',item.part_number));
  const quantity=node('span','stock-quantity'),stock=Number(item.stock_quantity);const known=item.stock_quantity!==null&&item.stock_quantity!==undefined&&Number.isSafeInteger(stock);quantity.title=known?'В наличии: '+stock:'Остаток недоступен';quantity.setAttribute('aria-label',quantity.title);quantity.innerHTML=cube;quantity.append(node('strong','',known?String(stock):'—'));head.append(details,quantity);
  const preview=node('button','stock-preview'),url=safeImage(item.image_url||item.library_image);preview.type='button';preview.setAttribute('aria-label',(detail?'Открыть фото запчасти ':'Открыть запчасть ')+item.part_number);if(!detail)preview.onclick=()=>openDetail(item);
  function missing(){preview.classList.remove('smb-photo-pending');preview.replaceChildren();const placeholder=node('span','stock-image-missing');placeholder.innerHTML=inlineIcon('<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/>');placeholder.append(node('span','','Фото пока недоступно'));preview.append(placeholder);preview.disabled=detail}

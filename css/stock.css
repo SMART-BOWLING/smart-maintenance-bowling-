@@ -4,7 +4,7 @@
 .stock-wrap{max-width:1560px;margin:0 auto;padding:16px 20px calc(20px + var(--safe-bottom))}
 .stock-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px;align-items:start}
 .stock-card{display:flex;flex-direction:column;min-width:0;padding:14px;background:#fff;border:1px solid var(--line);border-radius:10px;gap:10px}
-.stock-card-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;min-width:0}
+.stock-card-head{display:flex;justify-content:space-between;align-items:center;gap:12px;min-width:0}
 .stock-card-details{display:grid;gap:5px;min-width:0}
 .stock-number{font-size:16px;font-weight:600;line-height:1.35;overflow-wrap:anywhere;color:var(--text)}
 .stock-center{color:#687580;font-size:12px;line-height:1.3}
@@ -28,7 +28,7 @@ body.stock-loading::after{opacity:1!important;background:var(--smb-loading-tint)
 @media(max-width:650px){.stock-wrap{padding:10px 8px calc(16px + var(--safe-bottom))}.stock-grid{grid-template-columns:minmax(0,1fr);gap:10px}.stock-card{padding:12px;gap:9px}.stock-preview{aspect-ratio:1.65}.stock-number{font-size:16px}.stock-operation{min-height:44px}}
 
 /* Parts detail: unclipped photo and a compact, readable operations ledger. */
-button.stock-card-head{width:100%;padding:0;border:0;background:transparent;text-align:left;font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;align-items:flex-start}
+button.stock-card-head{width:100%;padding:0;border:0;background:transparent;text-align:left;font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;align-items:center}
 button.stock-card-head:focus{outline:none}
 @media(hover:hover) and (pointer:fine){button.stock-card-head:focus-visible{outline:2px solid #64748b;outline-offset:3px;border-radius:4px}}
 .stock-card:not(.stock-card-detail) .stock-preview{cursor:pointer}
