@@ -92,3 +92,16 @@ button.stock-card-head:focus{outline:none}
 .stock-history-filters{display:flex;flex-wrap:wrap;align-items:center;gap:7px;padding:9px 12px}
 .stock-history-filters .stock-history-filter-chip{margin:0;max-width:100%}
 .stock-filter-close{display:grid;place-items:center;flex:none}
+
+/* Whole-club operations view, reached from the history icon in the stock header. */
+.eq-tone-history{--smb-action-bg:#edf0f4;--smb-action-color:#5f6d7c}
+.stock-page.stock-search-open #stockActions .eq-tone-history{display:none}
+.stock-club-history-wrap{max-width:1500px}
+.stock-club-history-table{min-width:525px}
+.stock-club-history-table th:nth-child(1){width:21%}
+.stock-club-history-table th:nth-child(2){width:22%}
+.stock-club-history-table th:nth-child(3){width:24%}
+.stock-club-history-table th:nth-child(4){width:12%}
+.stock-club-history-table th:nth-child(5){width:21%}
+.stock-history-part{font-weight:500;overflow-wrap:anywhere}
+@media(max-width:650px){.stock-club-history-wrap{padding:10px 8px calc(16px + var(--safe-bottom))}}
