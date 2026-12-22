@@ -59,9 +59,14 @@ function photoTile(noteId,item,immediate=false){
 }
 function dateString(value){const d=new Date(value);return Number.isNaN(d.getTime())?'':new Intl.DateTimeFormat('ru-RU',{day:'2-digit',month:'2-digit',year:'numeric',timeZone:'Europe/Kyiv'}).format(d)}
 function card(row){
- const article=node('article','note-card'),top=node('button','note-card-top');top.type='button';top.setAttribute('aria-label','Открыть запись');top.onclick=()=>openEditor(row);
- const badge=icon('note'),info=node('span','note-card-info'),text=node('span','note-body',row.body||'Фото');info.append(text);top.append(badge,info);const date=node('span','note-date',dateString(row.created_at));top.append(date);article.append(top);
- const photos=row.notebook_photos||[];if(photos.length){const gallery=node('div','note-gallery');if(photos.length===1)gallery.classList.add('single');for(const item of photos)gallery.append(photoTile(row.note_id,item));article.append(gallery)}
+ const article=node('article','note-card'),head=node('div','note-card-header');
+ const date=node('time','note-date',dateString(row.created_at));date.dateTime=row.created_at||'';
+ const edit=button('Редактировать запись','note-edit-button',()=>openEditor(row));edit.setAttribute('aria-label','Редактировать запись');edit.title='Редактировать запись';
+ edit.innerHTML='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5 4 4M4 20l4-1L20 7a2.8 2.8 0 0 0-4-4L4 15z"/></svg>';
+ head.append(date,edit);article.append(head);
+ if(String(row.body||'').trim()){const text=button(row.body,'note-body',()=>openEditor(row));text.setAttribute('aria-label','Открыть запись для редактирования');article.append(text)}
+ const photos=row.notebook_photos||[];
+ if(photos.length){const gallery=node('div','note-gallery');for(const item of photos)gallery.append(photoTile(row.note_id,item));article.append(gallery)}
  return article
 }
 function closeEditor(force=false){
