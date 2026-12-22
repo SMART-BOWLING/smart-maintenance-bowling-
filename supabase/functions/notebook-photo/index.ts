@@ -12,8 +12,8 @@ const BASE = Deno.env.get("SUPABASE_URL")!;
 const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
 const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const CLOUD = Deno.env.get("CLOUDINARY_CLOUD_NAME") || "dplmdnxvk";
-const KEY = Deno.env.get("CLOUDINARY_API_KEY") || "";
-const SECRET = Deno.env.get("CLOUDINARY_API_SECRET") || "";
+const KEY = (Deno.env.get("CLOUDINARY_API_KEY") || "").trim();
+const SECRET = (Deno.env.get("CLOUDINARY_API_SECRET") || "").trim();
 const endpoint = () => "https://api.cloudinary.com/v1_1/" + encodeURIComponent(CLOUD) + "/image/";
 const timestamp = () => String(Math.floor(Date.now() / 1000));
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), {
@@ -26,11 +26,11 @@ async function signature(fields: Record<string,string>) {
 }
 async function cloudForm(action: string, fields: Record<string,string>, file?: File) {
   const form = new FormData();
-  for(const [k,v] of Object.entries(fields)) form.set(k,v);
-  form.set("api_key",KEY);
-  form.set("signature",await signature(fields));
+  for(const [k,v] of Object.entries(fields)) { if(k!=="timestamp") form.set(k,v); }
   if(file) form.set("file",file);
-  return fetch(endpoint()+action,{method:"POST",body:form});
+  return fetch(endpoint()+action,{
+    method:"POST",headers:{Authorization:"Basic "+btoa(KEY+":"+SECRET)},body:form,
+  });
 }
 function ownAsset(id: unknown, owner: string): id is string {
   if(typeof id!=="string") return false;
@@ -100,15 +100,26 @@ Deno.serve(async(req: Request)=>{
     if(!["image/jpeg","image/png","image/webp","image/heic","image/heif"].includes(file.type.toLowerCase())) return json({message:"Поддерживаются JPG, PNG, WEBP и HEIC."},400);
     const name="smb-notebook-"+user.id+"-"+crypto.randomUUID();
     const id="BOWLING/"+name;
-    // 'folder' sets the console folder and prefixes public_id in both Cloudinary folder modes.
-    const fields={folder:"BOWLING",public_id:name,type:"authenticated",format:"jpg",transformation:"c_limit,w_2400,h_2400",overwrite:"false",timestamp:timestamp()};
-    const response=await cloudForm("upload",fields,file);
-    const asset=await response.json().catch(()=>null);
-    if(!response.ok||asset?.public_id!==id||asset?.type!=="authenticated"||asset?.format!=="jpg"){
-      if(asset?.public_id===id) await destroy(id,user.id);
-      return json({message:"Cloudinary не подтвердил защищённую загрузку."},502);
+    // The modern Cloudinary API uses asset_folder for visible folders in the Media Library.
+    const options={type:"authenticated",format:"jpg",transformation:"c_limit,w_2400,h_2400",overwrite:"false"};
+    let response=await cloudForm("upload",{...options,asset_folder:"BOWLING",public_id:id},file);
+    let asset=await response.json().catch(()=>null);
+    // Older product environments use fixed folders; retry only an explicit folder-mode rejection.
+    if(!response.ok && response.status===400 && /asset.folder|fixed.folder|dynamic.folder/i.test(String(asset?.error?.message||""))){
+      response=await cloudForm("upload",{...options,folder:"BOWLING",public_id:name},file);
+      asset=await response.json().catch(()=>null);
     }
-    try{await updatePhoto(noteId,user.id,oldId,id,"jpg")}catch(e){await destroy(id,user.id);throw e}
+    if(!response.ok){
+      const raw=String(asset?.error?.message||"").replaceAll(KEY,"[key]").replaceAll(SECRET,"[secret]");
+      const safe=raw.replace(/https?:\/\/[^\s]+/gi,"[url]").replace(/(signature|authorization)\s*[:=].*/gi,"$1 [redacted]").slice(0,220);
+      return json({message:"Cloudinary HTTP "+response.status+(safe?": "+safe:"")},502);
+    }
+    const folder=String(asset?.asset_folder??asset?.folder??"BOWLING");
+    if(asset?.public_id!==id||asset?.type!=="authenticated"||folder.toUpperCase()!=="BOWLING"||!["jpg","jpeg","png","webp"].includes(asset?.format)){
+      if(asset?.public_id===id && asset?.type==="authenticated") await destroy(id,user.id);
+      return json({message:"Cloudinary принял файл, но не подтвердил ID, приватный тип, формат или папку BOWLING."},502);
+    }
+    try{await updatePhoto(noteId,user.id,oldId,id,asset.format)}catch(e){await destroy(id,user.id);throw e}
     if(oldId) await destroy(oldId,user.id);
     return json({ok:true});
   }catch(e){return json({message:e instanceof Error?e.message:"Ошибка обработки фотографии."},500)}
