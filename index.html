@@ -20,7 +20,7 @@
 #drawer .settings-link:not([aria-current="page"]){background:transparent!important;outline:none;box-shadow:none}
 #drawer .settings-link[aria-current="page"]{background:#eef0f3!important;outline:none;box-shadow:none}
 </style>
-<link rel="stylesheet" href="css/loading.css?v=20261222-queue-repair"><link rel="stylesheet" href="css/control-focus.css?v=20261223-focus">
+<link rel="stylesheet" href="css/loading.css?v=20261222-queue-repair"><link rel="stylesheet" href="css/control-focus.css?v=20261223-touch">
 </head>
 <body class="auth-checking">
 <div class="app">
@@ -37,7 +37,7 @@
 <button id="videoRefreshButton" class="smb-header-action eq-tone-refresh" type="button" aria-label="Обновить видеомануалы" title="Обновить" hidden><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 6M20 4v7h-7"/></svg></button>
 <button id="noteRefreshButton" class="smb-header-action eq-tone-refresh" type="button" aria-label="Обновить блокнот" title="Обновить" hidden><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6M20 4v7h-7"/></svg></button><button id="noteAddButton" class="smb-header-action eq-tone-add" type="button" aria-label="Добавить запись" title="Добавить запись" hidden><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
 </header>
-<main class="workspace" id="workspace"><iframe id="gameFrame" title="GAME" src="pages/game.html?v=20261223-focus"></iframe><iframe id="manualFrame" title="Мануалы" hidden></iframe><section id="equipmentHost" class="equipment-host" aria-label="Техника" hidden></section><section id="partsHost" class="parts-host" aria-label="Библиотека запчастей" hidden></section><section id="stockHost" class="stock-host" aria-label="Запчасти" hidden></section><section id="videoHost" class="video-host" aria-label="Видеомануалы" hidden></section><section id="noteHost" class="note-host" aria-label="Блокнот" hidden></section><div id="settingsHost" hidden></div></main>
+<main class="workspace" id="workspace"><iframe id="gameFrame" title="GAME" src="pages/game.html?v=20261223-touch"></iframe><iframe id="manualFrame" title="Мануалы" hidden></iframe><section id="equipmentHost" class="equipment-host" aria-label="Техника" hidden></section><section id="partsHost" class="parts-host" aria-label="Библиотека запчастей" hidden></section><section id="stockHost" class="stock-host" aria-label="Запчасти" hidden></section><section id="videoHost" class="video-host" aria-label="Видеомануалы" hidden></section><section id="noteHost" class="note-host" aria-label="Блокнот" hidden></section><div id="settingsHost" hidden></div></main>
 </div>
 <dialog class="drawer" id="drawer" aria-label="Основная навигация">
 
@@ -55,6 +55,6 @@
 <script src="js/notebook.js?v=20261222-safari-retry"></script>
 <script src="js/swipe.js?v=20261222-panel-gesture"></script>
 <script src="js/club-lanes.js?v=20261223-lanes"></script>
-<script src="js/app.js?v=20261223-lanes"></script>
+<script src="js/app.js?v=20261223-touch"></script>
 </body>
 </html>

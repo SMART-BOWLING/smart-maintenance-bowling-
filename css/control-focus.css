@@ -9,3 +9,10 @@ input:focus,textarea:focus,select:focus{box-shadow:none!important}
 @media(hover:hover) and (pointer:fine){
  :is(button,a,[role="button"]):focus-visible{filter:brightness(.93)}
 }
+
+/* Prevent browser double-tap zoom without suppressing individual taps.
+   Keep ordinary panning; the manual's map uses its own touch-action:none
+   and two-finger gesture handler to zoom the drawing instead. */
+:where(*),html,body{touch-action:manipulation;touch-action:pan-x pan-y}
+/* GAME explicitly resets these scroll regions to auto in its styles. */
+#stage .viewport,#stage #table thead button,#stage #table thead th[data-start],#stage #settings,#detail{touch-action:manipulation;touch-action:pan-x pan-y}
