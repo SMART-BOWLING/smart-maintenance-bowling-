@@ -64,7 +64,7 @@ function photo(item,large=false){const e=node('div','eq-photo'+(large?' eq-photo
 }
 function wrap(){closeEditor();closePhotoViewer();const w=node('div','eq-wrap');host.replaceChildren(w);return w}
 function backToList(){cancelLoad();selected=null;loadList();host.scrollTop=0}
-function topAction(label,name,fn,tone,loading){const b=action(label,name,fn,'eq-top-action eq-tone-'+tone);b.disabled=loading;return b}
+function topAction(label,name,fn,tone,loading){const b=action(label,name,fn,'smb-header-action eq-top-action eq-tone-'+tone);b.disabled=loading;return b}
 function closeSearch(){searchOpen=false;searchText='';setTopBar(null);drawSearch?.()}
 function openSearch(){searchOpen=true;setTopBar(null);crumbs.querySelector('input')?.focus();drawSearch?.()}
 function setTopBar(item=null,loading=false,enabled=true){
