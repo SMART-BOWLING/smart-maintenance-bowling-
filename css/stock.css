@@ -58,3 +58,24 @@ button.stock-card-head:focus{outline:none}
 .stock-history-empty,.stock-history-error{padding:16px;margin:0;color:#687580;font-size:14px}
 .stock-history-error{color:#a45559}
 @media(max-width:650px){.stock-detail-wrap{padding:10px 8px calc(16px + var(--safe-bottom));gap:10px}.stock-card-detail{padding:12px}.stock-history-head{padding:12px}.stock-history-table th,.stock-history-table td{padding:10px 4px}.stock-history-table th{font-size:11px}.stock-history-table{font-size:12px}.stock-card-detail .stock-preview{aspect-ratio:1.65}}
+
+/* Sort and equipment filters are available directly from the centered headings. */
+.stock-history-table th{padding:0}
+.stock-sort-heading{display:flex;justify-content:center;align-items:center;gap:4px;width:100%;min-height:44px;padding:8px 4px;border:0;background:transparent;color:inherit;font:inherit;font-weight:600;cursor:pointer;text-align:center;-webkit-tap-highlight-color:transparent}
+.stock-sort-heading>span:first-child{min-width:0;overflow-wrap:anywhere}
+.stock-sort-glyph{display:grid;place-items:center;flex:none;color:#8c99a7}
+.stock-sort-glyph svg{width:13px;height:13px}
+.stock-sort-heading.active-sort .stock-sort-glyph{color:#3f6d62}
+.stock-sort-heading:focus{outline:none}
+@media(hover:hover) and (pointer:fine){.stock-sort-heading:focus-visible{outline:2px solid #64748b;outline-offset:-3px}}
+.stock-sort-dialog{position:fixed;inset:auto;margin:0;width:min(268px,calc(100vw - 16px));max-width:none;max-height:calc(100dvh - 16px);box-sizing:border-box;overflow:auto;padding:8px;border:1px solid #dce2e8;border-radius:10px;background:#fff;color:var(--text);box-shadow:0 6px 28px #0003}
+.stock-sort-dialog::backdrop{background:transparent}
+.stock-sort-title{padding:9px 10px;color:#657282;font-size:13px;font-weight:600}
+.stock-sort-option{display:flex;align-items:center;gap:9px;min-height:44px;width:100%;padding:9px 10px;text-align:left;border:0;border-radius:7px;background:white;color:var(--text);font:inherit;font-size:14px;cursor:pointer}
+.stock-sort-option svg{flex:none;color:#718092;width:19px;height:19px}
+.stock-sort-option.chosen{background:#edf2f4;color:#293f4f}
+.stock-sort-filter{border-top:1px solid #e0e5ea;margin:6px 0 0;padding:10px;display:grid;gap:8px;color:#657282;font-size:13px}
+.stock-sort-filter select{width:100%;min-width:0;min-height:44px;font:inherit;font-size:16px;border:1px solid #dce2e8;background:#f7f8fa;color:var(--text);border-radius:7px;padding:8px}
+.stock-history-filter-chip{display:flex;align-items:center;gap:6px;max-width:calc(100% - 24px);margin:9px 12px;padding:6px 9px;min-height:32px;background:#e5f2eb;color:#3d8062;border:0;border-radius:7px;font:inherit;font-size:13px;cursor:pointer}
+.stock-history-filter-chip svg{width:16px;height:16px;flex:none}
+@media(max-width:650px){.stock-history-table th{padding:0}.stock-sort-heading{display:grid;justify-items:center;align-content:center;gap:2px;padding:7px 2px;min-height:49px}.stock-sort-glyph svg{width:12px;height:12px}}
