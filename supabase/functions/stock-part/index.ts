@@ -1,6 +1,6 @@
 // Stock catalog creation and protected own-photo delivery. No Cloudinary secrets leave the server.
 const ORIGIN="https://smart-bowling.github.io";
-const CORS={"Access-Control-Allow-Origin":ORIGIN,"Access-Control-Allow-Methods":"GET, POST, OPTIONS","Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info","Cache-Control":"private, no-store","Vary":"Origin"};
+const CORS={"Access-Control-Allow-Origin":ORIGIN,"Access-Control-Allow-Methods":"GET, POST, DELETE, OPTIONS","Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info","Cache-Control":"private, no-store","Vary":"Origin"};
 const BASE=Deno.env.get("SUPABASE_URL")||"",ANON=Deno.env.get("SUPABASE_ANON_KEY")||"",SERVICE=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")||"";
 const CLOUD=Deno.env.get("CLOUDINARY_CLOUD_NAME")||"dplmdnxvk",KEY=(Deno.env.get("CLOUDINARY_API_KEY")||"").trim(),SECRET=(Deno.env.get("CLOUDINARY_API_SECRET")||"").trim();
 const uuid=v=>typeof v==="string"&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(v);
@@ -56,16 +56,20 @@ async function upload(user,id,file){
  throw Error("Cloudinary не подтвердил защищённую загрузку.");
 }
 async function removeUnused(photo){
- if(!photo||!/^BOWLING\/smb-stock-[a-f0-9-]{36}-[a-f0-9-]{36}$/i.test(photo.id))return;
+ if(!photo)return true;
+ if(!KEY||!SECRET||!/^BOWLING\/smb-stock-[a-f0-9-]{36}-[a-f0-9-]{36}$/i.test(photo.id))return false;
  try{
   const rows=await request("club_parts?"+query({select:"part_id",photo_public_id:"eq."+photo.id,limit:"1"}));
-  if(!rows?.length)await cloudForm("destroy",{public_id:photo.id,type:"authenticated",invalidate:"true"});
- }catch{/* A private unreferenced asset remains safe for retry. */}
+  if(rows?.length)return true; // Never destroy a photo still referenced by another row.
+  const response=await cloudForm("destroy",{public_id:photo.id,type:"authenticated",invalidate:"true"});
+  const data=await response.json().catch(()=>null);
+  return response.ok&&["ok","not found"].includes(data?.result);
+ }catch{return false}
 }
 Deno.serve(async req=>{
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers:CORS});
  if(req.headers.get("origin")&&req.headers.get("origin")!==ORIGIN)return json({message:"Forbidden origin"},403);
- if(!["GET","POST"].includes(req.method))return json({message:"Method not allowed"},405);
+ if(!["GET","POST","DELETE"].includes(req.method))return json({message:"Method not allowed"},405);
  if(!BASE||!ANON||!SERVICE)return json({message:"Настройки сервера отсутствуют."},503);
  const auth=req.headers.get("authorization")||"";if(!/^Bearer\s+\S+$/i.test(auth))return json({message:"Войдите в аккаунт."},401);
  const headers={apikey:ANON,Authorization:auth};let user=null,role=null;
@@ -74,6 +78,17 @@ Deno.serve(async req=>{
   if(!u.ok||!uuid(data?.id))return json({message:"Войдите в аккаунт заново."},401);user=data.id;
   const access=await fetch(BASE+"/rest/v1/monitoring_users?"+query({select:"access_role",user_id:"eq."+user,active:"eq.true",limit:"1"}),{headers}),rows=await access.json().catch(()=>null);
   if(!access.ok||!rows?.[0]?.access_role)return json({message:"Нет доступа к складу."},403);role=rows[0].access_role;
+  if(req.method==="DELETE"){
+   const url=new URL(req.url),center=url.searchParams.get("club")||"",partId=url.searchParams.get("part_id")||"";
+   if(!canClub(role,center))return json({message:"Нет доступа к клубу."},403);
+   if(!partId||partId.length>160||!partId.startsWith(center+"|"))return json({message:"Некорректная запчасть."},400);
+   const result=await request("rpc/stock_delete_part","POST",{p_user:user,p_center:center,p_part_id:partId});
+   if(!result?.ok)throw Error("База не подтвердила удаление.");
+   // Database removal is atomic; remove only the previously linked, now unused
+   // protected Cloudinary photo. Photos from the shared library are untouched.
+   const cleaned=result.photo_id?await removeUnused({id:result.photo_id}):true;
+   return json({ok:true,removed_parts:result.removed_parts,removed_operations:result.removed_operations,photo_cleanup_pending:!cleaned});
+  }
   if(req.method==="GET"){
    const url=new URL(req.url),center=url.searchParams.get("club")||"",partId=url.searchParams.get("part_id")||"";
    if(!canClub(role,center))return json({message:"Нет доступа к клубу."},403);
