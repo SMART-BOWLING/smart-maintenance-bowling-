@@ -105,3 +105,11 @@ button.stock-card-head:focus{outline:none}
 .stock-club-history-table th:nth-child(5){width:21%}
 .stock-history-part{font-weight:500;overflow-wrap:anywhere}
 @media(max-width:650px){.stock-club-history-wrap{padding:10px 8px calc(16px + var(--safe-bottom))}}
+
+/* Whole-club ledger rows open their part card; the detail ledger stays read-only. */
+.stock-operation-row{cursor:pointer;-webkit-tap-highlight-color:transparent}
+.stock-operation-row:active td{background:#eef1f4}
+@media(hover:hover) and (pointer:fine){.stock-operation-row:hover td,.stock-operation-row:focus-visible td{background:#f5f7f9}}
+.stock-club-history-wrap .stock-history-filters{border-bottom:1px solid #e0e5ea}
+
+@media(max-width:600px){.stock-page #stockCrumbs{gap:3px}.stock-page #stockCrumbs .eq-crumb-link{padding-inline:0}.stock-page #stockCrumbs .eq-crumb-sep{flex:none}}

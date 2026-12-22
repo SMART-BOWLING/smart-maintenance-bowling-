@@ -16,7 +16,7 @@ function icon(name){const e=node('span','eq-icon');e.setAttribute('aria-hidden',
 function button(label,kind,fn,cls='smb-header-action eq-tone-search'){const b=node('button',cls);b.type='button';b.setAttribute('aria-label',label);b.title=label;b.append(icon(kind));b.onclick=fn;return b}
 function message(title,description){const e=node('div','parts-state');e.append(node('strong','',title));if(description)e.append(node('p','',description));return e}
 const centers={skymall:'SKYMALL',blockbuster:'BLOCKBUSTER',ls_kh:'LS KH'};
-let selectedCenter='',visible=false,identity='',searchOpen=false,query='',items=[],requestId=0,aborter=null,viewer=null,grid=null,selected=null,clubHistory=false,listScroll=0,listSearchOpen=false;
+let selectedCenter='',visible=false,identity='',searchOpen=false,query='',items=[],requestId=0,aborter=null,viewer=null,grid=null,selected=null,clubHistory=false,returnToClub=null,listScroll=0,listSearchOpen=false;
 let historySort={key:'date',dir:-1},machineFilter=null,dateFilter=null,historyRows=null,historySection=null,historyError=null,sortDialog=null;
 function safeImage(value){try{const u=new URL(String(value));return u.protocol==='https:'?u.href:null}catch{return null}}
 function closeViewer(){const d=viewer;if(!d)return;viewer=null;if(d.open)d.close();d.remove()}
@@ -59,7 +59,7 @@ function draw(){
 function header(loading=false,enabled=true){
  crumbs.replaceChildren();actions.replaceChildren();document.body.classList.toggle('stock-search-open',!selected&&!clubHistory&&enabled&&searchOpen);
  if(clubHistory&&enabled){const root=node('button','eq-crumb-link','Запчасти');root.type='button';root.onclick=backToList;const sep=node('span','eq-crumb-sep','›');sep.setAttribute('aria-hidden','true');const current=node('span','eq-crumb-current','Операции');current.setAttribute('aria-current','page');crumbs.append(root,sep,current);const refresh=button('Обновить','refresh',loadClubHistory,'smb-header-action eq-tone-refresh');refresh.disabled=loading;actions.append(refresh);return}
- if(selected&&enabled){const root=node('button','eq-crumb-link','Запчасти');root.type='button';root.onclick=backToList;const sep=node('span','eq-crumb-sep','›');sep.setAttribute('aria-hidden','true');const current=node('span','eq-crumb-current',selected.part_number);current.setAttribute('aria-current','page');crumbs.append(root,sep,current);const refresh=button('Обновить','refresh',()=>loadDetail(selected),'smb-header-action eq-tone-refresh');refresh.disabled=loading;actions.append(refresh);return}
+ if(selected&&enabled){const root=node('button','eq-crumb-link','Запчасти');root.type='button';root.onclick=()=>backToList(true);const separator=()=>{const sep=node('span','eq-crumb-sep','›');sep.setAttribute('aria-hidden','true');return sep};crumbs.append(root,separator());if(returnToClub){const ops=node('button','eq-crumb-link','Операции');ops.type='button';ops.onclick=()=>backToList();crumbs.append(ops,separator())}const current=node('span','eq-crumb-current',selected.part_number);current.setAttribute('aria-current','page');crumbs.append(current);const refresh=button('Обновить','refresh',()=>loadDetail(selected),'smb-header-action eq-tone-refresh');refresh.disabled=loading;actions.append(refresh);return}
  if(enabled&&searchOpen){const search=node('label','eq-top-search');const input=node('input');input.type='search';input.value=query;input.placeholder='Номер запчасти';input.setAttribute('aria-label','Поиск по номеру запчасти');input.disabled=loading;input.oninput=()=>{query=input.value;draw()};input.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();toggleSearch(false)}};search.append(input);const title=node('span','eq-crumb-root eq-search-title','Запчасти');title.setAttribute('aria-current','page');crumbs.append(title,search)}
  else{const title=node('span','eq-crumb-root','Запчасти');title.setAttribute('aria-current','page');crumbs.append(title)}
  if(!enabled)return;
@@ -140,9 +140,8 @@ function openHistoryMenu(column,anchor){
 function drawHistory(){
  if(!historySection)return;
  const priorScroll=historySection.querySelector('.stock-history-scroll')?.scrollLeft||0;historySection.replaceChildren();
- const top=node('div','stock-history-head');top.append(node('h2','',clubHistory?'Операции · '+selectedCenter:'Операции'));
  const rows=Array.isArray(historyRows)?filteredHistory(historyRows):null;
- if(rows)top.append(node('span','stock-history-count',machineFilter===null&&dateFilter===null?String(rows.length):rows.length+' / '+historyRows.length));historySection.append(top);
+ if(!clubHistory){const top=node('div','stock-history-head');top.append(node('h2','','Операции'));if(rows)top.append(node('span','stock-history-count',machineFilter===null&&dateFilter===null?String(rows.length):rows.length+' / '+historyRows.length));historySection.append(top)}
  if(historyError){historySection.append(node('p','stock-history-error',historyError));return}
  if(!rows)return;
  if(machineFilter!==null||dateFilter!==null){
@@ -166,7 +165,7 @@ function historyTable(rows){
   const type=node('td','stock-history-type',operationNames[row.operation_type]||row.operation_type||'—');
   const negative=['Взято','Переоблік мінус'].includes(row.operation_type),positive=['Надходження','Переоблік плюс'].includes(row.operation_type),q=Number(row.quantity);
   const amount=node('td','stock-history-amount '+(negative?'stock-history-out':positive?'stock-history-in':''),Number.isSafeInteger(q)?(negative?'−':positive?'+':'')+q:'—');
-  const equipment=node('td','stock-history-equipment',row.equipment_id||'—');tr.append(when);if(clubHistory)tr.append(node('td','stock-history-part',partLabel(row)));tr.append(type,amount,equipment);tbody.append(tr);
+  const equipment=node('td','stock-history-equipment',row.equipment_id||'—');tr.append(when);if(clubHistory){tr.append(node('td','stock-history-part',partLabel(row)));tr.classList.add('stock-operation-row');tr.tabIndex=0;tr.setAttribute('aria-label','Открыть запчасть '+partLabel(row));tr.onclick=()=>openOperationPart(row);tr.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openOperationPart(row)}}}tr.append(type,amount,equipment);tbody.append(tr);
  }
  table.append(thead,tbody);scroller.append(table);return scroller;
 }
@@ -175,12 +174,25 @@ function renderDetail(item,rows,error){
  historySection=section;historyRows=Array.isArray(rows)?rows:null;historyError=error||null;
  wrap.append(card(item,true),section);host.replaceChildren(wrap);drawHistory();
 }
-function openDetail(item){
- if(!visible||!item||item.bowling_center!==selectedCenter)return;
- historySort={key:'date',dir:-1};machineFilter=null;dateFilter=null;listScroll=host.scrollTop;listSearchOpen=searchOpen;searchOpen=false;selected=item;grid=null;closeViewer();loadDetail(item);host.scrollTop=0;
+function openOperationPart(row){
+ if(!visible||!clubHistory||row.bowling_center!==selectedCenter||!row.part_id)return;
+ returnToClub={rows:historyRows,sort:{...historySort},machine:machineFilter,date:dateFilter,scrollTop:host.scrollTop,scrollLeft:historySection.querySelector('.stock-history-scroll')?.scrollLeft||0};
+ const item=items.find(x=>x.part_id===row.part_id&&x.bowling_center===selectedCenter)||{part_id:row.part_id,part_number:partLabel(row),bowling_center:selectedCenter,image_url:null,stock_quantity:null};
+ clubHistory=false;openDetail(item,true);
 }
-function backToList(){
- if(!selected&&!clubHistory)return;cancel();closeHistoryMenu();historySection=null;historyRows=null;historyError=null;closeViewer();selected=null;clubHistory=false;searchOpen=listSearchOpen;
+function openDetail(item,fromClub=false){
+ if(!visible||!item||item.bowling_center!==selectedCenter)return;
+ if(!fromClub){returnToClub=null;listScroll=host.scrollTop;listSearchOpen=searchOpen}
+ historySort={key:'date',dir:-1};machineFilter=null;dateFilter=null;searchOpen=false;selected=item;grid=null;closeViewer();loadDetail(item);host.scrollTop=0;
+}
+function backToList(skipClub=false){
+ if(!selected&&!clubHistory)return;
+ cancel();closeHistoryMenu();historySection=null;historyRows=null;historyError=null;closeViewer();
+ if(selected&&returnToClub&&skipClub!==true){
+  const saved=returnToClub;returnToClub=null;selected=null;clubHistory=true;searchOpen=false;historySort=saved.sort;machineFilter=saved.machine;dateFilter=saved.date;
+  renderClubHistory(saved.rows);header();host.scrollTop=saved.scrollTop;const scroll=historySection.querySelector('.stock-history-scroll');if(scroll)scroll.scrollLeft=saved.scrollLeft;return;
+ }
+ selected=null;clubHistory=false;returnToClub=null;searchOpen=listSearchOpen;
  const wrap=node('div','stock-wrap');grid=node('div','stock-grid');wrap.append(grid);host.replaceChildren(wrap);header();draw();host.scrollTop=listScroll;
 }
 async function loadDetail(item){
@@ -196,10 +208,10 @@ async function loadDetail(item){
     fetchRows(t,'part_operations',{select:'operation_id,occurred_at,time_known,part_id,bowling_center,operation_type,quantity,equipment_id',...filters,order:'occurred_at.desc,operation_id.desc'},signal)
   ]);
   if(!current())return;
-  const found=fresh.find(x=>x.part_id===partId&&x.bowling_center===center);
-  if(!found){items=items.filter(x=>x.part_id!==partId);renderDetail({...item,stock_quantity:null},[],'Запчасть больше недоступна.');return}
+  const found=fresh.find(x=>x.part_id===partId&&x.bowling_center===center),operations=ledger.filter(x=>x.part_id===partId&&x.bowling_center===center);
+  if(!found){items=items.filter(x=>x.part_id!==partId);selected={...item,stock_quantity:operations.length?operations.reduce((sum,x)=>sum+signedQuantity(x),0):null};renderDetail(selected,operations,operations.length?null:'Запчасть больше недоступна.');return}
   selected={...item,...found};items=items.map(x=>x.part_id===partId?selected:x);
-  renderDetail(selected,ledger.filter(x=>x.part_id===partId&&x.bowling_center===center));
+  renderDetail(selected,operations);
  }catch(e){if(current())renderDetail(item,null,'Не удалось получить операции: '+e.message)}
  finally{if(current()){header();matte(false)}}
 }
@@ -211,7 +223,7 @@ function renderClubHistory(rows,error){
 function openClubHistory(){
  if(!visible||!selectedCenter||selected||clubHistory)return;
  historySort={key:'date',dir:-1};machineFilter=null;dateFilter=null;listScroll=host.scrollTop;listSearchOpen=searchOpen;
- searchOpen=false;clubHistory=true;grid=null;closeViewer();host.scrollTop=0;loadClubHistory();
+ searchOpen=false;clubHistory=true;returnToClub=null;grid=null;closeViewer();host.scrollTop=0;loadClubHistory();
 }
 async function loadClubHistory(){
  if(!visible||!selectedCenter||!clubHistory)return;
@@ -250,7 +262,7 @@ async function load(){
  }catch(e){if(!visible||id!==requestId||signal.aborted)return;header();host.replaceChildren(message('Не удалось загрузить запчасти',e.message))}
  finally{if(visible&&id===requestId)matte(false)}
 }
-function reset(){cancel();closeHistoryMenu();historySection=null;historyRows=null;historyError=null;machineFilter=null;dateFilter=null;historySort={key:'date',dir:-1};closeViewer();items=[];grid=null;selected=null;clubHistory=false;listScroll=0;listSearchOpen=false;searchOpen=false;query='';document.body.classList.remove('stock-search-open')}
+function reset(){cancel();closeHistoryMenu();historySection=null;historyRows=null;historyError=null;machineFilter=null;dateFilter=null;historySort={key:'date',dir:-1};closeViewer();items=[];grid=null;selected=null;clubHistory=false;returnToClub=null;listScroll=0;listSearchOpen=false;searchOpen=false;query='';document.body.classList.remove('stock-search-open')}
 function sync(account,auth,isVisible){
  if(!isVisible){if(visible){visible=false;identity='';selectedCenter='';reset();host.replaceChildren();crumbs.replaceChildren();actions.replaceChildren()}return}
  visible=true;
