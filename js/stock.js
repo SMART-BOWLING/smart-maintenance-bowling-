@@ -16,7 +16,7 @@ function button(label,kind,fn,cls='smb-header-action eq-tone-search'){const b=no
 function message(title,description){const e=node('div','parts-state');e.append(node('strong','',title));if(description)e.append(node('p','',description));return e}
 const centers={skymall:'SKYMALL',blockbuster:'BLOCKBUSTER',ls_kh:'LS KH'};
 let selectedCenter='',visible=false,identity='',searchOpen=false,query='',items=[],requestId=0,aborter=null,viewer=null,grid=null,selected=null,listScroll=0,listSearchOpen=false;
-let historySort={key:'date',dir:-1},machineFilter=null,historyRows=null,historySection=null,historyError=null,sortDialog=null;
+let historySort={key:'date',dir:-1},machineFilter=null,dateFilter=null,historyRows=null,historySection=null,historyError=null,sortDialog=null;
 function safeImage(value){try{const u=new URL(String(value));return u.protocol==='https:'?u.href:null}catch{return null}}
 function closeViewer(){const d=viewer;if(!d)return;viewer=null;if(d.open)d.close();d.remove()}
 function showViewer(item,url){
@@ -83,9 +83,12 @@ const operationNames={'Надходження':'Поступление','Взя�
 const columns=[{key:'date',name:'Дата',asc:'Сначала старые',desc:'Сначала новые'},{key:'type',name:'Операция',asc:'От А до Я',desc:'От Я до А'},{key:'qty',name:'Кол-во',asc:'От меньшего к большему',desc:'От большего к меньшему'},{key:'equipment',name:'Оборудование',asc:'От А до Я',desc:'От Я до А'}];
 const compareText=new Intl.Collator('ru-RU',{numeric:true,sensitivity:'base'});
 const equip=row=>String(row.equipment_id||'').trim();
+const calendarFormat=new Intl.DateTimeFormat('en-CA',{year:'numeric',month:'2-digit',day:'2-digit',timeZone:'Europe/Kyiv'});
+function dayKey(row){const d=new Date(row.occurred_at);if(Number.isNaN(d.getTime()))return '';const parts=Object.fromEntries(calendarFormat.formatToParts(d).map(p=>[p.type,p.value]));return parts.year+'-'+parts.month+'-'+parts.day}
+const visibleDate=value=>value.split('-').reverse().join('.');
 const signedQuantity=row=>Number(row.quantity)*(['Взято','Переоблік мінус'].includes(row.operation_type)?-1:1);
 function filteredHistory(rows){
- const filtered=rows.filter(row=>machineFilter===null||equip(row)===machineFilter);
+ const filtered=rows.filter(row=>(machineFilter===null||equip(row)===machineFilter)&&(dateFilter===null||dayKey(row)===dateFilter));
  return filtered.sort((a,b)=>{
   let cmp=0;
   if(historySort.key==='date')cmp=new Date(a.occurred_at)-new Date(b.occurred_at);
@@ -99,7 +102,7 @@ function closeHistoryMenu(){
  const d=sortDialog;if(!d)return;sortDialog=null;if(d.open)d.close();d.remove()
 }
 function sortGlyph(key){
- const active=historySort.key===key,filter=key==='equipment'&&machineFilter!==null;
+ const active=historySort.key===key,filter=key==='equipment'&&machineFilter!==null||key==='date'&&dateFilter!==null;
  if(filter)return inlineIcon('<path d="M4 5h16l-6 7v5l-4 2v-7L4 5z"/>');
  return inlineIcon(active?(historySort.dir===1?'<path d="m7 14 5-5 5 5"/>':'<path d="m7 10 5 5 5-5"/>'):'<path d="m8 9 4-4 4 4m-8 6 4 4 4-4"/>');
 }
@@ -110,6 +113,10 @@ function openHistoryMenu(column,anchor){
   const b=node('button','stock-sort-option');b.type='button';const current=historySort.key===column.key&&historySort.dir===dir;
   b.setAttribute('aria-pressed',String(current));b.classList.toggle('chosen',current);
   b.innerHTML=inlineIcon(dir===1?'<path d="M12 19V5m-5 5 5-5 5 5"/>':'<path d="M12 5v14m-5-5 5 5 5-5"/>');b.append(node('span','',label));b.onclick=()=>{historySort={key:column.key,dir};closeHistoryMenu();drawHistory()};d.append(b);
+ }
+ if(column.key==='date'){
+  const field=node('div','stock-sort-filter'),label=node('label','stock-date-label','Выбрать дату'),input=node('input');input.type='date';input.value=dateFilter||'';input.setAttribute('aria-label','Дата операции');label.append(input);field.append(label);
+  const controls=node('div','stock-date-actions'),apply=node('button','stock-date-apply','Применить'),clear=node('button','stock-date-clear','Сбросить');apply.type=clear.type='button';clear.disabled=dateFilter===null;apply.disabled=!input.value;input.oninput=input.onchange=()=>{apply.disabled=!input.value};apply.onclick=()=>{if(!input.value||!input.validity.valid)return;dateFilter=input.value;closeHistoryMenu();drawHistory()};clear.onclick=()=>{dateFilter=null;closeHistoryMenu();drawHistory()};controls.append(clear,apply);field.append(controls);d.append(field);
  }
  if(column.key==='equipment'){
   const field=node('label','stock-sort-filter'),select=node('select');field.append(node('span','','Машина'));
@@ -129,19 +136,23 @@ function drawHistory(){
  const priorScroll=historySection.querySelector('.stock-history-scroll')?.scrollLeft||0;historySection.replaceChildren();
  const top=node('div','stock-history-head');top.append(node('h2','','Операции'));
  const rows=Array.isArray(historyRows)?filteredHistory(historyRows):null;
- if(rows)top.append(node('span','stock-history-count',machineFilter===null?String(rows.length):rows.length+' / '+historyRows.length));historySection.append(top);
+ if(rows)top.append(node('span','stock-history-count',machineFilter===null&&dateFilter===null?String(rows.length):rows.length+' / '+historyRows.length));historySection.append(top);
  if(historyError){historySection.append(node('p','stock-history-error',historyError));return}
  if(!rows)return;
- if(machineFilter!==null){
-  const chip=node('button','stock-history-filter-chip');chip.type='button';chip.append(node('span','',machineFilter||'Без оборудования'));chip.innerHTML+=inlineIcon('<path d="m6 6 12 12M18 6 6 18"/>');chip.title='Сбросить фильтр по оборудованию';chip.onclick=()=>{machineFilter=null;drawHistory()};historySection.append(chip)
+ if(machineFilter!==null||dateFilter!==null){
+  const chips=node('div','stock-history-filters');
+  function chip(label,title,clear){const button=node('button','stock-history-filter-chip');button.type='button';button.append(node('span','',label));const cross=node('span','stock-filter-close');cross.innerHTML=inlineIcon('<path d="m6 6 12 12M18 6 6 18"/>');button.append(cross);button.title=title;button.onclick=()=>{clear();drawHistory()};chips.append(button)}
+  if(dateFilter!==null)chip(visibleDate(dateFilter),'Сбросить фильтр даты',()=>{dateFilter=null});
+  if(machineFilter!==null)chip(machineFilter||'Без оборудования','Сбросить фильтр по оборудованию',()=>{machineFilter=null});
+  historySection.append(chips);
  }
  if(historyRows.length)historySection.append(historyTable(rows));
- if(!rows.length)historySection.append(node('p','stock-history-empty',machineFilter===null?'Операций пока нет':'Нет операций по выбранной машине'));
+ if(!rows.length)historySection.append(node('p','stock-history-empty',machineFilter===null&&dateFilter===null?'Операций пока нет':'Нет операций по выбранным фильтрам'));
  const scroll=historySection.querySelector('.stock-history-scroll');if(scroll)scroll.scrollLeft=priorScroll;
 }
 function historyTable(rows){
  const scroller=node('div','stock-history-scroll'),table=node('table','stock-history-table');table.setAttribute('aria-label','История операций');
- const thead=node('thead'),title=node('tr');for(const column of columns){const th=node('th'),b=node('button','stock-sort-heading');b.type='button';th.scope='col';th.setAttribute('aria-sort',historySort.key===column.key?(historySort.dir===1?'ascending':'descending'):'none');b.setAttribute('aria-label',column.name+': сортировка'+(column.key==='equipment'?' и фильтр по машине':''));b.setAttribute('aria-haspopup','dialog');b.append(node('span','',column.name));const glyph=node('span','stock-sort-glyph');glyph.innerHTML=sortGlyph(column.key);b.append(glyph);b.classList.toggle('active-sort',historySort.key===column.key||column.key==='equipment'&&machineFilter!==null);b.onclick=()=>openHistoryMenu(column,b);th.append(b);title.append(th)}thead.append(title);
+ const thead=node('thead'),title=node('tr');for(const column of columns){const th=node('th'),b=node('button','stock-sort-heading');b.type='button';th.scope='col';th.setAttribute('aria-sort',historySort.key===column.key?(historySort.dir===1?'ascending':'descending'):'none');b.setAttribute('aria-label',column.name+': сортировка'+(column.key==='equipment'?' и фильтр по машине':column.key==='date'?' и фильтр по дате':''));b.setAttribute('aria-haspopup','dialog');b.append(node('span','',column.name));const glyph=node('span','stock-sort-glyph');glyph.innerHTML=sortGlyph(column.key);b.append(glyph);b.classList.toggle('active-sort',historySort.key===column.key||column.key==='equipment'&&machineFilter!==null||column.key==='date'&&dateFilter!==null);b.onclick=()=>openHistoryMenu(column,b);th.append(b);title.append(th)}thead.append(title);
  const tbody=node('tbody');
  for(const row of rows){
   const tr=node('tr'),when=node('td','stock-history-date'),d=new Date(row.occurred_at);
@@ -160,7 +171,7 @@ function renderDetail(item,rows,error){
 }
 function openDetail(item){
  if(!visible||!item||item.bowling_center!==selectedCenter)return;
- historySort={key:'date',dir:-1};machineFilter=null;listScroll=host.scrollTop;listSearchOpen=searchOpen;searchOpen=false;selected=item;grid=null;closeViewer();loadDetail(item);host.scrollTop=0;
+ historySort={key:'date',dir:-1};machineFilter=null;dateFilter=null;listScroll=host.scrollTop;listSearchOpen=searchOpen;searchOpen=false;selected=item;grid=null;closeViewer();loadDetail(item);host.scrollTop=0;
 }
 function backToList(){
  if(!selected)return;cancel();closeHistoryMenu();historySection=null;historyRows=null;historyError=null;closeViewer();selected=null;searchOpen=listSearchOpen;
@@ -209,7 +220,7 @@ async function load(){
  }catch(e){if(!visible||id!==requestId||signal.aborted)return;header();host.replaceChildren(message('Не удалось загрузить запчасти',e.message))}
  finally{if(visible&&id===requestId)matte(false)}
 }
-function reset(){cancel();closeHistoryMenu();historySection=null;historyRows=null;historyError=null;machineFilter=null;historySort={key:'date',dir:-1};closeViewer();items=[];grid=null;selected=null;listScroll=0;listSearchOpen=false;searchOpen=false;query='';document.body.classList.remove('stock-search-open')}
+function reset(){cancel();closeHistoryMenu();historySection=null;historyRows=null;historyError=null;machineFilter=null;dateFilter=null;historySort={key:'date',dir:-1};closeViewer();items=[];grid=null;selected=null;listScroll=0;listSearchOpen=false;searchOpen=false;query='';document.body.classList.remove('stock-search-open')}
 function sync(account,auth,isVisible){
  if(!isVisible){if(visible){visible=false;identity='';selectedCenter='';reset();host.replaceChildren();crumbs.replaceChildren();actions.replaceChildren()}return}
  visible=true;

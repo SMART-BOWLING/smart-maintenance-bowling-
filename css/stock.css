@@ -79,3 +79,14 @@ button.stock-card-head:focus{outline:none}
 .stock-history-filter-chip{display:flex;align-items:center;gap:6px;max-width:calc(100% - 24px);margin:9px 12px;padding:6px 9px;min-height:32px;background:#e5f2eb;color:#3d8062;border:0;border-radius:7px;font:inherit;font-size:13px;cursor:pointer}
 .stock-history-filter-chip svg{width:16px;height:16px;flex:none}
 @media(max-width:650px){.stock-history-table th{padding:0}.stock-sort-heading{display:grid;justify-items:center;align-content:center;gap:2px;padding:7px 2px;min-height:49px}.stock-sort-glyph svg{width:12px;height:12px}}
+
+/* Date picker and filter chips use the same neutral/sage controls. */
+.stock-date-label{display:grid;gap:8px;min-width:0}
+.stock-date-label input{box-sizing:border-box;display:block;width:100%;min-width:0;min-height:44px;padding:8px;border:1px solid #dce2e8;background:#f7f8fa;color:var(--text);border-radius:7px;font:inherit;font-size:16px}
+.stock-date-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.stock-date-actions button{min-height:42px;border:0;border-radius:7px;padding:8px 5px;font:inherit;font-size:14px;cursor:pointer}
+.stock-date-clear{background:#edf0f4;color:#5f6d7c}.stock-date-apply{background:#e5f2eb;color:#3d8062}
+.stock-date-actions button:disabled{opacity:.45;cursor:default}
+.stock-history-filters{display:flex;flex-wrap:wrap;align-items:center;gap:7px;padding:9px 12px}
+.stock-history-filters .stock-history-filter-chip{margin:0;max-width:100%}
+.stock-filter-close{display:grid;place-items:center;flex:none}
