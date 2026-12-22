@@ -11,7 +11,7 @@
 .stock-quantity{display:flex;align-items:center;gap:5px;color:#687580;padding:5px 8px;border-radius:8px;background:#f0f3f6;flex:none;min-height:34px}
 .stock-quantity svg{width:19px;height:19px}.stock-quantity strong{font-size:16px;font-weight:600}
 .stock-preview{display:grid;place-items:center;aspect-ratio:1.65;min-width:0;width:100%;padding:0;border:0;border-radius:7px;background:#fff;cursor:zoom-in;overflow:hidden;position:relative;-webkit-tap-highlight-color:transparent}
-.stock-preview img{display:block;width:100%;height:100%;object-fit:contain;min-width:0}
+.stock-preview img{position:absolute;inset:0;display:block;width:100%;height:100%;min-width:0;max-width:100%;max-height:100%;margin:0;object-fit:contain;object-position:50% 50%}
 .stock-preview:disabled{cursor:default;background:#f5f7f9;border:1px solid #e8edf1}
 .stock-image-missing{display:grid;justify-items:center;gap:8px;color:#788592;font-size:13px;padding:16px;text-align:center}
 .stock-image-missing svg{width:34px;height:34px}
