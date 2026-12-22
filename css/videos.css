@@ -1,0 +1,19 @@
+/* The video section matches the Manuals list and shared top bar. */
+#videoHost[hidden],#videoRefreshButton[hidden],.smb-video-error[hidden],.smb-video-area video[hidden]{display:none!important}
+.video-host{flex:1;min-width:0;min-height:0;overflow:auto;background:#fff;overscroll-behavior:contain}
+.smb-video-list{display:grid;gap:var(--smb-list-gap);background:var(--smb-list-bg);padding:var(--smb-list-pad-y) var(--smb-list-pad-x)}
+.smb-video-card{width:100%;min-width:0;min-height:var(--smb-row-height);display:flex;align-items:center;gap:var(--smb-row-inner);padding:var(--smb-row-pad-y) var(--smb-row-pad-x);border:1px solid var(--smb-card-border);border-radius:var(--smb-row-radius);background:var(--smb-card-bg);color:var(--text);text-align:left;cursor:pointer}
+.smb-video-name{min-width:0;overflow-wrap:anywhere;font-size:var(--smb-row-title);line-height:1.35;font-weight:700}
+.smb-video-card:disabled{opacity:.6;cursor:default}
+.smb-video-card:focus{outline:none}
+@media(hover:hover) and (pointer:fine){.smb-video-card:focus-visible{outline:2px solid #64748b;outline-offset:-3px}}
+.smb-video-dialog{box-sizing:border-box;width:min(920px,calc(100% - 24px));max-width:none;max-height:calc(100dvh - 24px);margin:auto;padding:0;border:0;border-radius:12px;background:#fff;color:var(--text);overflow:auto;box-shadow:0 12px 50px #0004}
+.smb-video-dialog::backdrop{background:rgba(0,0,0,.72)}
+.smb-video-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border-bottom:1px solid var(--line)}
+.smb-video-toolbar strong{font-size:14px;line-height:1.35;overflow-wrap:anywhere}
+.smb-video-close{flex:none;display:grid;place-items:center;width:36px;height:36px;border:0;border-radius:8px;background:var(--smb-icon-bg);color:var(--smb-icon-color);cursor:pointer}
+.smb-video-close svg{width:20px;height:20px}
+.smb-video-area{background:#111;display:grid;place-items:center;min-height:140px}
+.smb-video-area video{display:block;width:100%;max-height:calc(100dvh - 110px);object-fit:contain;background:#111}
+.smb-video-error{color:#fff;text-align:center;padding:24px;line-height:1.5}
+.smb-video-error a{color:#fff}
