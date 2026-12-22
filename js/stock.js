@@ -246,7 +246,7 @@ function openTake(item){
    fetchRows(t,'club_parts_stock',{select:'part_id,part_number,bowling_center,image_url,stock_quantity,has_own_photo,created_at',bowling_center:'eq.'+state.center,part_id:'eq.'+state.item.part_id},signal)
   ]);
   if(!still())return;const found=fresh.find(x=>x.part_id===state.item.part_id&&x.bowling_center===state.center);if(!found)throw Error('Запчасть больше недоступна.');
-  state.item={...state.item,...found};state.laneCount=settings[0]?.lane_count??null;state.options=options.filter(o=>o.bowling_center===state.center&&equipmentGroups[o.group_code]);state.loaded=true;
+  state.item={...state.item,...found};state.laneCount=settings[0]?.lane_count??null;state.options=options.filter(o=>o.bowling_center===state.center&&equipmentGroups[o.group_code]&&!(o.group_code==='pinspotter'&&/^P\.S-\d+-\d+$/.test(o.equipment_id))).map(o=>o.group_code==='lane_pair'?{...o,label:o.equipment_id}:o);state.loaded=true;
   state.options.sort((a,b)=>Number(a.sort_order)-Number(b.sort_order));setEquipment();if(Number(state.item.stock_quantity)<1)status.textContent='Нет в наличии.';
  }catch(e){if(still()){state.loaded=false;status.textContent=e.message||'Не удалось загрузить оборудование.';update()}}
  finally{if(still())matte(false)}})();
