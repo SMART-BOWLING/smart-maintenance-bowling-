@@ -1,4 +1,4 @@
-/* Club inventory catalog. Stock movements will be connected separately; this view is read-only. */
+/* Club inventory catalog. Quantities come from the server-side operations ledger. */
 (()=>{
 'use strict';
 const BASE="https://gntmfiuqvjyfhgjrqxim.supabase.co",KEY="sb_publishable_KQoT4zIA2JnrmUBaCJ15Qw_teZx82cd";
@@ -38,7 +38,7 @@ function stockAction(label,positive){
 function card(item){
  const article=node('article','stock-card'),head=node('div','stock-card-head'),details=node('div','stock-card-details');
  details.append(node('strong','stock-number',item.part_number),node('span','stock-center',item.bowling_center));
- const quantity=node('span','stock-quantity');quantity.title='Остаток ещё не подключён';quantity.setAttribute('aria-label','Остаток пока неизвестен');quantity.innerHTML=cube;quantity.append(node('strong','','—'));head.append(details,quantity);
+ const quantity=node('span','stock-quantity'),stock=Number(item.stock_quantity);const known=item.stock_quantity!==null&&item.stock_quantity!==undefined&&Number.isSafeInteger(stock);quantity.title=known?'В наличии: '+stock:'Остаток недоступен';quantity.setAttribute('aria-label',quantity.title);quantity.innerHTML=cube;quantity.append(node('strong','',known?String(stock):'—'));head.append(details,quantity);
  const preview=node('button','stock-preview'),url=safeImage(item.image_url||item.library_image);preview.type='button';preview.setAttribute('aria-label','Открыть фото запчасти '+item.part_number);
  function missing(){preview.classList.remove('smb-photo-pending');preview.replaceChildren();const placeholder=node('span','stock-image-missing');placeholder.innerHTML=inlineIcon('<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/>');placeholder.append(node('span','','Фото пока недоступно'));preview.append(placeholder);preview.disabled=true}
  if(!url)missing();else{
@@ -81,7 +81,7 @@ async function load(){
  try{
   const t=await document.getElementById('gameFrame').contentWindow.gameManualToken();
   if(!t)throw Error('Войдите в аккаунт заново.');
-  const rows=await fetchRows(t,'club_parts',{select:'part_id,part_number,bowling_center,image_url',bowling_center:'eq.'+center,order:'part_number.asc'},signal);
+  const rows=await fetchRows(t,'club_parts_stock',{select:'part_id,part_number,bowling_center,image_url,stock_quantity',bowling_center:'eq.'+center,order:'part_number.asc'},signal);
   // Only use a verified library image of the same part number when the old
   // AppSheet photo has not yet been transferred. Never expose legacy paths.
   if(rows.some(x=>!safeImage(x.image_url))){
