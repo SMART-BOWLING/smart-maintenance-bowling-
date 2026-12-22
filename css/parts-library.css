@@ -1,0 +1,19 @@
+/* Visual reference only: the number and an uncropped part photo. */
+#partsHost[hidden],#partsCrumbs[hidden],#partsActions[hidden]{display:none!important}
+.parts-host{flex:1;min-width:0;min-height:0;overflow:auto;background:var(--background);overscroll-behavior:contain}
+.parts-wrap{max-width:1500px;margin:0 auto;padding:18px 24px calc(24px + var(--safe-bottom))}
+.parts-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;align-items:start}
+.parts-card{min-width:0;width:100%;display:flex;flex-direction:column;align-items:stretch;gap:8px;padding:12px;background:#fff;border:1px solid var(--line);border-radius:10px;color:var(--text);text-align:center;cursor:zoom-in;-webkit-tap-highlight-color:transparent;font:inherit}
+.parts-number{font-size:15px;font-weight:600;line-height:1.4;overflow-wrap:anywhere}
+.parts-preview{display:grid;place-items:center;min-width:0;aspect-ratio:1;background:#fff;border-radius:6px;overflow:hidden}
+.parts-preview img{display:block;width:100%;height:100%;min-width:0;object-fit:contain}
+.parts-card:disabled{cursor:default}
+.parts-image-missing{font-size:12px;color:#687580}
+.parts-card:focus{outline:none}
+@media(hover:hover) and (pointer:fine){.parts-card:focus-visible{outline:2px solid #64748b;outline-offset:-3px}}
+.parts-state{grid-column:1/-1;display:flex;flex-direction:column;align-items:center;gap:10px;margin:20px auto;padding:32px 18px;max-width:600px;box-sizing:border-box;text-align:center;background:#fff;border:1px solid var(--line);border-radius:10px;overflow-wrap:anywhere}
+.parts-grid .parts-state{width:100%;margin:0 auto}
+.parts-state strong{font-size:16px;font-weight:600}
+.parts-state p{font-size:14px;line-height:1.45;color:#687580;margin:0}
+@media(max-width:600px){.parts-wrap{padding:10px 8px calc(16px + var(--safe-bottom))}.parts-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.parts-card{padding:9px;gap:6px;border-radius:9px}.parts-number{font-size:14px}.parts-page.parts-search-open #partsActions .eq-tone-refresh{display:none}.parts-page .eq-crumb-root{font-size:18px}}
+@media(max-width:360px){.parts-wrap{padding:8px 6px}.parts-grid{gap:6px}.parts-card{padding:7px}.parts-number{font-size:13px}}
