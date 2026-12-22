@@ -22,7 +22,7 @@ async function db(t,method,params={},body,signal){
 const select='note_id,body,photo_public_id,created_at,updated_at';
 async function photo(t,id,method='GET',file,signal){
  const body=file?new FormData():undefined;if(file)body.set('file',file);
- const r=await fetch(BASE+'/functions/v1/notebook-photo?'+new URLSearchParams({note_id:id}),{method,headers:headers(t),body,cache:'no-store',signal});
+ const r=await fetch(BASE+'/functions/v1/swift-action?'+new URLSearchParams({note_id:id}),{method,headers:headers(t),body,cache:'no-store',signal});
  if(method==='GET'&&r.ok){if(!/^image\/(jpeg|png|webp)/i.test(r.headers.get('Content-Type')||''))throw Error('Некорректная фотография');return r.blob()}
  return responseData(r)
 }
