@@ -12,6 +12,8 @@ const icons={
  plus:'<path d="M12 5v14M5 12h14"/>',
  edit:'<path d="m14 5 5 5M4 20l4-1L20 7a2.8 2.8 0 0 0-4-4L4 15z"/>',
  close:'<path d="m6 6 12 12M18 6 6 18"/>',
+ copy:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
+ check:'<path d="m5 12 4 4L19 6"/>',
  calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>',
  phone:'<path d="M22 16.9v3a2 2 0 0 1-2.2 2 18.9 18.9 0 0 1-8.3-2.9 18.6 18.6 0 0 1-5.7-5.7 18.9 18.9 0 0 1-2.9-8.4A2 2 0 0 1 4.9 2h3a2 2 0 0 1 2 1.7l.5 2.5a2 2 0 0 1-.6 2.1L8.6 9.5a15 15 0 0 0 5.8 5.8l1.2-1.2a2 2 0 0 1 2.1-.6l2.5.5a2 2 0 0 1 1.8 1.9Z"/>'
 };
@@ -23,7 +25,7 @@ const amountFmt=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2});
 function amountValue(v){return v===null||v===undefined||v===''?null:Number.isFinite(Number(v))?Number(v):null}
 function amountText(v){const n=amountValue(v);return n===null?'Не указана':amountFmt.format(n)}
 function dateText(value){if(!value)return 'Дата не указана';const d=new Date(String(value).slice(0,10)+'T00:00:00Z');return isNaN(d.getTime())?String(value):new Intl.DateTimeFormat('ru-RU',{day:'2-digit',month:'long',year:'numeric',timeZone:'UTC'}).format(d)}
-let visible=false,signature='',state=null,club=null,items=[],aborter=null,serial=0,selected=null,searchText='',dialog=null;
+let visible=false,signature='',state=null,club=null,items=[],aborter=null,serial=0,selected=null,searchText='',searchOpen=false,drawSearch=null,dialog=null;
 function cancelLoad(){serial++;aborter?.abort();aborter=null}
 function closeEditor(){if(dialog){if(dialog.open)dialog.close();dialog.remove();dialog=null}}
 function beginLoad(){cancelLoad();aborter=new AbortController();return {id:serial,signal:aborter.signal}}
@@ -50,35 +52,43 @@ function photo(item,large=false){const e=node('div','eq-photo'+(large?' eq-photo
 function wrap(){closeEditor();const w=node('div','eq-wrap');host.replaceChildren(w);return w}
 function backToList(){cancelLoad();selected=null;loadList();host.scrollTop=0}
 function topAction(label,name,fn,tone,loading){const b=action(label,name,fn,'eq-top-action eq-tone-'+tone);b.disabled=loading;return b}
+function closeSearch(){searchOpen=false;searchText='';setTopBar(null);drawSearch?.()}
+function openSearch(){searchOpen=true;setTopBar(null);crumbs.querySelector('input')?.focus();drawSearch?.()}
 function setTopBar(item=null,loading=false,enabled=true){
- crumbs.replaceChildren();topActions.replaceChildren();
+ crumbs.replaceChildren();topActions.replaceChildren();const searching=!item&&enabled&&searchOpen;document.body.classList.toggle('eq-search-open',searching);
  if(item){const root=node('button','eq-crumb-link','Техника');root.type='button';root.onclick=backToList;const sep=node('span','eq-crumb-sep','›');sep.setAttribute('aria-hidden','true');const current=node('span','eq-crumb-current',item.name||'Без названия');current.setAttribute('aria-current','page');crumbs.append(root,sep,current)}
+ else if(searching){const search=node('label','eq-top-search');const input=node('input');input.type='search';input.placeholder='Поиск по оборудованию';input.setAttribute('aria-label','Поиск по оборудованию');input.value=searchText;input.disabled=loading;input.oninput=()=>{searchText=input.value;drawSearch?.()};input.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();closeSearch()}};search.append(input);crumbs.append(search)}
  else{const root=node('span','eq-crumb-root','Техника');root.setAttribute('aria-current','page');crumbs.append(root)}
  if(!enabled)return;
  if(item){topActions.append(topAction('Обновить','refresh',()=>openDetail(item),'refresh',loading),topAction('Редактировать технику','edit',()=>editEquipment(item,true),'edit',loading),topAction('Добавить работу','plus',()=>editWork(item,null),'add',loading))}
- else{topActions.append(topAction('Обновить','refresh',loadList,'refresh',loading),topAction('Добавить технику','plus',()=>editEquipment(null),'add',loading))}
+ else{const searchButton=topAction(searching?'Закрыть поиск':'Поиск по оборудованию',searching?'close':'search',searching?closeSearch:openSearch,'search',loading);searchButton.setAttribute('aria-expanded',String(searching));topActions.append(searchButton,topAction('Обновить','refresh',loadList,'refresh',loading),topAction('Добавить технику','plus',()=>editEquipment(null),'add',loading))}
 }
-function toolbar(w,loading=false){
- setTopBar(null,loading);const top=node('div','eq-toolbar'),intro=node('div','eq-intro');intro.append(node('h1','','Оборудование'),node('p','',club?.name||''));top.append(intro);w.append(top);
+function copyId(value){const id=String(value||''),row=node('div','eq-id-row');if(!id)return row;
+ const button=action('Копировать ID','copy',async()=>{try{try{if(!navigator.clipboard?.writeText)throw Error('clipboard');await navigator.clipboard.writeText(id)}catch{const temp=node('textarea');temp.value=id;temp.readOnly=true;temp.style.cssText='position:fixed;left:0;top:0;opacity:0;font-size:16px';document.body.append(temp);try{temp.select();temp.setSelectionRange(0,temp.value.length);if(!document.execCommand('copy'))throw Error('copy')}finally{temp.remove()}}
+ button.classList.add('copied');button.replaceChildren(icon('check'));button.setAttribute('aria-label','ID скопирован');button.title='Скопировано';setTimeout(()=>{button.classList.remove('copied');button.replaceChildren(icon('copy'));button.setAttribute('aria-label','Копировать ID');button.title='Копировать ID'},1400)
+ }catch{button.title='Не удалось скопировать ID';button.setAttribute('aria-label','Не удалось скопировать ID');alert('Не удалось скопировать ID')}},'eq-copy-button');
+ button.onclick=(()=>{const fn=button.onclick;return e=>{e?.stopPropagation();return fn()}})();
+ row.append(button,node('span','eq-card-id',id));return row;
 }
 function listCard(item){
- const card=node('article','eq-card'),open=node('button','eq-card-open');open.type='button';open.setAttribute('aria-label','История работ: '+item.name);
- const info=node('span','eq-card-info');info.append(node('strong','',item.name||'Без названия'),node('span','eq-card-id',item.equipment_id||''));
- open.append(photo(item),info,node('span','eq-card-club eq-row-club',item.bowling_center||''),icon('arrow'));open.onclick=()=>openDetail(item);card.append(open);return card
+ const card=node('article','eq-card eq-copy-card'),info=node('div','eq-card-info');
+ const name=node('button','eq-card-name',item.name||'Без названия');name.type='button';name.setAttribute('aria-label','История работ: '+item.name);name.onclick=()=>openDetail(item);
+ info.append(name,copyId(item.equipment_id));
+ card.append(photo(item),info,node('span','eq-card-club eq-row-club',item.bowling_center||''),icon('arrow'));
+ card.onclick=e=>{if(!e.target.closest('button'))openDetail(item)};return card
 }
 function renderList(){
- const w=wrap();toolbar(w);const bar=node('div','eq-list-bar'),search=node('label','eq-search');search.append(icon('search'));
- const input=node('input');input.type='search';input.placeholder='Поиск по оборудованию';input.setAttribute('aria-label','Поиск по оборудованию');input.value=searchText;search.append(input);const count=node('span','eq-count');bar.append(search,count);w.append(bar);const grid=node('div','eq-grid');w.append(grid);
- function draw(){grid.replaceChildren();const q=searchText.trim().toLocaleLowerCase();const filtered=items.filter(x=>String(x.name||'').toLocaleLowerCase().includes(q));count.textContent=filtered.length+' из '+items.length;if(!filtered.length){grid.append(stateCard(q?'Ничего не найдено':'Техника не добавлена',q?'Попробуйте другой запрос.':'В выбранном клубе пока нет оборудования.'));return}for(const item of filtered)grid.append(listCard(item))}
- input.oninput=()=>{searchText=input.value;draw()};draw();
+ const w=wrap();setTopBar();const count=node('div','eq-count eq-search-count');w.append(count);const grid=node('div','eq-grid');w.append(grid);
+ function draw(){grid.replaceChildren();const q=searchText.trim().toLocaleLowerCase();const filtered=items.filter(x=>String(x.name||'').toLocaleLowerCase().includes(q)||String(x.equipment_id||'').toLocaleLowerCase().includes(q));count.hidden=!searchOpen;count.textContent=filtered.length+' из '+items.length;if(!filtered.length){grid.append(stateCard(q?'Ничего не найдено':'Техника не добавлена',q?'Попробуйте другой запрос.':'В выбранном клубе пока нет оборудования.'));return}for(const item of filtered)grid.append(listCard(item))}
+ drawSearch=draw;draw();
 }
 async function loadList(){
- if(!visible||!club)return;selected=null;const req=beginLoad(),w=wrap();toolbar(w,true);w.append(stateCard('Загрузка оборудования…',''));
+ if(!visible||!club)return;selected=null;drawSearch=null;const req=beginLoad(),w=wrap();setTopBar(null,true);w.append(stateCard('Загрузка оборудования…',''));
  try{const data=await readRows('equipment',{select:'equipment_id,bowling_center,name,photo_path',bowling_center:'eq.'+club.name,order:'name.asc,equipment_id.asc'},req.signal);if(!current(req))return;items=data;renderList();host.scrollTop=0}
- catch(e){if(current(req)){w.replaceChildren();toolbar(w);w.append(stateCard('Не удалось загрузить оборудование',e.message))}}
+ catch(e){if(current(req)){w.replaceChildren();setTopBar();w.append(stateCard('Не удалось загрузить оборудование',e.message))}}
 }
 function detailHeader(w,item,loading=false){
- setTopBar(item,loading);const head=node('div','eq-detail-head'),info=node('div','eq-card-info');info.append(node('h1','',item.name||'Без названия'),node('span','eq-card-club',item.bowling_center||''),node('span','eq-card-id',item.equipment_id||''));head.append(photo(item,true),info);w.append(head)
+ setTopBar(item,loading);const head=node('div','eq-detail-head'),info=node('div','eq-card-info');info.append(node('h1','',item.name||'Без названия'),node('span','eq-card-club',item.bowling_center||''),copyId(item.equipment_id));head.append(photo(item,true),info);w.append(head)
 }
 function stat(label,value){const c=node('div','eq-stat');c.append(node('span','',label),node('strong','',value));return c}
 function workCard(item,work){
@@ -89,7 +99,7 @@ function workCard(item,work){
 function renderWorks(w,item,works){
  const sums=works.map(x=>amountValue(x.amount)).filter(x=>x!==null);const stats=node('div','eq-stats');
  stats.append(stat('Записей',works.length),stat('Общая сумма',sums.length?amountFmt.format(sums.reduce((a,b)=>a+b,0)):'—'),stat('Последняя работа',works.length?dateText(works[0].work_date):'—'));w.append(stats);
- const title=node('h2','eq-section-title','История работ');w.append(title);
+ 
  if(!works.length){w.append(stateCard('Пока нет записей','Нажмите + в верхней панели, чтобы добавить первую работу.'));return}
  const list=node('div','eq-history'),headers=node('div','eq-work-header');
  for(const label of ['Клуб','Дата','Перечень работ','Телефон','Сумма',''])headers.append(node('span','',label));list.append(headers);
@@ -97,7 +107,7 @@ function renderWorks(w,item,works){
 }
 async function openDetail(item){
  if(!visible||!club||item.bowling_center!==club.name)return;
- selected=item;const req=beginLoad(),w=wrap();detailHeader(w,item,true);w.append(stateCard('Загрузка истории…',''));host.scrollTop=0;
+ selected=item;searchOpen=false;searchText='';drawSearch=null;const req=beginLoad(),w=wrap();detailHeader(w,item,true);w.append(stateCard('Загрузка истории…',''));host.scrollTop=0;
  try{const works=await readRows('equipment_works',{select:'work_id,equipment_id,bowling_center,description,phone,amount,work_date',equipment_id:'eq.'+item.equipment_id,bowling_center:'eq.'+club.name,order:'work_date.desc,work_id.asc'},req.signal);if(!current(req))return;w.replaceChildren();detailHeader(w,item);renderWorks(w,item,works)}
  catch(e){if(!current(req))return;w.replaceChildren();detailHeader(w,item);w.append(stateCard('Не удалось загрузить историю',e.message))}
 }
@@ -155,14 +165,14 @@ function editWork(item,work){
  });
 }
 function sync(account,auth,isVisible){
- if(!isVisible){if(visible){visible=false;signature='';cancelLoad();closeEditor();selected=null;items=[];host.replaceChildren();crumbs.replaceChildren();topActions.replaceChildren()}return}
+ if(!isVisible){if(visible){visible=false;signature='';cancelLoad();closeEditor();selected=null;items=[];searchOpen=false;searchText='';drawSearch=null;document.body.classList.remove('eq-search-open');host.replaceChildren();crumbs.replaceChildren();topActions.replaceChildren()}return}
  visible=true;
  if(!auth||auth.checking){if(signature!=='checking'){signature='checking';cancelLoad();items=[];selected=null;setTopBar(null,false,false);wrap().append(stateCard('Проверка аккаунта…',''))}return}
  if(!account?.login){if(signature!=='signed-out'){signature='signed-out';cancelLoad();items=[];selected=null;setTopBar(null,false,false);wrap().append(stateCard('Войдите в аккаунт','Для просмотра техники требуется вход.',action('Перейти в настройки',null,()=>{location.hash='settings'})))}return}
  const chosen=account.clubs?.find(c=>c.id===account.active);
  const next=String(account.login)+'|'+String(chosen?.id||'');
  if(signature===next)return;
- signature=next;state=account;club=chosen;items=[];selected=null;searchText='';cancelLoad();
+ signature=next;state=account;club=chosen;items=[];selected=null;searchOpen=false;searchText='';drawSearch=null;cancelLoad();
  if(!club){setTopBar(null,false,false);wrap().append(stateCard('Боулинг-центр не выбран','Выберите доступный клуб в настройках.',action('Перейти в настройки',null,()=>{location.hash='settings'})));return}
  loadList();
 }
