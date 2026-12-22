@@ -60,7 +60,7 @@ function showPhotoViewer(url,name){
  image.onclick=()=>setNatural(!natural);image.onerror=()=>{area.replaceChildren(stateCard('Не удалось загрузить фотографию',''));zoom.disabled=true};image.src=url;d.showModal()
 }
 function photo(item,large=false){const e=node('div','eq-photo'+(large?' eq-photo-large':''));e.append(icon('equipment'));
- try{const url=new URL(String(item.photo_path||''));if(url.protocol==='https:'){const img=node('img');img.alt=item.name||'Оборудование';img.referrerPolicy='no-referrer';img.loading='lazy';const b=node('button','eq-photo-open');b.type='button';b.setAttribute('aria-label','Открыть фото: '+img.alt);b.title='Открыть фото';b.onclick=event=>{event.stopPropagation();showPhotoViewer(url.href,img.alt)};img.onload=()=>{b.append(img);e.replaceChildren(b)};img.onerror=()=>{};img.src=url.href}}catch{}
+ try{const url=new URL(String(item.photo_path||''));if(url.protocol==='https:'){const img=node('img');img.alt=item.name||'Оборудование';img.referrerPolicy='no-referrer';img.loading='lazy';const b=node('button','eq-photo-open');b.type='button';b.setAttribute('aria-label','Открыть фото: '+img.alt);b.title='Открыть фото';b.onclick=event=>{event.stopPropagation();showPhotoViewer(url.href,img.alt)};e.classList.add('smb-photo-pending');img.onload=()=>{e.classList.remove('smb-photo-pending');b.append(img);e.replaceChildren(b)};img.onerror=()=>e.classList.remove('smb-photo-pending');img.src=url.href}}catch{}
  return e;
 }
 function wrap(list=false){closeEditor();closePhotoViewer();host.classList.toggle('eq-listing',list);const w=node('div',list?'eq-wrap eq-list-wrap':'eq-wrap');host.replaceChildren(w);return w}
