@@ -162,7 +162,7 @@ function openNewPart(){
    const body=new FormData();body.set('club',state.center);body.set('part_number',number.value.trim());body.set('quantity',qty.value);body.set('request_id',state.request);if(own.checked&&state.file)body.set('file',state.file,state.file.name||'photo.jpg');
    const r=await fetch(BASE+'/functions/v1/stock-part',{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+t},body,signal:state.controller.signal,cache:'no-store'});const data=await r.json().catch(()=>null);
    if(!r.ok||!data?.ok||!data.part?.part_id)throw Error(data?.message||'Сервер не подтвердил сохранение.');
-   if(!still())return;const item=data.part;items=[...items.filter(x=>x.part_id!==item.part_id),item].sort((a,b)=>compareText.compare(a.part_number,b.part_number));disposeNewPart();selected=item;returnToClub=null;historySort={key:'date',dir:-1};machineFilter=null;dateFilter=null;loadDetail(item);host.scrollTop=0;
+   if(!still())return;const item=data.part;items=[...items.filter(x=>x.part_id!==item.part_id),item].sort(compareStock);disposeNewPart();selected=item;returnToClub=null;historySort={key:'date',dir:-1};machineFilter=null;dateFilter=null;loadDetail(item);host.scrollTop=0;
   }catch(e){if(still())status.textContent=e.message||'Не удалось сохранить.'}
   finally{if(still()){state.busy=false;header();matte(false);update()}}
  };
@@ -177,6 +177,7 @@ const partColumn={key:'part',name:'Запчасть',asc:'По номеру ↑'
 const historyColumns=()=>clubHistory?[columns[0],partColumn,...columns.slice(1)]:columns;
 const partLabel=row=>String(row.part_number||String(row.part_id||'').split('|').slice(1).join('|')||'—');
 const compareText=new Intl.Collator('ru-RU',{numeric:true,sensitivity:'base'});
+function compareStock(a,b){const at=Date.parse(a.created_at)||0,bt=Date.parse(b.created_at)||0;return bt-at||compareText.compare(a.part_number,b.part_number)}
 const equip=row=>String(row.equipment_id||'').trim();
 const calendarFormat=new Intl.DateTimeFormat('en-CA',{year:'numeric',month:'2-digit',day:'2-digit',timeZone:'Europe/Kyiv'});
 function dayKey(row){const d=new Date(row.occurred_at);if(Number.isNaN(d.getTime()))return '';const parts=Object.fromEntries(calendarFormat.formatToParts(d).map(p=>[p.type,p.value]));return parts.year+'-'+parts.month+'-'+parts.day}
@@ -294,7 +295,7 @@ async function loadDetail(item){
   const t=await document.getElementById('gameFrame').contentWindow.gameManualToken();if(!t)throw Error('Войдите в аккаунт заново.');
   const filters={part_id:'eq.'+partId,bowling_center:'eq.'+center};
   const [fresh,ledger]=await Promise.all([
-    fetchRows(t,'club_parts_stock',{select:'part_id,part_number,bowling_center,image_url,stock_quantity,has_own_photo',...filters},signal),
+    fetchRows(t,'club_parts_stock',{select:'part_id,part_number,bowling_center,image_url,stock_quantity,has_own_photo,created_at',...filters},signal),
     fetchRows(t,'part_operations',{select:'operation_id,occurred_at,time_known,part_id,bowling_center,operation_type,quantity,equipment_id',...filters,order:'occurred_at.desc,operation_id.desc'},signal)
   ]);
   if(!current())return;
@@ -336,7 +337,7 @@ async function load(){
  try{
   const t=await document.getElementById('gameFrame').contentWindow.gameManualToken();
   if(!t)throw Error('Войдите в аккаунт заново.');
-  const rows=await fetchRows(t,'club_parts_stock',{select:'part_id,part_number,bowling_center,image_url,stock_quantity,has_own_photo',bowling_center:'eq.'+center,order:'part_number.asc'},signal);
+  const rows=await fetchRows(t,'club_parts_stock',{select:'part_id,part_number,bowling_center,image_url,stock_quantity,has_own_photo,created_at',bowling_center:'eq.'+center,order:'created_at.desc.nullslast,part_number.asc'},signal);
   // Only use a verified library image of the same part number when the old
   // AppSheet photo has not yet been transferred. Never expose legacy paths.
   if(rows.some(x=>!x.has_own_photo&&!safeImage(x.image_url))){
@@ -347,7 +348,7 @@ async function load(){
     for(const row of rows)if(!row.has_own_photo&&!safeImage(row.image_url))row.library_image=exact.get(String(row.part_number))||known.get(normalize(row.part_number))||null;
    }catch(e){if(signal.aborted)throw e}
   }
-  if(!visible||id!==requestId||selectedCenter!==center)return;items=rows.filter(x=>x?.part_number&&x.bowling_center===center);
+  if(!visible||id!==requestId||selectedCenter!==center)return;items=rows.filter(x=>x?.part_number&&x.bowling_center===center).sort(compareStock);
   const wrap=node('div','stock-wrap');grid=node('div','stock-grid');wrap.append(grid);host.replaceChildren(wrap);header();draw();host.scrollTop=0;
  }catch(e){if(!visible||id!==requestId||signal.aborted)return;header();host.replaceChildren(message('Не удалось загрузить запчасти',e.message))}
  finally{if(visible&&id===requestId)matte(false)}
