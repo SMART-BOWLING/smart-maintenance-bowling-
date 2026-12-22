@@ -27,7 +27,7 @@ function renderPage(){
  document.body.classList.toggle("equipment-page",equipment);
  document.body.classList.toggle("parts-page",parts);
  frame.hidden=!game;gameRefreshButton.hidden=!game;manualFrame.hidden=!manual;equipmentHost.hidden=!equipment;partsHost.hidden=!parts;videoHost.hidden=!videos;videoRefreshButton.hidden=!videos;noteHost.hidden=!notebook;noteRefreshButton.hidden=!notebook;noteAddButton.hidden=!notebook;host.hidden=!active;
- if(manual&&!manualFrame.getAttribute('src'))manualFrame.src='pages/manuals.html?v=20261222-matte';
+ if(manual&&!manualFrame.getAttribute('src'))manualFrame.src='pages/manuals.html?v=20261222-settings-icon';
  const pageTitle=document.getElementById('pageTitle');pageTitle.textContent=active?'Настройки':manual?'Мануалы':equipment?'Техника':videos?'Видеомануалы':notebook?'Блокнот':'GAME';pageTitle.hidden=equipment||parts;document.getElementById('equipmentCrumbs').hidden=!equipment;document.getElementById('equipmentActions').hidden=!equipment;document.getElementById('partsCrumbs').hidden=!parts;document.getElementById('partsActions').hidden=!parts;
  for(const [b,on] of [[settingsButton,active],[gameButton,game],[manualButton,manual],[equipmentButton,equipment],[partsButton,parts],[videoButton,videos],[noteButton,notebook]]){if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');}
  if(game)requestAnimationFrame(()=>frame.contentWindow.dispatchEvent(new Event('resize')));
