@@ -113,3 +113,31 @@ button.stock-card-head:focus{outline:none}
 .stock-club-history-wrap .stock-history-filters{border-bottom:1px solid #e0e5ea}
 
 @media(max-width:600px){.stock-page #stockCrumbs{gap:3px}.stock-page #stockCrumbs .eq-crumb-link{padding-inline:0}.stock-page #stockCrumbs .eq-crumb-sep{flex:none}}
+/* Full-page new-part form, in the same SMB style. */
+.stock-page.stock-search-open #stockActions .stock-new-button{display:none}
+.stock-entry-wrap{max-width:760px;margin:0 auto;padding:16px 20px calc(22px + var(--safe-bottom));box-sizing:border-box;width:100%}
+.stock-entry-form{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:16px;box-sizing:border-box}
+.stock-entry-heading{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.stock-entry-heading h2{margin:0;font-size:19px;font-weight:600;color:var(--text)}
+.stock-entry-fields{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:12px}
+.stock-entry-field{min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:7px;font-size:14px;color:#5d6b79}
+.stock-entry-field input{width:100%;max-width:100%;min-width:0;min-height:46px;border:1px solid var(--line);border-radius:8px;padding:10px 12px;box-sizing:border-box;background:#f7f8fa;color:var(--text);font:inherit;font-size:16px}
+.stock-entry-photo{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;border-top:1px solid #e0e5ea;padding-top:14px;min-width:0}
+.stock-entry-own{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;cursor:pointer}
+.stock-entry-own-label{display:grid;gap:4px}.stock-entry-own-label strong{font-size:16px;font-weight:600}.stock-entry-own-label small{font-size:13px;color:#687580}
+.stock-entry-own input{appearance:none;-webkit-appearance:none;display:block;position:relative;margin:0;width:46px;height:28px;flex:0 0 46px;border:0;border-radius:20px;background:#d6dce3;cursor:pointer;transition:background .15s}
+.stock-entry-own input::before{content:'';position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0002;transition:transform .15s}
+.stock-entry-own input:checked{background:#548b70}.stock-entry-own input:checked::before{transform:translateX(18px)}
+.stock-entry-preview{aspect-ratio:1.7;min-height:130px;max-height:340px;width:100%;position:relative;display:grid;place-items:center;overflow:hidden;border-radius:8px;background:#f7f8fa;border:1px solid #e0e5ea;box-sizing:border-box}
+.stock-entry-preview img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:center;background:white}
+.stock-entry-empty{color:#81909e;display:grid;place-items:center;gap:6px;font-size:14px;padding:12px}.stock-entry-empty svg{width:38px;height:38px}
+.stock-entry-caption{font-size:13px;color:#6b7886;margin:0;text-align:center;min-height:16px}
+.stock-entry-photo-actions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.stock-entry-photo-actions[hidden],.stock-entry-photo-actions [hidden]{display:none!important}
+.stock-entry-photo-button,.stock-entry-remove{display:flex;justify-content:center;align-items:center;gap:8px;border:0;min-height:44px;border-radius:8px;background:#edf0f4;color:#52616f;font:inherit;font-size:14px;cursor:pointer}
+.stock-entry-remove{grid-column:1/-1;background:#f7ebeb;color:#a45559}
+.stock-entry-status{margin:0;font-size:14px;color:#a45559;overflow-wrap:anywhere}.stock-entry-status:empty{display:none}
+.stock-entry-footer{position:sticky;bottom:0;background:white;padding-top:12px;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+.stock-entry-save{display:block;width:100%;min-height:46px;border:0;border-radius:8px;background:#e5f2eb;color:#3d8062;font:inherit;font-size:16px;font-weight:600;cursor:pointer}
+.stock-entry-save:disabled,.stock-entry-photo-button:disabled,.stock-entry-remove:disabled{opacity:.45;cursor:default}
+@media(max-width:650px){.stock-entry-wrap{padding:10px 8px calc(16px + var(--safe-bottom))}.stock-entry-form{padding:12px;gap:12px}.stock-entry-fields{grid-template-columns:minmax(0,1fr);gap:10px}.stock-entry-heading h2{font-size:17px}}

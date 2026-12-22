@@ -1,0 +1,109 @@
+// Stock catalog creation and protected own-photo delivery. No Cloudinary secrets leave the server.
+const ORIGIN="https://smart-bowling.github.io";
+const CORS={"Access-Control-Allow-Origin":ORIGIN,"Access-Control-Allow-Methods":"GET, POST, OPTIONS","Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info","Cache-Control":"private, no-store","Vary":"Origin"};
+const BASE=Deno.env.get("SUPABASE_URL")||"",ANON=Deno.env.get("SUPABASE_ANON_KEY")||"",SERVICE=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")||"";
+const CLOUD=Deno.env.get("CLOUDINARY_CLOUD_NAME")||"dplmdnxvk",KEY=(Deno.env.get("CLOUDINARY_API_KEY")||"").trim(),SECRET=(Deno.env.get("CLOUDINARY_API_SECRET")||"").trim();
+const uuid=v=>typeof v==="string"&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(v);
+const supported=["image/jpeg","image/png","image/webp","image/heic","image/heif"];
+const formats=["jpg","jpeg","png","webp"];
+const json=(v,status=200)=>new Response(JSON.stringify(v),{status,headers:{...CORS,"Content-Type":"application/json"}});
+const query=p=>new URLSearchParams(p).toString(),stamp=()=>String(Math.floor(Date.now()/1000));
+const endpoint=()=> "https://api.cloudinary.com/v1_1/"+encodeURIComponent(CLOUD)+"/image/";
+const serviceHeaders={apikey:SERVICE,Authorization:"Bearer "+SERVICE,"Content-Type":"application/json",Prefer:"return=representation"};
+const normalize=s=>String(s||"").toLowerCase().replace(/[^\p{L}\p{N}]/gu,"");
+function canClub(role,center){return ["BLOCKBUSTER","SKYMALL","LS KH"].includes(center)&&(role==="ceo"||role==="bb"&&center==="BLOCKBUSTER"||role==="sm"&&center==="SKYMALL")}
+async function request(path,method="GET",body){
+ const r=await fetch(BASE+"/rest/v1/"+path,{method,headers:serviceHeaders,body:body===undefined?undefined:JSON.stringify(body)});
+ const data=await r.json().catch(()=>null);
+ if(!r.ok){const e=new Error(String(data?.message||"Ошибка базы данных"));e.httpStatus=r.status;throw e}return data;
+}
+async function lookupRequest(id,user,center){
+ const rows=await request("club_parts?"+query({select:"part_id,bowling_center,created_by",create_request_id:"eq."+id,limit:"1"}));
+ if(!rows?.length)return null;
+ const row=rows[0];if(row.created_by!==user||row.bowling_center!==center)throw Error("Недопустимый идентификатор запроса.");
+ const result=await request("club_parts_stock?"+query({part_id:"eq."+row.part_id,bowling_center:"eq."+center,limit:"1"}));
+ return result?.[0]||null;
+}
+async function signature(fields){
+ const bytes=new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(Object.keys(fields).sort().map(k=>k+"="+fields[k]).join("&")+SECRET)));
+ return Array.from(bytes,b=>b.toString(16).padStart(2,"0")).join("");
+}
+async function cloudForm(action,fields,file){
+ const form=new FormData();for(const[k,v]of Object.entries(fields))form.set(k,String(v));if(file)form.set("file",file);
+ return fetch(endpoint()+action,{method:"POST",headers:{Authorization:"Basic "+btoa(KEY+":"+SECRET)},body:form});
+}
+async function download(id,format){
+ const fields={public_id:id,format,type:"authenticated",timestamp:stamp(),expires_at:String(Math.floor(Date.now()/1000)+60)};
+ return fetch(endpoint()+"download?"+query({...fields,api_key:KEY,signature:await signature(fields)}));
+}
+function cloudError(asset,status){
+ const s=String(asset?.error?.message||"").replaceAll(KEY,"[key]").replaceAll(SECRET,"[secret]").replace(/https?:\/\/[^\s]+/gi,"[url]").replace(/(signature|authorization)\s*[:=].*/gi,"$1 [redacted]").slice(0,160);
+ return "Cloudinary HTTP "+status+(s?": "+s:"");
+}
+async function upload(user,id,file){
+ const name="smb-stock-"+user+"-"+id,publicId="BOWLING/"+name;
+ const options={type:"authenticated",format:"jpg",transformation:"c_limit,w_2400,h_2400",overwrite:"false"};
+ let response=await cloudForm("upload",{...options,asset_folder:"BOWLING",public_id:publicId},file),asset=await response.json().catch(()=>null);
+ if(!response.ok&&response.status===400&&/asset.folder|fixed.folder|dynamic.folder/i.test(String(asset?.error?.message||""))){
+  response=await cloudForm("upload",{...options,folder:"BOWLING",public_id:name},file);asset=await response.json().catch(()=>null);
+ }
+ if(response.ok&&asset?.public_id===publicId&&asset.type==="authenticated"&&formats.includes(asset.format)&&String(asset.asset_folder??asset.folder??"BOWLING").toUpperCase()==="BOWLING")return {id:publicId,format:String(asset.format)};
+ // Repeat after an interrupted connection: validate the existing *authenticated* object without creating a duplicate.
+ if((response.ok&&asset?.existing===true)||(!response.ok&&(response.status===409||/already exists/i.test(String(asset?.error?.message||""))))){
+  const check=await download(publicId,"jpg");if(check.ok){await check.body?.cancel().catch(()=>{});return {id:publicId,format:"jpg"}}
+ }
+ if(!response.ok)throw Error(cloudError(asset,response.status));
+ throw Error("Cloudinary не подтвердил защищённую загрузку.");
+}
+async function removeUnused(photo){
+ if(!photo||!/^BOWLING\/smb-stock-[a-f0-9-]{36}-[a-f0-9-]{36}$/i.test(photo.id))return;
+ try{
+  const rows=await request("club_parts?"+query({select:"part_id",photo_public_id:"eq."+photo.id,limit:"1"}));
+  if(!rows?.length)await cloudForm("destroy",{public_id:photo.id,type:"authenticated",invalidate:"true"});
+ }catch{/* A private unreferenced asset remains safe for retry. */}
+}
+Deno.serve(async req=>{
+ if(req.method==="OPTIONS")return new Response(null,{status:204,headers:CORS});
+ if(req.headers.get("origin")&&req.headers.get("origin")!==ORIGIN)return json({message:"Forbidden origin"},403);
+ if(!["GET","POST"].includes(req.method))return json({message:"Method not allowed"},405);
+ if(!BASE||!ANON||!SERVICE)return json({message:"Настройки сервера отсутствуют."},503);
+ const auth=req.headers.get("authorization")||"";if(!/^Bearer\s+\S+$/i.test(auth))return json({message:"Войдите в аккаунт."},401);
+ const headers={apikey:ANON,Authorization:auth};let user=null,role=null;
+ try{
+  const u=await fetch(BASE+"/auth/v1/user",{headers}),data=await u.json().catch(()=>null);
+  if(!u.ok||!uuid(data?.id))return json({message:"Войдите в аккаунт заново."},401);user=data.id;
+  const access=await fetch(BASE+"/rest/v1/monitoring_users?"+query({select:"access_role",user_id:"eq."+user,active:"eq.true",limit:"1"}),{headers}),rows=await access.json().catch(()=>null);
+  if(!access.ok||!rows?.[0]?.access_role)return json({message:"Нет доступа к складу."},403);role=rows[0].access_role;
+  if(req.method==="GET"){
+   const url=new URL(req.url),center=url.searchParams.get("club")||"",partId=url.searchParams.get("part_id")||"";
+   if(!canClub(role,center))return json({message:"Нет доступа к клубу."},403);
+   if(!partId||partId.length>160||!partId.startsWith(center+"|"))return json({message:"Некорректная запчасть."},400);
+   const r=await fetch(BASE+"/rest/v1/club_parts?"+query({select:"photo_public_id,photo_format,created_by",part_id:"eq."+partId,bowling_center:"eq."+center,limit:"1"}),{headers}),rows=await r.json().catch(()=>null),row=rows?.[0];
+   if(!r.ok||!row||!uuid(row.created_by)||!String(row.photo_public_id||"").startsWith("BOWLING/smb-stock-"+row.created_by+"-")||!/^BOWLING\/smb-stock-[a-f0-9-]{36}-[a-f0-9-]{36}$/i.test(row.photo_public_id)||!formats.includes(row.photo_format))return json({message:"Фото не найдено."},404);
+   if(!KEY||!SECRET)return json({message:"Cloudinary не настроен."},503);
+   const media=await download(row.photo_public_id,row.photo_format);if(!media.ok||!media.body)return json({message:"Фото недоступно."},502);
+   return new Response(media.body,{headers:{...CORS,"Content-Type":row.photo_format==="png"?"image/png":row.photo_format==="webp"?"image/webp":"image/jpeg","X-Content-Type-Options":"nosniff"}});
+  }
+  const length=Number(req.headers.get("content-length")||0);if(length>9*1024*1024)return json({message:"Фото не должно превышать 8 МБ."},413);
+  const form=await req.formData(),center=String(form.get("club")||""),number=String(form.get("part_number")||"").trim(),quantityText=String(form.get("quantity")??""),requestId=String(form.get("request_id")||""),file=form.get("file");
+  if(!canClub(role,center))return json({message:"Нет доступа к клубу."},403);
+  if(!uuid(requestId)||number.length>100||number.includes("|")||!normalize(number)||!/^[0-9]+$/.test(quantityText)||Number(quantityText)>1000000)return json({message:"Проверьте номер и количество."},400);
+  if(file!==null&&(!(file instanceof File)||!file.size||file.size>8*1024*1024||!supported.includes(file.type.toLowerCase())))return json({message:"Выберите фото JPG, PNG, WEBP или HEIC до 8 МБ."},400);
+  const done=await lookupRequest(requestId,user,center);if(done)return json({ok:true,part:done});
+  // Avoid uploading an image for a duplicate. The database repeats this check under a lock.
+  const list=await request("club_parts_stock?"+query({select:"part_number",bowling_center:"eq."+center,limit:"1000"}));
+  if(list?.some(x=>normalize(x.part_number)===normalize(number)))return json({message:"Такая запчасть уже есть в клубе. Откройте её карточку."},409);
+  let photo=null;
+  if(file){if(!KEY||!SECRET)return json({message:"Cloudinary не настроен."},503);photo=await upload(user,requestId,file)}
+  try{
+   const saved=await request("rpc/stock_create_part","POST",{p_user:user,p_center:center,p_number:number,p_quantity:Number(quantityText),p_request:requestId,p_photo_id:photo?.id||null,p_photo_format:photo?.format||null});
+   if(!saved?.part_id)throw Error("База не подтвердила запись.");
+   return json({ok:true,part:saved},201);
+  }catch(e){
+   try{const saved=await lookupRequest(requestId,user,center);if(saved)return json({ok:true,part:saved});
+    if(e.httpStatus>=400&&e.httpStatus<500)await removeUnused(photo);
+   }catch{/* Keep authenticated asset for a safe retry if confirmation is unavailable. */}
+   return json({message:e.message||"Не удалось сохранить запчасть."},e.httpStatus>=400&&e.httpStatus<500?400:502);
+  }
+ }catch(e){return json({message:e instanceof Error?e.message:"Не удалось обработать запрос."},502)}
+});
