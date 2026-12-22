@@ -192,6 +192,7 @@ Deno.serve(async(req:Request)=>{
    const job=jobs.find(j=>j.upload_id===row.photo_id);if(job)await removeJob(job);await removePhoto(row,noteId,user.id);return json({ok:true});
   }
   if(uploadId){
+   const ready=rows.find(r=>r.photo_id===uploadId);if(ready)return json({ok:true,accepted:true,upload_id:uploadId,photo:ready});
    const existing=await getJob(uploadId);
    if(existing&&(existing.owner_id!==user.id||existing.note_id!==noteId))return json({message:"Недопустимый идентификатор загрузки."},409);
    if(existing){
@@ -213,10 +214,30 @@ Deno.serve(async(req:Request)=>{
    try{return json({ok:true,photo:await savePhoto(noteId,user.id,asset.id,asset.format)})}catch(e){await destroy(asset.id,user.id);throw e}
   }
   const path=stagePath(user.id,uploadId);
-  const staged=await fetch(stageUrl(path),{method:"POST",headers:{...storageHeaders,"Content-Type":file.type,"x-upsert":"true"},body:file});
-  if(!staged.ok)throw Error("Не удалось принять фотографию на сервер: HTTP "+staged.status);
-  try{await srequest("notebook_uploads","POST",{upload_id:uploadId,note_id:noteId,owner_id:user.id,stage_path:path,file_type:file.type})}
-  catch(e){const existing=await getJob(uploadId);if(!existing||existing.owner_id!==user.id||existing.note_id!==noteId){await removeStage(path);throw e}}
-  wakeWorker();return json({ok:true,accepted:true,upload_id:uploadId},202);
+  let stageError="";
+  try{
+   const stageForm=new FormData();stageForm.set("cacheControl","0");stageForm.set("file",file);
+   const staged=await fetch(stageUrl(path),{method:"POST",headers:{...storageHeaders,"x-upsert":"true"},body:stageForm});
+   if(!staged.ok){const detail=await staged.json().catch(()=>null);throw Error("Storage HTTP "+staged.status+": "+String(detail?.message||detail?.error||"").slice(0,140))}
+   try{await srequest("notebook_uploads","POST",{upload_id:uploadId,note_id:noteId,owner_id:user.id,stage_path:path,file_type:file.type})}
+   catch(e){const existing=await getJob(uploadId);if(!existing||existing.owner_id!==user.id||existing.note_id!==noteId)throw e}
+   wakeWorker();return json({ok:true,accepted:true,upload_id:uploadId},202);
+  }catch(e){
+   // If storage is temporarily unavailable, deliver directly with the SAME deterministic ID.
+   // The browser keeps the file until this response is confirmed; a retry cannot duplicate the image.
+   stageError=e instanceof Error?e.message:"Ошибка временной очереди";
+   const job=await getJob(uploadId);
+   if(job&&job.owner_id===user.id&&job.note_id===noteId){wakeWorker();return json({ok:true,accepted:true,upload_id:uploadId},202)}
+   const existing=rows.find(r=>r.photo_id===uploadId);if(existing)return json({ok:true,accepted:true,upload_id:uploadId,photo:existing});
+   try{
+    const asset=await uploadCloud(user.id,uploadId,file,true);
+    const payload={photo_id:uploadId,note_id:noteId,owner_id:user.id,photo_public_id:asset.id,photo_format:asset.format};
+    let saved;
+    try{const created=await srequest("notebook_photos","POST",payload);saved=Array.isArray(created)?created[0]:null}
+    catch(e){const matches=await srequest("notebook_photos?"+query({photo_id:"eq."+uploadId,note_id:"eq."+noteId,owner_id:"eq."+user.id,limit:"1"}));saved=Array.isArray(matches)?matches[0]:null;if(!saved)throw e}
+    if(!saved)throw Error("База не подтвердила сохранение.");
+    await removeStage(path);return json({ok:true,accepted:true,upload_id:uploadId,photo:{photo_id:saved.photo_id,note_id:noteId,created_at:saved.created_at}});
+   }catch(err){return json({message:stageError+"; прямая отправка: "+(err instanceof Error?err.message:"ошибка")},502)}
+  }
  }catch(e){return json({message:e instanceof Error?e.message:"Ошибка обработки фотографии."},500)}
 });

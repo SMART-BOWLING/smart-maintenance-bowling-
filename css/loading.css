@@ -20,3 +20,6 @@ body.search-loading::after{pointer-events:none}
 .note-photo-tile.smb-photo-pending:disabled{cursor:default}
 .note-upload-failed{background:#f9e9eb;color:#a94451;cursor:pointer}
 .note-upload-symbol{font-size:22px;font-weight:700}
+
+.note-upload-symbol{position:relative;z-index:3;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:#f9e9eb;color:#a94451;box-shadow:0 1px 4px #0001}
+.note-photo-tile.smb-photo-pending:not(:disabled){cursor:pointer}

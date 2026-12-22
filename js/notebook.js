@@ -22,7 +22,7 @@ async function db(t,method,params={},body,signal){
 }
 async function photo(t,noteId,method='GET',options={}){
  const params={note_id:noteId};if(options.id)params.photo_id=options.id;if(options.all)params.all='1';if(options.uploadId)params.upload_id=options.uploadId;if(options.retry)params.retry='1';
- const body=options.file?new FormData():undefined;if(body)body.set('file',options.file);
+ const body=options.file?new FormData():undefined;if(body)body.set('file',options.file,options.filename||options.file.name||'photo.jpg');
  const r=await fetch(BASE+'/functions/v1/swift-action?'+new URLSearchParams(params),{method,headers:headers(t),body,cache:'no-store',signal:options.signal});
  if(method==='GET'&&r.ok){if(!/^image\/(jpeg|png|webp)/i.test(r.headers.get('Content-Type')||''))throw Error('Некорректная фотография');return r.blob()}
  return responseData(r)
@@ -58,7 +58,7 @@ async function refreshQueue(){
 }
 async function enqueueFiles(noteId,files){
  const owner=queueOwner;if(!owner||owner!==identity)throw Error('Войдите в аккаунт заново.');
- const jobs=files.map(file=>({upload_id:crypto.randomUUID(),note_id:noteId,owner,file,status:'queued',attempts:0,nextAt:Date.now(),created_at:new Date().toISOString()}));
+ const jobs=[];for(const original of files){const bytes=await original.arrayBuffer();if(!bytes.byteLength)throw Error('Фото не удалось прочитать. Выберите его заново.');const file=new Blob([bytes],{type:original.type});jobs.push({upload_id:crypto.randomUUID(),note_id:noteId,owner,file,filename:original.name||'photo.jpg',status:'queued',attempts:0,nextAt:Date.now(),created_at:new Date().toISOString()})}
  await queueWrite(jobs);if(queueOwner!==owner)throw Error('Аккаунт изменился. Фото осталось в вашей очереди.');localJobs.push(...jobs);return jobs;
 }
 async function drainQueue(){
@@ -69,18 +69,19 @@ async function drainQueue(){
   for(const job of jobs){
    if(queueOwner!==owner||queueVersion!==version)return;
    if(job.status==='failed'||Number(job.nextAt||0)>Date.now())continue;
-   queueAbort=new AbortController();queueNote=job.note_id;
+   queueAbort=new AbortController();queueNote=job.note_id;let timedOut=false;const timeout=setTimeout(()=>{timedOut=true;queueAbort?.abort()},45000);
    try{
     const t=await token();if(queueOwner!==owner||queueVersion!==version)return;
-    const result=await photo(t,job.note_id,'POST',{file:job.file,uploadId:job.upload_id,signal:queueAbort.signal});
-    if(!result?.accepted||result.upload_id!==job.upload_id)throw Error('Сервер не подтвердил приём файла.');
-    await queueWrite([],[job.upload_id]);if(queueOwner===owner&&queueVersion===version){acceptedJobs.set(job.upload_id,{...job,file:undefined,status:'queued'});localJobs=localJobs.filter(x=>x.upload_id!==job.upload_id)}
+    if(!job.file||typeof job.file.arrayBuffer!=='function')throw Error('Не удалось прочитать сохранённый файл.');const bytes=await job.file.arrayBuffer();if(!bytes.byteLength)throw Error('Фото пустое.');const file=new Blob([bytes],{type:job.file.type||'image/jpeg'});
+    const result=await photo(t,job.note_id,'POST',{file,filename:job.filename||job.file.name||'photo.jpg',uploadId:job.upload_id,signal:queueAbort.signal});
+    if(!result?.accepted||result.upload_id!==job.upload_id){if(!result?.photo?.photo_id)throw Error('Сервер не подтвердил приём файла.');}
+    await queueWrite([],[job.upload_id]);if(queueOwner===owner&&queueVersion===version){if(result?.accepted&&!result?.photo?.photo_id)acceptedJobs.set(job.upload_id,{...job,file:undefined,status:'queued'});localJobs=localJobs.filter(x=>x.upload_id!==job.upload_id)}
    }catch(e){
-    if(queueAbort.signal.aborted||queueOwner!==owner||queueVersion!==version)return;
+    if((queueAbort.signal.aborted&&!timedOut)||queueOwner!==owner||queueVersion!==version)return;
     const attempts=(job.attempts||0)+1;
     const permanent=[400,404,409,413].includes(e.httpStatus);
-    await queueWrite([{...job,attempts,status:permanent||attempts>=10?'failed':'retry',nextAt:Date.now()+Math.min(300000,1500*2**attempts),error_message:e.message}]);
-   }finally{queueAbort=null;queueNote=null}
+    await queueWrite([{...job,attempts,status:permanent||attempts>=10?'failed':'retry',nextAt:Date.now()+Math.min(300000,1500*2**attempts),error_message:timedOut?'Сервер не ответил за 45 секунд.':e.message}]);
+   }finally{clearTimeout(timeout);queueAbort=null;queueNote=null}
    await refreshQueue();if(active())await pollQuiet();
   }
  }catch{/* An interrupted request remains in IndexedDB for the next session. */}
@@ -98,8 +99,13 @@ async function retryPending(noteId,job){
  }catch(e){window.alert(e.message)}
 }
 function pendingTile(noteId,job){
- const failed=job.status==='failed';const b=button(failed?'Повторить загрузку':'Фото отправляется','note-photo-tile '+(failed?'failed note-upload-failed':'smb-photo-pending'),()=>{if(failed)retryPending(noteId,job)});b.setAttribute('aria-label',failed?'Повторить загрузку':'Фото отправляется');b.title=failed?(job.error_message||'Повторить загрузку'):'Фото отправляется в фоне';
- b.replaceChildren();if(failed)b.append(node('span','note-upload-symbol','!'));else b.disabled=true;return b;
+ const failed=job.status==='failed',retrying=job.status==='retry',clickable=job.local||failed||retrying;
+ const b=button(clickable?'Проверить загрузку':'Фото отправляется','note-photo-tile '+(failed?'failed note-upload-failed':'smb-photo-pending'),()=>{
+  if(!clickable)return;
+  const detail=job.error_message||'Фото ожидает приёма сервером.';
+  if(window.confirm(detail+'\n\nПовторить сейчас?'))retryPending(noteId,job)
+ });b.setAttribute('aria-label',clickable?'Проверить загрузку':'Фото отправляется');b.title=job.error_message||'Фото отправляется в фоне';
+ b.replaceChildren();if(failed||retrying)b.append(node('span','note-upload-symbol','!'));b.disabled=!clickable;return b;
 }
 function syncQueue(account,auth){
  const next=auth&&!auth.checking&&account?.login?String(account.login):'';
