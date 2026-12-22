@@ -158,3 +158,19 @@ button.stock-card-head:focus{outline:none}
 .stock-entry-clear-photo svg{width:21px;height:21px}.stock-entry-clear-photo[hidden]{display:none!important}.stock-entry-clear-photo:disabled{opacity:.45;cursor:default}
 
 .eq-tone-delete{--smb-action-bg:#fcebec;--smb-action-color:#b64c55}
+
+/* Shared club settings and take-part form. No dependency on GAME lane counts. */
+#laneSettings[hidden],.lane-setting-status[hidden],.lane-setting-controls button[hidden],.stock-lane-hint[hidden],.stock-take-form [hidden]{display:none!important}
+.lane-setting-row{gap:8px;align-items:center}
+.lane-setting-controls{display:flex;align-items:center;gap:8px;flex:0 1 auto;min-width:0}
+.lane-setting-controls input{box-sizing:border-box;min-width:0;width:74px;min-height:44px;border:1px solid var(--line);border-radius:6px;background:#f7f8fa;padding:8px;font:inherit;font-size:16px;text-align:center;color:var(--text)}
+.lane-setting-controls button{min-height:44px;padding:8px 12px;border:0;border-radius:7px;background:#e5f2eb;color:#3d8062;font:inherit;cursor:pointer}
+.lane-setting-controls button:disabled{opacity:.45;cursor:default}
+.lane-setting-status{padding:8px 16px;color:#3d8062;font-size:13px}.lane-setting-status.error{color:#a45559}
+body.lane-settings-loading::after{opacity:1!important;background:var(--smb-loading-tint)!important;backdrop-filter:blur(var(--smb-loading-blur))!important;-webkit-backdrop-filter:blur(var(--smb-loading-blur))!important}
+.stock-take-part-summary{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 12px;border:1px solid var(--line);border-radius:8px;background:#f7f8fa;min-height:46px;color:var(--text);font-size:16px;box-sizing:border-box;overflow-wrap:anywhere}
+.stock-take-part-summary .stock-quantity{min-height:32px;flex:none}
+.stock-entry-field select{box-sizing:border-box;min-width:0;max-width:100%;width:100%;min-height:46px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:#f7f8fa;color:var(--text);font:inherit;font-size:16px}
+.stock-lane-hint{display:flex;align-items:center;flex-wrap:wrap;gap:8px;color:#687580;font-size:13px}
+.stock-lane-link{border:0;background:#edf0f4;color:#52616f;border-radius:6px;min-height:34px;padding:5px 10px;font:inherit;cursor:pointer}
+.stock-take-save{background:#e5f2eb;color:#3d8062}
