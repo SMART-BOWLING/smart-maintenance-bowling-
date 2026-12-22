@@ -188,7 +188,7 @@ function openNewPart(){
  (async()=>{try{const t=await document.getElementById('gameFrame').contentWindow.gameManualToken();const rows=await fetchRows(t,'parts_library',{select:'part_number,image_url',order:'part_number.asc'},state.controller.signal);if(still()){state.library=rows;state.libraryReady=true;update()}}catch{if(still()){state.libraryError=true;state.libraryReady=true;update()}}})();
 }
 /* Take parts: quantities are totals for the selected equipment/range. */
-const equipmentGroups={pinspotter:'Pinspotter (P.S.)',ball_return:'Ball Return',ball_lift:'Ball Lift',lane_machine:'Натирочная машина'};
+const equipmentGroups={pinspotter:'Pinspotter (P.S.)',lane_pair:'Пара дорожек',lane_machine:'Натирочная машина'};
 function disposeTake(){if(!takeForm)return;const state=takeForm;takeForm=null;state.controller.abort()}
 function closeTake(toList=false){
  if(!takeForm||takeForm.busy)return;
