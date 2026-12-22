@@ -2,7 +2,7 @@
 (()=>{
 'use strict';
 const BASE="https://gntmfiuqvjyfhgjrqxim.supabase.co",KEY="sb_publishable_KQoT4zIA2JnrmUBaCJ15Qw_teZx82cd";
-const host=document.getElementById('equipmentHost');
+const host=document.getElementById('equipmentHost'),crumbs=document.getElementById('equipmentCrumbs'),topActions=document.getElementById('equipmentActions');
 const icons={
  equipment:'<rect x="3" y="7" width="18" height="14" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18M10 13v3h4v-3"/>',
  arrow:'<path d="m9 18 6-6-6-6"/>',
@@ -49,16 +49,22 @@ function photo(item,large=false){const e=node('div','eq-photo'+(large?' eq-photo
 }
 function wrap(){closeEditor();const w=node('div','eq-wrap');host.replaceChildren(w);return w}
 function backToList(){cancelLoad();selected=null;loadList();host.scrollTop=0}
+function topAction(label,name,fn,tone,loading){const b=action(label,name,fn,'eq-top-action eq-tone-'+tone);b.disabled=loading;return b}
+function setTopBar(item=null,loading=false,enabled=true){
+ crumbs.replaceChildren();topActions.replaceChildren();
+ if(item){const root=node('button','eq-crumb-link','Техника');root.type='button';root.onclick=backToList;const sep=node('span','eq-crumb-sep','›');sep.setAttribute('aria-hidden','true');const current=node('span','eq-crumb-current',item.name||'Без названия');current.setAttribute('aria-current','page');crumbs.append(root,sep,current)}
+ else{const root=node('span','eq-crumb-root','Техника');root.setAttribute('aria-current','page');crumbs.append(root)}
+ if(!enabled)return;
+ if(item){topActions.append(topAction('Обновить','refresh',()=>openDetail(item),'refresh',loading),topAction('Редактировать технику','edit',()=>editEquipment(item,true),'edit',loading),topAction('Добавить работу','plus',()=>editWork(item,null),'add',loading))}
+ else{topActions.append(topAction('Обновить','refresh',loadList,'refresh',loading),topAction('Добавить технику','plus',()=>editEquipment(null),'add',loading))}
+}
 function toolbar(w,loading=false){
- const top=node('div','eq-toolbar'),intro=node('div','eq-intro');intro.append(node('h1','','Оборудование'),node('p','',club?.name||''));top.append(intro);
- const controls=node('div','eq-filters'),refresh=action('Обновить','refresh',loadList,'eq-button eq-refresh'),add=action('Добавить','plus',()=>editEquipment(null),'eq-button eq-primary');refresh.disabled=add.disabled=loading;controls.append(refresh,add);top.append(controls);w.append(top);
+ setTopBar(null,loading);const top=node('div','eq-toolbar'),intro=node('div','eq-intro');intro.append(node('h1','','Оборудование'),node('p','',club?.name||''));top.append(intro);w.append(top);
 }
 function listCard(item){
- const card=node('article','eq-card');
- const open=node('button','eq-card-open');open.type='button';open.setAttribute('aria-label','История работ: '+item.name);
+ const card=node('article','eq-card'),open=node('button','eq-card-open');open.type='button';open.setAttribute('aria-label','История работ: '+item.name);
  const info=node('span','eq-card-info');info.append(node('strong','',item.name||'Без названия'),node('span','eq-card-id',item.equipment_id||''));
- open.append(photo(item),info,node('span','eq-card-club eq-row-club',item.bowling_center||''),icon('arrow'));open.onclick=()=>openDetail(item);
- const edit=action('Редактировать','edit',()=>editEquipment(item),'eq-icon-button eq-edit');card.append(open,edit);return card
+ open.append(photo(item),info,node('span','eq-card-club eq-row-club',item.bowling_center||''),icon('arrow'));open.onclick=()=>openDetail(item);card.append(open);return card
 }
 function renderList(){
  const w=wrap();toolbar(w);const bar=node('div','eq-list-bar'),search=node('label','eq-search');search.append(icon('search'));
@@ -69,24 +75,22 @@ function renderList(){
 async function loadList(){
  if(!visible||!club)return;selected=null;const req=beginLoad(),w=wrap();toolbar(w,true);w.append(stateCard('Загрузка оборудования…',''));
  try{const data=await readRows('equipment',{select:'equipment_id,bowling_center,name,photo_path',bowling_center:'eq.'+club.name,order:'name.asc,equipment_id.asc'},req.signal);if(!current(req))return;items=data;renderList();host.scrollTop=0}
- catch(e){if(current(req)){w.replaceChildren();toolbar(w);w.append(stateCard('Не удалось загрузить оборудование',e.message,action('Повторить','refresh',loadList)))}}
+ catch(e){if(current(req)){w.replaceChildren();toolbar(w);w.append(stateCard('Не удалось загрузить оборудование',e.message))}}
 }
 function detailHeader(w,item,loading=false){
- const nav=node('div','eq-detail-nav');nav.append(action('Назад к технике','back',backToList,'eq-button eq-back'));
- const group=node('div','eq-filters'),refresh=action('Обновить','refresh',()=>openDetail(item),'eq-button eq-refresh'),add=action('Добавить работу','plus',()=>editWork(item,null),'eq-button eq-primary');refresh.disabled=add.disabled=loading;group.append(refresh,add);nav.append(group);w.append(nav);
- const head=node('div','eq-detail-head'),info=node('div','eq-card-info');info.append(node('h1','',item.name||'Без названия'),node('span','eq-card-club',item.bowling_center||''),node('span','eq-card-id',item.equipment_id||''));const edit=action('Редактировать','edit',()=>editEquipment(item,true),'eq-icon-button eq-edit');edit.disabled=loading;head.append(photo(item,true),info,edit);w.append(head)
+ setTopBar(item,loading);const head=node('div','eq-detail-head'),info=node('div','eq-card-info');info.append(node('h1','',item.name||'Без названия'),node('span','eq-card-club',item.bowling_center||''),node('span','eq-card-id',item.equipment_id||''));head.append(photo(item,true),info);w.append(head)
 }
 function stat(label,value){const c=node('div','eq-stat');c.append(node('span','',label),node('strong','',value));return c}
 function workCard(item,work){
- const article=node('article','eq-work-card');
+ const article=node('article','eq-work-card');article.tabIndex=0;article.setAttribute('role','button');article.setAttribute('aria-label','Редактировать работу: '+dateText(work.work_date));article.onclick=()=>editWork(item,work);article.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();editWork(item,work)}};
  function cell(cls,label,value){const c=node('div',cls);c.append(node('span','eq-cell-label',label),node('span','eq-cell-value',value));return c}
- article.append(cell('eq-work-club','Клуб',work.bowling_center||''),cell('eq-work-date','Дата',dateText(work.work_date)),cell('eq-work-text','Перечень работ',work.description||'Описание отсутствует'),cell('eq-work-phone','Телефон',work.phone||'—'),cell('eq-cost','Сумма',amountText(work.amount)),action('Редактировать работу','edit',()=>editWork(item,work),'eq-icon-button eq-edit'));return article
+ article.append(cell('eq-work-club','Клуб',work.bowling_center||''),cell('eq-work-date','Дата',dateText(work.work_date)),cell('eq-work-text','Перечень работ',work.description||'Описание отсутствует'),cell('eq-work-phone','Телефон',work.phone||'—'),cell('eq-cost','Сумма',amountText(work.amount)),icon('arrow'));return article
 }
 function renderWorks(w,item,works){
  const sums=works.map(x=>amountValue(x.amount)).filter(x=>x!==null);const stats=node('div','eq-stats');
  stats.append(stat('Записей',works.length),stat('Общая сумма',sums.length?amountFmt.format(sums.reduce((a,b)=>a+b,0)):'—'),stat('Последняя работа',works.length?dateText(works[0].work_date):'—'));w.append(stats);
  const title=node('h2','eq-section-title','История работ');w.append(title);
- if(!works.length){w.append(stateCard('Пока нет записей','Добавьте первую запись об обслуживании.',action('Добавить работу','plus',()=>editWork(item,null),'eq-button eq-primary')));return}
+ if(!works.length){w.append(stateCard('Пока нет записей','Нажмите + в верхней панели, чтобы добавить первую работу.'));return}
  const list=node('div','eq-history'),headers=node('div','eq-work-header');
  for(const label of ['Клуб','Дата','Перечень работ','Телефон','Сумма',''])headers.append(node('span','',label));list.append(headers);
  for(const work of works)list.append(workCard(item,work));w.append(list);
@@ -95,7 +99,7 @@ async function openDetail(item){
  if(!visible||!club||item.bowling_center!==club.name)return;
  selected=item;const req=beginLoad(),w=wrap();detailHeader(w,item,true);w.append(stateCard('Загрузка истории…',''));host.scrollTop=0;
  try{const works=await readRows('equipment_works',{select:'work_id,equipment_id,bowling_center,description,phone,amount,work_date',equipment_id:'eq.'+item.equipment_id,bowling_center:'eq.'+club.name,order:'work_date.desc,work_id.asc'},req.signal);if(!current(req))return;w.replaceChildren();detailHeader(w,item);renderWorks(w,item,works)}
- catch(e){if(!current(req))return;w.replaceChildren();detailHeader(w,item);w.append(stateCard('Не удалось загрузить историю',e.message,action('Повторить','refresh',()=>openDetail(item))))}
+ catch(e){if(!current(req))return;w.replaceChildren();detailHeader(w,item);w.append(stateCard('Не удалось загрузить историю',e.message))}
 }
 async function writeRow(table,method,id,values,clubName,equipmentId){
  if(!['equipment','equipment_works'].includes(table)||!['POST','PATCH'].includes(method)||!clubName)throw Error('Недопустимая операция');
@@ -151,15 +155,15 @@ function editWork(item,work){
  });
 }
 function sync(account,auth,isVisible){
- if(!isVisible){if(visible){visible=false;signature='';cancelLoad();closeEditor();selected=null;items=[];host.replaceChildren()}return}
+ if(!isVisible){if(visible){visible=false;signature='';cancelLoad();closeEditor();selected=null;items=[];host.replaceChildren();crumbs.replaceChildren();topActions.replaceChildren()}return}
  visible=true;
- if(!auth||auth.checking){if(signature!=='checking'){signature='checking';cancelLoad();items=[];selected=null;wrap().append(stateCard('Проверка аккаунта…',''))}return}
- if(!account?.login){if(signature!=='signed-out'){signature='signed-out';cancelLoad();items=[];selected=null;wrap().append(stateCard('Войдите в аккаунт','Для просмотра техники требуется вход.',action('Перейти в настройки',null,()=>{location.hash='settings'})))}return}
+ if(!auth||auth.checking){if(signature!=='checking'){signature='checking';cancelLoad();items=[];selected=null;setTopBar(null,false,false);wrap().append(stateCard('Проверка аккаунта…',''))}return}
+ if(!account?.login){if(signature!=='signed-out'){signature='signed-out';cancelLoad();items=[];selected=null;setTopBar(null,false,false);wrap().append(stateCard('Войдите в аккаунт','Для просмотра техники требуется вход.',action('Перейти в настройки',null,()=>{location.hash='settings'})))}return}
  const chosen=account.clubs?.find(c=>c.id===account.active);
  const next=String(account.login)+'|'+String(chosen?.id||'');
  if(signature===next)return;
  signature=next;state=account;club=chosen;items=[];selected=null;searchText='';cancelLoad();
- if(!club){wrap().append(stateCard('Боулинг-центр не выбран','Выберите доступный клуб в настройках.',action('Перейти в настройки',null,()=>{location.hash='settings'})));return}
+ if(!club){setTopBar(null,false,false);wrap().append(stateCard('Боулинг-центр не выбран','Выберите доступный клуб в настройках.',action('Перейти в настройки',null,()=>{location.hash='settings'})));return}
  loadList();
 }
 window.smbEquipment={sync};
