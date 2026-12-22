@@ -61,12 +61,12 @@
 }
 /* The manual and equipment searches share the same inline control. */
 .topbar .search-wrap{display:flex;align-items:center;flex:0 0 auto;min-width:0;max-width:100%}
-.topbar .search-wrap:has(#searchToggle[aria-expanded=true]){flex:1 1 0;min-width:0}
+.topbar .search-wrap:has(#searchToggle[aria-expanded=true]){flex:0 1 470px;min-width:0;margin-left:auto}
 .topbar .search-wrap:has(#searchToggle[aria-expanded=true]) #searchToggle{display:none}
-.topbar:has(#searchToggle[aria-expanded=true]) .crumbs{display:none}
-.topbar .search-pop{position:static;display:flex;align-items:center;justify-content:space-between;gap:var(--smb-action-gap);width:100%;min-width:0;flex:1 1 0;padding:0;border:0;box-shadow:none;background:transparent;overflow:visible;animation:none}
+.topbar:has(#searchToggle[aria-expanded=true]) .crumbs{display:flex}
+.topbar .search-pop{position:static;display:flex;align-items:center;justify-content:flex-end;gap:var(--smb-action-gap);width:100%;min-width:0;flex:1 1 0;padding:0;border:0;box-shadow:none;background:transparent;overflow:visible;animation:none}
 .topbar .eq-top-search{
- display:flex;align-items:center;flex:1;min-width:0;width:100%;max-width:520px;height:var(--smb-action-size);padding:0 10px;background:#f7f8fa;border:1px solid var(--line,#e3e5e8);border-radius:var(--smb-action-radius)
+ display:flex;align-items:center;flex:0 1 420px;min-width:0;width:100%;max-width:420px;margin-left:auto;height:var(--smb-action-size);padding:0 10px;background:#f7f8fa;border:1px solid var(--line,#e3e5e8);border-radius:var(--smb-action-radius)
 }
 .topbar .search-pop #search{flex:1 1 0;width:0;max-width:520px;min-width:0;height:var(--smb-action-size);padding:0 10px;background:#f7f8fa;border:1px solid var(--line,#e3e5e8);border-radius:var(--smb-action-radius);font:inherit;color:var(--text,#30343b);outline:none}
 .topbar .eq-top-search input{min-width:0;width:100%;min-height:0;height:100%;font:inherit;color:var(--text,#30343b);border:0;background:transparent;outline:none}
@@ -74,3 +74,15 @@
 @media(max-width:600px){.topbar .crumbs,.topbar .eq-crumbs{gap:4px}.topbar .crumbs button,.topbar .eq-crumb-link{padding:7px 0}.topbar .search-pop #search,.topbar .eq-top-search input{font-size:16px}}
 #equipmentCrumbs[hidden],#equipmentActions[hidden],#pageTitle[hidden],#searchPop[hidden],#searchWrap[hidden]{display:none!important}
 body.manual-page .app>.topbar{display:none}
+
+/* Keep the expanded search next to its close action, aligned to the right. */
+.equipment-page.eq-search-open .eq-top-actions .eq-tone-refresh,
+.equipment-page.eq-search-open .eq-top-actions .eq-tone-add,
+.parts-page.parts-search-open .eq-top-actions .eq-tone-refresh{display:none}
+.topbar .eq-search-title{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:600px){
+ .topbar:has(#searchToggle[aria-expanded=true]) .crumbs{display:none}
+ .topbar .search-wrap:has(#searchToggle[aria-expanded=true]){flex:1 1 0}
+ .topbar .eq-search-title{display:none}
+ .topbar .eq-top-search{flex:1 1 0;max-width:none}
+}

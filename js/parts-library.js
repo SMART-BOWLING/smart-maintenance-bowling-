@@ -42,7 +42,7 @@ function draw(){
 }
 function header(loading=false,enabled=true){
  crumbs.replaceChildren();actions.replaceChildren();document.body.classList.toggle('parts-search-open',enabled&&searchOpen);
- if(enabled&&searchOpen){const search=node('label','eq-top-search');const input=node('input');input.type='search';input.value=query;input.placeholder='Номер запчасти';input.setAttribute('aria-label','Поиск по номеру запчасти');input.disabled=loading;input.oninput=()=>{query=input.value;draw()};input.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();toggleSearch(false)}};search.append(input);crumbs.append(search)}
+ if(enabled&&searchOpen){const search=node('label','eq-top-search');const input=node('input');input.type='search';input.value=query;input.placeholder='Номер запчасти';input.setAttribute('aria-label','Поиск по номеру запчасти');input.disabled=loading;input.oninput=()=>{query=input.value;draw()};input.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();toggleSearch(false)}};search.append(input);const title=node('span','eq-crumb-root eq-search-title','Библиотека запчастей');title.setAttribute('aria-current','page');crumbs.append(title,search)}
  else{const title=node('span','eq-crumb-root','Библиотека запчастей');title.setAttribute('aria-current','page');crumbs.append(title)}
  if(!enabled)return;
  const searchButton=button(searchOpen?'Закрыть поиск':'Поиск запчасти',searchOpen?'close':'search',()=>toggleSearch(!searchOpen));searchButton.setAttribute('aria-expanded',String(searchOpen));searchButton.disabled=loading;
@@ -66,5 +66,6 @@ function sync(account,auth,isVisible){
  if(!account?.login){if(identity!=='signed-out'){identity='signed-out';reset();header(false,false);const box=message('Войдите в аккаунт','Для просмотра библиотеки требуется вход.');const b=node('button','eq-button','Перейти в настройки');b.type='button';b.onclick=()=>{location.hash='settings'};box.append(b);host.replaceChildren(box)}return}
  const next=String(account.login);if(identity===next)return;identity=next;reset();load();
 }
+document.addEventListener('click',event=>{if(!visible||!searchOpen||crumbs.querySelector('.eq-top-search')?.contains(event.target)||actions.contains(event.target))return;setTimeout(()=>{if(visible&&searchOpen)toggleSearch(false)},0)},true);
 window.smbParts={sync};
 })();

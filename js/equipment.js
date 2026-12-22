@@ -27,7 +27,7 @@ const amountFmt=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2});
 function amountValue(v){return v===null||v===undefined||v===''?null:Number.isFinite(Number(v))?Number(v):null}
 function amountText(v){const n=amountValue(v);return n===null?'Не указана':amountFmt.format(n)}
 function dateText(value){if(!value)return 'Дата не указана';const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(value));return m?m[3]+'.'+m[2]+'.'+m[1]:String(value)}
-let visible=false,signature='',state=null,club=null,items=[],aborter=null,serial=0,selected=null,searchText='',searchOpen=false,drawSearch=null,dialog=null,photoViewer=null;
+let visible=false,signature='',state=null,club=null,items=[],aborter=null,serial=0,selected=null,searchText='',searchOpen=false,drawSearch=null,dialog=null,photoViewer=null,listLoading=false;
 function cancelLoad(){serial++;aborter?.abort();aborter=null}
 function closeEditor(){if(dialog){if(dialog.open)dialog.close();dialog.remove();dialog=null}}
 function beginLoad(){cancelLoad();aborter=new AbortController();return {id:serial,signal:aborter.signal}}
@@ -65,12 +65,12 @@ function photo(item,large=false){const e=node('div','eq-photo'+(large?' eq-photo
 function wrap(list=false){closeEditor();closePhotoViewer();host.classList.toggle('eq-listing',list);const w=node('div',list?'eq-wrap eq-list-wrap':'eq-wrap');host.replaceChildren(w);return w}
 function backToList(){cancelLoad();selected=null;loadList();host.scrollTop=0}
 function topAction(label,name,fn,tone,loading){const b=action(label,name,fn,'smb-header-action eq-top-action eq-tone-'+tone);b.disabled=loading;return b}
-function closeSearch(){searchOpen=false;searchText='';setTopBar(null);drawSearch?.()}
+function closeSearch(){searchOpen=false;searchText='';setTopBar(null,listLoading);drawSearch?.()}
 function openSearch(){searchOpen=true;setTopBar(null);crumbs.querySelector('input')?.focus();drawSearch?.()}
 function setTopBar(item=null,loading=false,enabled=true){
  crumbs.replaceChildren();topActions.replaceChildren();const searching=!item&&enabled&&searchOpen;document.body.classList.toggle('eq-search-open',searching);
  if(item){const root=node('button','eq-crumb-link','Техника');root.type='button';root.onclick=backToList;const sep=node('span','eq-crumb-sep','›');sep.setAttribute('aria-hidden','true');const current=node('span','eq-crumb-current',item.name||'Без названия');current.setAttribute('aria-current','page');crumbs.append(root,sep,current)}
- else if(searching){const search=node('label','eq-top-search');const input=node('input');input.type='search';input.placeholder='Поиск по оборудованию';input.setAttribute('aria-label','Поиск по оборудованию');input.value=searchText;input.disabled=loading;input.oninput=()=>{searchText=input.value;drawSearch?.()};input.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();closeSearch()}};search.append(input);crumbs.append(search)}
+ else if(searching){const search=node('label','eq-top-search');const input=node('input');input.type='search';input.placeholder='Поиск по оборудованию';input.setAttribute('aria-label','Поиск по оборудованию');input.value=searchText;input.disabled=loading;input.oninput=()=>{searchText=input.value;drawSearch?.()};input.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();closeSearch()}};search.append(input);const root=node('span','eq-crumb-root eq-search-title','Техника');root.setAttribute('aria-current','page');crumbs.append(root,search)}
  else{const root=node('span','eq-crumb-root','Техника');root.setAttribute('aria-current','page');crumbs.append(root)}
  if(!enabled)return;
  if(item){topActions.append(topAction('Обновить','refresh',()=>openDetail(item),'refresh',loading),topAction('Редактировать технику','edit',()=>editEquipment(item,true),'edit',loading),topAction('Добавить работу','plus',()=>editWork(item,null),'add',loading))}
@@ -96,9 +96,9 @@ function renderList(){
  drawSearch=draw;draw();
 }
 async function loadList(){
- if(!visible||!club)return;selected=null;drawSearch=null;const req=beginLoad(),w=wrap(true);setTopBar(null,true);w.append(stateCard('Загрузка оборудования…',''));
- try{const data=await readRows('equipment',{select:'equipment_id,bowling_center,name,photo_path',bowling_center:'eq.'+club.name,order:'name.asc,equipment_id.asc'},req.signal);if(!current(req))return;items=data;renderList();host.scrollTop=0}
- catch(e){if(current(req)){w.replaceChildren();setTopBar();w.append(stateCard('Не удалось загрузить оборудование',e.message))}}
+ if(!visible||!club)return;selected=null;listLoading=true;drawSearch=null;const req=beginLoad(),w=wrap(true);setTopBar(null,true);w.append(stateCard('Загрузка оборудования…',''));
+ try{const data=await readRows('equipment',{select:'equipment_id,bowling_center,name,photo_path',bowling_center:'eq.'+club.name,order:'name.asc,equipment_id.asc'},req.signal);if(!current(req))return;listLoading=false;items=data;renderList();host.scrollTop=0}
+ catch(e){if(current(req)){listLoading=false;w.replaceChildren();setTopBar();w.append(stateCard('Не удалось загрузить оборудование',e.message))}}
 }
 function detailHeader(w,item,loading=false){
  setTopBar(item,loading);const head=node('div','eq-detail-head'),info=node('div','eq-card-info');info.append(node('h1','',item.name||'Без названия'),node('span','eq-card-club',item.bowling_center||''),copyId(item.equipment_id));head.append(photo(item,true),info);w.append(head)
@@ -189,5 +189,6 @@ function sync(account,auth,isVisible){
  if(!club){setTopBar(null,false,false);wrap().append(stateCard('Боулинг-центр не выбран','Выберите доступный клуб в настройках.',action('Перейти в настройки',null,()=>{location.hash='settings'})));return}
  loadList();
 }
+document.addEventListener('click',event=>{if(!visible||!searchOpen||crumbs.querySelector('.eq-top-search')?.contains(event.target)||topActions.contains(event.target))return;setTimeout(()=>{if(visible&&searchOpen)closeSearch()},0)},true);
 window.smbEquipment={sync};
 })();
