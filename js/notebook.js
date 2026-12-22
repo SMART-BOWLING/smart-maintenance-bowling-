@@ -29,20 +29,24 @@ async function photo(t,noteId,method='GET',options={}){
 }
 
 /* IndexedDB holds only files awaiting confirmed receipt by the server; notes and media stay in Supabase/Cloudinary. */
-let queueDB=null,queueOwner='',queueVersion=0,queueBusy=false,localJobs=[],acceptedJobs=new Map(),queueAbort=null,queueNote=null,lastRows=[],lastSignature='',polling=false,listLoading=false;
+let queueDB=null,queueOwner='',queueVersion=0,queueBusy=false,localJobs=[],acceptedJobs=new Map(),queueAbort=null,queueNote=null,retryOverrides=new Map(),received=new Set(),lastRows=[],lastSignature='',polling=false,listLoading=false;
 function openQueue(){
  if(queueDB)return queueDB;queueDB=new Promise((resolve,reject)=>{
   if(!window.indexedDB){reject(Error('Браузер не поддерживает сохранение очереди фото.'));return}
   const req=indexedDB.open('smb-notebook-pending-v1',1);
   req.onupgradeneeded=()=>{const store=req.result.createObjectStore('uploads',{keyPath:'upload_id'});store.createIndex('owner','owner')};
-  req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(Error('Не удалось открыть временное хранилище фото'));
+  req.onsuccess=()=>{const db=req.result;db.onversionchange=()=>{db.close();queueDB=null};resolve(db)};req.onerror=()=>reject(req.error||Error('Не удалось открыть временное хранилище фото'));
  });queueDB.catch(()=>{queueDB=null});return queueDB;
 }
 async function queueRead(owner){
  const db=await openQueue();return new Promise((resolve,reject)=>{const tx=db.transaction('uploads','readonly'),r=tx.objectStore('uploads').index('owner').getAll(owner);r.onsuccess=()=>resolve(r.result||[]);r.onerror=()=>reject(r.error)})
 }
 async function queueWrite(puts=[],deletes=[]){
- const db=await openQueue();return new Promise((resolve,reject)=>{const tx=db.transaction('uploads','readwrite'),store=tx.objectStore('uploads');for(const x of puts)store.put(x);for(const x of deletes)store.delete(x);tx.oncomplete=resolve;tx.onabort=tx.onerror=()=>reject(Error('Не удалось сохранить очередь фото. Освободите место и повторите.'))})
+ const db=await openQueue();return new Promise((resolve,reject)=>{
+  const tx=db.transaction('uploads','readwrite'),store=tx.objectStore('uploads');
+  tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error||Error('Не удалось сохранить очередь фото.'));
+  try{for(const x of puts)store.put(x);for(const x of deletes)store.delete(x)}catch(e){try{tx.abort()}catch{}reject(e)}
+ })
 }
 function pendingFor(row){
  const ready=new Set((row.notebook_photos||[]).map(x=>x.photo_id)),out=new Map();
@@ -52,35 +56,78 @@ function pendingFor(row){
 }
 function signatureRows(rows){return JSON.stringify(rows.map(r=>[r.note_id,r.body,r.updated_at,(r.notebook_photos||[]).map(x=>x.photo_id),pendingFor(r).map(x=>[x.upload_id,x.status,x.error_message])]))}
 function redrawLocal(){if(active()&&!listLoading&&!editor&&lastRows.length)paintRows(lastRows,true)}
+async function jobBytes(job){
+ const bytes=job.bytes instanceof ArrayBuffer?job.bytes:await job.file?.arrayBuffer();
+ if(!bytes?.byteLength)throw Error('Фото не удалось прочитать. Выберите исходный снимок заново.');
+ return bytes;
+}
+function mergedJobs(stored,owner){
+ const jobs=new Map();
+ for(const job of [...localJobs,...stored])if(job.owner===owner&&!received.has(job.upload_id))jobs.set(job.upload_id,job);
+ for(const [id,job] of retryOverrides)if(job.owner===owner&&!received.has(id))jobs.set(id,job);
+ return [...jobs.values()];
+}
+async function readJobs(owner){
+ let stored=[];try{stored=await queueRead(owner)}catch{}
+ return mergedJobs(stored,owner);
+}
+async function sendJob(t,job,signal){
+ const bytes=await jobBytes(job);
+ const file=new Blob([bytes],{type:job.fileType||job.file?.type||'image/jpeg'});
+ const result=await photo(t,job.note_id,'POST',{file,filename:job.filename||job.file?.name||'photo.jpg',uploadId:job.upload_id,signal});
+ if(!(result?.accepted&&result.upload_id===job.upload_id)&&result?.photo?.photo_id!==job.upload_id)throw Error('Сервер не подтвердил приём файла.');
+ return result;
+}
+async function confirmReceived(job,result,version){
+ if(queueOwner!==job.owner||queueVersion!==version)return;
+ received.add(job.upload_id);retryOverrides.delete(job.upload_id);
+ if(result?.accepted&&!result?.photo?.photo_id){const {bytes,file,...meta}=job;acceptedJobs.set(job.upload_id,{...meta,status:'queued'})}
+ localJobs=localJobs.filter(x=>x.upload_id!==job.upload_id);
+ // A deletion failure must never turn a successful server receipt into an upload failure.
+ try{await queueWrite([],[job.upload_id])}catch{}
+}
 async function refreshQueue(){
  const owner=queueOwner,version=queueVersion;if(!owner)return;
- try{const jobs=await queueRead(owner);if(owner!==queueOwner||version!==queueVersion)return;localJobs=jobs;redrawLocal()}catch{/* Saving a new file reports storage failures without silently discarding it. */}
+ try{const jobs=await readJobs(owner);if(owner!==queueOwner||version!==queueVersion)return;localJobs=jobs;redrawLocal()}catch{/* Saving a new file reports storage failures without silently discarding it. */}
 }
-async function enqueueFiles(noteId,files){
- const owner=queueOwner;if(!owner||owner!==identity)throw Error('Войдите в аккаунт заново.');
- const jobs=[];for(const original of files){const bytes=await original.arrayBuffer();if(!bytes.byteLength)throw Error('Фото не удалось прочитать. Выберите его заново.');const file=new Blob([bytes],{type:original.type});jobs.push({upload_id:crypto.randomUUID(),note_id:noteId,owner,file,filename:original.name||'photo.jpg',status:'queued',attempts:0,nextAt:Date.now(),created_at:new Date().toISOString()})}
- await queueWrite(jobs);if(queueOwner!==owner)throw Error('Аккаунт изменился. Фото осталось в вашей очереди.');localJobs.push(...jobs);return jobs;
+async function enqueueFile(noteId,item,t){
+ const owner=queueOwner,version=queueVersion;if(!owner||owner!==identity)throw Error('Войдите в аккаунт заново.');
+ if(!item.job){const bytes=await item.file.arrayBuffer();if(!bytes.byteLength)throw Error('Фото не удалось прочитать. Выберите его заново.');
+  item.job={upload_id:crypto.randomUUID(),note_id:noteId,owner,bytes,fileType:item.file.type,filename:item.file.name||'photo.jpg',status:'queued',attempts:0,nextAt:Date.now(),created_at:new Date().toISOString()}}
+ const job=item.job;
+ try{await queueWrite([job])}
+ catch{
+  // Safari may refuse local storage. Keep the editor open until server receipt;
+  // never silently discard the selected image or require storage cleanup.
+  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),45000);
+  try{const result=await sendJob(t,job,controller.signal);await confirmReceived(job,result,version);return}
+  catch(e){throw Error('Фото пока не принято сервером. Не закрывайте запись и повторите сохранение. '+(e.name==='AbortError'?'Превышено время ожидания.':e.message))}
+  finally{clearTimeout(timeout)}
+ }
+ if(queueOwner!==owner||queueVersion!==version)throw Error('Аккаунт изменился. Фото осталось в вашей очереди.');
+ localJobs=mergedJobs([job],owner);
 }
 async function drainQueue(){
  if(queueBusy||!queueOwner||navigator.onLine===false)return;
  queueBusy=true;const owner=queueOwner,version=queueVersion;
  try{
-  const jobs=await queueRead(owner);
+  const jobs=await readJobs(owner);
   for(const job of jobs){
    if(queueOwner!==owner||queueVersion!==version)return;
    if(job.status==='failed'||Number(job.nextAt||0)>Date.now())continue;
    queueAbort=new AbortController();queueNote=job.note_id;let timedOut=false;const timeout=setTimeout(()=>{timedOut=true;queueAbort?.abort()},45000);
    try{
     const t=await token();if(queueOwner!==owner||queueVersion!==version)return;
-    if(!job.file||typeof job.file.arrayBuffer!=='function')throw Error('Не удалось прочитать сохранённый файл.');const bytes=await job.file.arrayBuffer();if(!bytes.byteLength)throw Error('Фото пустое.');const file=new Blob([bytes],{type:job.file.type||'image/jpeg'});
-    const result=await photo(t,job.note_id,'POST',{file,filename:job.filename||job.file.name||'photo.jpg',uploadId:job.upload_id,signal:queueAbort.signal});
-    if(!result?.accepted||result.upload_id!==job.upload_id){if(!result?.photo?.photo_id)throw Error('Сервер не подтвердил приём файла.');}
-    await queueWrite([],[job.upload_id]);if(queueOwner===owner&&queueVersion===version){if(result?.accepted&&!result?.photo?.photo_id)acceptedJobs.set(job.upload_id,{...job,file:undefined,status:'queued'});localJobs=localJobs.filter(x=>x.upload_id!==job.upload_id)}
+    const result=await sendJob(t,job,queueAbort.signal);
+    await confirmReceived(job,result,version);
    }catch(e){
     if((queueAbort.signal.aborted&&!timedOut)||queueOwner!==owner||queueVersion!==version)return;
     const attempts=(job.attempts||0)+1;
     const permanent=[400,404,409,413].includes(e.httpStatus);
-    await queueWrite([{...job,attempts,status:permanent||attempts>=10?'failed':'retry',nextAt:Date.now()+Math.min(300000,1500*2**attempts),error_message:timedOut?'Сервер не ответил за 45 секунд.':e.message}]);
+    const updated={...job,attempts,status:permanent||attempts>=10?'failed':'retry',nextAt:Date.now()+Math.min(300000,1500*2**attempts),error_message:timedOut?'Сервер не ответил за 45 секунд.':e.message};
+    retryOverrides.set(job.upload_id,updated);
+    // Store bytes rather than Safari's IndexedDB-backed Blob, and keep retry state in memory if storage rejects it.
+    try{const bytes=await jobBytes(job);const {file,...meta}=updated;await queueWrite([{...meta,bytes,fileType:job.fileType||file?.type||'image/jpeg'}])}catch{}
    }finally{clearTimeout(timeout);queueAbort=null;queueNote=null}
    await refreshQueue();if(active())await pollQuiet();
   }
@@ -89,12 +136,16 @@ async function drainQueue(){
 }
 async function cancelLocal(noteId){
  if(queueNote===noteId)queueAbort?.abort();const owner=queueOwner;if(!owner)return;
- const jobs=await queueRead(owner);await queueWrite([],jobs.filter(x=>x.note_id===noteId).map(x=>x.upload_id));
+ const jobs=await readJobs(owner);await queueWrite([],jobs.filter(x=>x.note_id===noteId).map(x=>x.upload_id));for(const job of jobs)if(job.note_id===noteId)retryOverrides.delete(job.upload_id);
  localJobs=localJobs.filter(x=>x.note_id!==noteId);for(const [id,j] of acceptedJobs)if(j.note_id===noteId)acceptedJobs.delete(id)
 }
 async function retryPending(noteId,job){
  try{
-  if(job.local){const jobs=await queueRead(queueOwner),found=jobs.find(x=>x.upload_id===job.upload_id);if(found)await queueWrite([{...found,status:'queued',attempts:0,nextAt:Date.now(),error_message:null}]);await refreshQueue();drainQueue()}
+  if(job.local){const owner=queueOwner,version=queueVersion,jobs=await readJobs(owner),found=jobs.find(x=>x.upload_id===job.upload_id);
+   if(!found||owner!==queueOwner||version!==queueVersion)return;
+   // Retry immediately without first rewriting the saved photo on the phone.
+   retryOverrides.set(found.upload_id,{...found,status:'queued',attempts:0,nextAt:Date.now(),error_message:null});
+   await refreshQueue();drainQueue()}
   else{const t=await token();await photo(t,noteId,'POST',{uploadId:job.upload_id,retry:true});await pollQuiet()}
  }catch(e){window.alert(e.message)}
 }
@@ -110,7 +161,7 @@ function pendingTile(noteId,job){
 function syncQueue(account,auth){
  const next=auth&&!auth.checking&&account?.login?String(account.login):'';
  if(next===queueOwner)return;
- queueVersion++;queueAbort?.abort();queueOwner=next;localJobs=[];acceptedJobs.clear();
+ queueVersion++;queueAbort?.abort();queueOwner=next;localJobs=[];acceptedJobs.clear();retryOverrides.clear();received.clear();
  if(next){refreshQueue().then(drainQueue)}
 }
 window.addEventListener('online',()=>{refreshQueue().then(drainQueue);if(active())pollQuiet()});
@@ -236,7 +287,7 @@ function openEditor(row){
    if(!still())return;
    // Remove explicitly selected photos first so replacements also work when the note already has 10.
    for(const photoId of [...state.removed]){await photo(t,state.id,'DELETE',{id:photoId});state.photos=state.photos.filter(x=>x.photo_id!==photoId);state.removed.delete(photoId);forgetPhoto(photoId);if(!still())return}
-   if(state.pending.length){await enqueueFiles(state.id,state.pending.map(x=>x.file));for(const item of state.pending)revoke(item.url);state.pending=[]}
+   while(state.pending.length){const item=state.pending[0];await enqueueFile(state.id,item,t);revoke(item.url);state.pending.shift();const queued=localJobs.find(j=>j.upload_id===item.job.upload_id)||acceptedJobs.get(item.job.upload_id);if(queued&&!state.queued.some(j=>j.upload_id===queued.upload_id))state.queued.push({...queued,local:localJobs.some(j=>j.upload_id===queued.upload_id)});if(!still())return}
    if(still()){
     const existing=lastRows.find(x=>x.note_id===state.id),updated={...state.row,notebook_photos:state.photos,notebook_uploads:existing?.notebook_uploads||[]};
     const next=existing?lastRows.map(x=>x.note_id===state.id?updated:x):[updated,...lastRows];
