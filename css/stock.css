@@ -152,3 +152,7 @@ button.stock-card-head:focus{outline:none}
 .stock-entry-preview-interactive:not(:disabled){cursor:pointer}
 .stock-entry-photo>input[hidden]{display:none!important}
 @media(min-width:651px){.stock-entry-fields{grid-template-columns:minmax(0,1.7fr) minmax(168px,1fr)}}
+
+.stock-entry-photo-frame{position:relative;min-width:0;width:100%}
+.stock-entry-clear-photo{position:absolute;top:8px;right:8px;z-index:3;display:grid;place-items:center;width:38px;height:38px;padding:0;border:0;border-radius:8px;background:#fcebec;color:#b64c55;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.stock-entry-clear-photo svg{width:21px;height:21px}.stock-entry-clear-photo[hidden]{display:none!important}.stock-entry-clear-photo:disabled{opacity:.45;cursor:default}

@@ -126,7 +126,7 @@ function openNewPart(){
  const photoSection=node('section','stock-entry-photo'),preview=node('button','stock-entry-preview');preview.type='button';preview.setAttribute('aria-label','Выбрать или заменить фото');
  const picker=node('input');picker.type='file';picker.accept='image/*';picker.hidden=true;
  preview.onclick=()=>{if(own.checked&&!state.busy&&!state.preparing)picker.click()};
- photoSection.append(ownLabel,preview,picker);
+ const previewFrame=node('div','stock-entry-photo-frame'),clearPhoto=node('button','stock-entry-clear-photo');clearPhoto.type='button';clearPhoto.hidden=true;clearPhoto.setAttribute('aria-label','Удалить своё фото');clearPhoto.title='Удалить фото';clearPhoto.innerHTML=inlineIcon('<path d="m6 6 12 12M18 6 6 18"/>');clearPhoto.onclick=()=>{if(state.busy||state.preparing)return;if(state.objectUrl)URL.revokeObjectURL(state.objectUrl);state.objectUrl=null;state.file=null;picker.value='';state.dirty=true;status.textContent='';update()};previewFrame.append(preview,clearPhoto);photoSection.append(ownLabel,previewFrame,picker);
  const status=node('p','stock-entry-status');status.setAttribute('role','status');const footer=node('div','stock-entry-footer'),save=node('button','stock-entry-save','Сохранить');save.type='submit';footer.append(save);
  form.append(fields,photoSection,status,footer);wrap.append(form);host.replaceChildren(wrap);host.scrollTop=0;
  const still=()=>newPart===state&&visible&&identity===state.identity&&selectedCenter===state.center&&!state.controller.signal.aborted;
@@ -141,7 +141,7 @@ function openNewPart(){
   const raw=number.value.trim(),match=matchLibrary(state.library,raw),duplicate=normalize(raw)&&items.some(x=>normalize(x.part_number)===normalize(raw));
   const url=own.checked?state.objectUrl:safeImage(match?.image_url);
   if(url!==shownUrl){shownUrl=url;showPhoto(url)}
-  preview.disabled=!own.checked||state.busy||state.preparing;preview.classList.toggle('stock-entry-preview-interactive',own.checked);
+  preview.disabled=!own.checked||state.busy||state.preparing;preview.classList.toggle('stock-entry-preview-interactive',own.checked);clearPhoto.hidden=!own.checked||!state.file;clearPhoto.disabled=state.busy||state.preparing;
   number.disabled=qty.disabled=own.disabled=state.busy;
   const quantityOK=/^\d+$/.test(qty.value)&&Number(qty.value)<=1000000;
   minus.disabled=state.busy||!quantityOK||Number(qty.value)<=0;plus.disabled=state.busy||quantityOK&&Number(qty.value)>=1000000;
