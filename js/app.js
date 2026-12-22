@@ -6,16 +6,25 @@ let closing=false;
 function openMenu(){if(drawer.open)return;drawer.showModal();menuButton.setAttribute('aria-expanded','true');}
 function closeMenu(){if(!drawer.open||closing)return;closing=true;drawer.classList.add('closing');let timer;const finish=()=>{clearTimeout(timer);drawer.removeEventListener('animationend',onEnd);drawer.close();drawer.classList.remove('closing');closing=false;menuButton.setAttribute('aria-expanded','false');menuButton.focus({preventScroll:true});};const onEnd=e=>{if(e.target===drawer&&e.animationName==='slide-out')finish();};drawer.addEventListener('animationend',onEnd);timer=setTimeout(finish,250);}
 menuButton.addEventListener('click',openMenu);
-let swipe=null;
-drawer.addEventListener('touchstart',e=>{if(e.touches.length!==1){swipe=null;return;}const t=e.touches[0];const r=drawer.getBoundingClientRect();swipe=t.clientX>=r.left&&t.clientX<=r.right?{x:t.clientX,y:t.clientY}:null;},{passive:true});
-drawer.addEventListener('touchcancel',()=>{swipe=null;},{passive:true});
-drawer.addEventListener('touchend',e=>{if(!swipe)return;const t=e.changedTouches[0];const dx=t.clientX-swipe.x,dy=t.clientY-swipe.y;swipe=null;if(dx<-55&&Math.abs(dx)>Math.abs(dy)*1.4)closeMenu();},{passive:true});
+// Open across regular mobile pages; the active drawer receives the reverse gesture.
+const canOpenMenu=()=>!drawer.open&&!closing&&!document.querySelector('dialog[open]');
+window.smbSwipe.bind(document,{direction:1,eligible:target=>!target.closest('iframe'),valid:canOpenMenu,action:openMenu});
+window.smbSwipe.bind(drawer,{direction:-1,eligible:()=>true,valid:()=>drawer.open&&!closing,action:closeMenu});
 drawer.addEventListener('cancel',e=>{e.preventDefault();closeMenu();});
 drawer.addEventListener('click',e=>{const r=drawer.getBoundingClientRect();if(e.target===drawer&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))closeMenu();});
 const settingsButton=document.getElementById('settingsButton'), gameButton=document.getElementById('gameButton'), frame=document.getElementById('gameFrame'), host=document.getElementById('settingsHost');
 const manualFrame=document.getElementById("manualFrame"),manualButton=document.getElementById("manualButton"),equipmentHost=document.getElementById("equipmentHost"),equipmentButton=document.getElementById("equipmentButton"),partsHost=document.getElementById("partsHost"),partsButton=document.getElementById("partsButton");
 const videoHost=document.getElementById('videoHost'),videoButton=document.getElementById('videoButton'),videoRefreshButton=document.getElementById('videoRefreshButton');
 const noteHost=document.getElementById('noteHost'),noteButton=document.getElementById('noteButton'),noteRefreshButton=document.getElementById('noteRefreshButton'),noteAddButton=document.getElementById('noteAddButton');
+// GAME remains unchanged; only a touch starting by its left edge opens global navigation.
+let gameGestureDocument=null;
+function installGameGesture(){
+ try{
+  const doc=frame.contentDocument;if(!doc||doc===gameGestureDocument)return;gameGestureDocument=doc;
+  window.smbSwipe.bind(doc,{direction:1,eligible:(target,t)=>t.clientX<=64&&!target.closest('dialog'),valid:()=>!frame.hidden&&canOpenMenu()&&!doc.querySelector('dialog[open]'),action:openMenu});
+ }catch{}
+}
+frame.addEventListener('load',installGameGesture);installGameGesture();
 let siteClub=null;
 function siteAccount(){const a=frame.contentWindow.gameAccount?.();if(!a?.login){siteClub=null;return a;}const clubs=[...a.clubs];if(clubs.some(c=>c.id==='skymall')&&clubs.some(c=>c.id==='blockbuster'))clubs.push({id:'ls_kh',name:'LS KH'});if(!clubs.some(c=>c.id===siteClub)){let saved;try{saved=localStorage.getItem('smb_site_club_v1')}catch{}siteClub=clubs.some(c=>c.id===saved)?saved:a.active;}return {...a,clubs,active:siteClub};}
 window.siteAccount=siteAccount;window.siteOpenMenu=openMenu;
@@ -27,7 +36,7 @@ function renderPage(){
  document.body.classList.toggle("equipment-page",equipment);
  document.body.classList.toggle("parts-page",parts);
  frame.hidden=!game;gameRefreshButton.hidden=!game;manualFrame.hidden=!manual;equipmentHost.hidden=!equipment;partsHost.hidden=!parts;videoHost.hidden=!videos;videoRefreshButton.hidden=!videos;noteHost.hidden=!notebook;noteRefreshButton.hidden=!notebook;noteAddButton.hidden=!notebook;host.hidden=!active;
- if(manual&&!manualFrame.getAttribute('src'))manualFrame.src='pages/manuals.html?v=20261222-background-photos';
+ if(manual&&!manualFrame.getAttribute('src'))manualFrame.src='pages/manuals.html?v=20261222-swipe';
  const pageTitle=document.getElementById('pageTitle');pageTitle.textContent=active?'Настройки':manual?'Мануалы':equipment?'Техника':videos?'Видеомануалы':notebook?'Блокнот':'GAME';pageTitle.hidden=equipment||parts;document.getElementById('equipmentCrumbs').hidden=!equipment;document.getElementById('equipmentActions').hidden=!equipment;document.getElementById('partsCrumbs').hidden=!parts;document.getElementById('partsActions').hidden=!parts;
  for(const [b,on] of [[settingsButton,active],[gameButton,game],[manualButton,manual],[equipmentButton,equipment],[partsButton,parts],[videoButton,videos],[noteButton,notebook]]){if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');}
  if(game)requestAnimationFrame(()=>frame.contentWindow.dispatchEvent(new Event('resize')));
