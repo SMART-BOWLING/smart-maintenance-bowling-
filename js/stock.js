@@ -118,17 +118,17 @@ function openNewPart(){
  if(!visible||!selectedCenter||selected||clubHistory||newPart)return;
  cancel();listScroll=host.scrollTop;listSearchOpen=searchOpen;searchOpen=false;grid=null;
  const state={center:selectedCenter,identity,controller:new AbortController(),request:crypto.randomUUID(),library:[],libraryReady:false,libraryError:false,busy:false,preparing:false,dirty:false,file:null,objectUrl:null};
- newPart=state;header();const wrap=node('div','stock-entry-wrap'),form=node('form','stock-entry-form'),heading=node('div','stock-entry-heading');heading.append(node('h2','','Новая запчасть'),node('span','stock-center',state.center));
+ newPart=state;header();const wrap=node('div','stock-entry-wrap'),form=node('form','stock-entry-form');
  const fields=node('div','stock-entry-fields'),numberLabel=node('label','stock-entry-field','Номер запчасти'),number=node('input');number.type='text';number.placeholder='000-000-000';number.maxLength=100;number.autocomplete='off';number.setAttribute('aria-label','Номер запчасти');numberLabel.append(number);
  const qtyField=node('div','stock-entry-field'),qtyLabel=node('label','','Количество'),qty=node('input');qty.id='stockNewQuantity';qtyLabel.htmlFor=qty.id;qty.type='number';qty.inputMode='numeric';qty.min='0';qty.max='1000000';qty.step='1';qty.value='1';qty.setAttribute('aria-label','Количество');
  const qtyControl=node('div','stock-qty-control'),minus=node('button','stock-qty-step'),plus=node('button','stock-qty-step');minus.type=plus.type='button';minus.setAttribute('aria-label','Уменьшить количество');plus.setAttribute('aria-label','Увеличить количество');minus.innerHTML=inlineIcon('<path d="M5 12h14"/>');plus.innerHTML=inlineIcon('<path d="M12 5v14M5 12h14"/>');qtyControl.append(qty,minus,plus);qtyField.append(qtyLabel,qtyControl);fields.append(numberLabel,qtyField);
- const ownLabel=node('label','stock-entry-own'),own=node('input');own.type='checkbox';own.setAttribute('aria-label','Своё фото');const ownCopy=node('span','stock-entry-own-label');ownCopy.append(node('strong','','Своё фото'),node('small','','Камера или галерея'));ownLabel.append(ownCopy,own);
- const photoSection=node('section','stock-entry-photo'),preview=node('button','stock-entry-preview'),caption=node('p','stock-entry-caption');preview.type='button';preview.setAttribute('aria-label','Выбрать или заменить фото');
+ const ownLabel=node('label','stock-entry-own'),own=node('input');own.type='checkbox';own.setAttribute('aria-label','Своё фото');const ownCopy=node('span','stock-entry-own-label');ownCopy.append(node('strong','','Своё фото'));ownLabel.append(ownCopy,own);
+ const photoSection=node('section','stock-entry-photo'),preview=node('button','stock-entry-preview');preview.type='button';preview.setAttribute('aria-label','Выбрать или заменить фото');
  const picker=node('input');picker.type='file';picker.accept='image/*';picker.hidden=true;
  preview.onclick=()=>{if(own.checked&&!state.busy&&!state.preparing)picker.click()};
- photoSection.append(ownLabel,preview,caption,picker);
+ photoSection.append(ownLabel,preview,picker);
  const status=node('p','stock-entry-status');status.setAttribute('role','status');const footer=node('div','stock-entry-footer'),save=node('button','stock-entry-save','Сохранить');save.type='submit';footer.append(save);
- form.append(heading,fields,photoSection,status,footer);wrap.append(form);host.replaceChildren(wrap);host.scrollTop=0;
+ form.append(fields,photoSection,status,footer);wrap.append(form);host.replaceChildren(wrap);host.scrollTop=0;
  const still=()=>newPart===state&&visible&&identity===state.identity&&selectedCenter===state.center&&!state.controller.signal.aborted;
  function showPhoto(url){
   preview.replaceChildren();preview.classList.remove('smb-photo-pending');
@@ -142,7 +142,6 @@ function openNewPart(){
   const url=own.checked?state.objectUrl:safeImage(match?.image_url);
   if(url!==shownUrl){shownUrl=url;showPhoto(url)}
   preview.disabled=!own.checked||state.busy||state.preparing;preview.classList.toggle('stock-entry-preview-interactive',own.checked);
-  caption.textContent=own.checked?(state.file?'Нажмите на фото, чтобы заменить':'Нажмите, чтобы выбрать или сделать фото'):(match?.image_url?'Фото из библиотеки':!raw?'Введите номер запчасти':state.libraryError?'Фото будет проверено при сохранении':state.libraryReady?'Фото в библиотеке не найдено':'');
   number.disabled=qty.disabled=own.disabled=state.busy;
   const quantityOK=/^\d+$/.test(qty.value)&&Number(qty.value)<=1000000;
   minus.disabled=state.busy||!quantityOK||Number(qty.value)<=0;plus.disabled=state.busy||quantityOK&&Number(qty.value)>=1000000;
