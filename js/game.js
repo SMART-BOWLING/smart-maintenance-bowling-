@@ -62,7 +62,7 @@ function clearSession(message='',removeStored=true){
     try{sessionStorage.removeItem(AUTH_STORAGE);sessionStorage.removeItem('pinspotter_monitor_session_v1')}catch(e){}
   }
   seq++;controller?.abort();rows=[];deviceIds=[];expanded.clear();table.innerHTML='';
-  $('detail').textContent='';status();
+  $('detail').textContent='';setDataLoading(false);status();
   $('settings').removeAttribute('open');$('settingsShade').classList.remove('visible');
   document.querySelector('.app').inert=false;
   $('stage').hidden=true;$('authGate').hidden=false;
@@ -450,6 +450,12 @@ function positionAfterLoad(oldScroll){
   dateChoicePending=false;
 }
 
+function setDataLoading(on){
+  viewport.classList.toggle('data-loading',on);
+  viewport.setAttribute('aria-busy',String(on));
+  if(window.parent!==window)window.parent.postMessage({type:'bowling-data-loading',loading:on},location.origin);
+  else document.body.classList.toggle('standalone-loading',on);
+}
 async function load(){
   if(!authReady||!authSession)return;
   syncDateDisplay();
@@ -457,6 +463,12 @@ async function load(){
   controller?.abort();
   controller=new AbortController();
   const signal=controller.signal,selectedDate=date.value,oldScroll=viewport.scrollLeft;
+  setDataLoading(true);
+  if(!rows.length){
+    deviceIds=Array.from({length:CLUBS[activeClub].lanes},(_,i)=>i+1);
+    rows=deviceIds.map(()=>({states:new Uint8Array(1440),count:null,active:0}));
+    render();
+  }
   $('detail').textContent='';status('Загрузка…');
   try{
     const role=await checkMonitoringAccess(signal);
@@ -475,7 +487,10 @@ async function load(){
   }catch(e){
     if(id!==seq||e.name==='AbortError')return;
     if(e.status===403){clearSession('Доступ к мониторингу не предоставлен.');return}
+    rows=[];deviceIds=[];render();
     status('Не удалось загрузить данные: '+e.message,true);
+  }finally{
+    if(id===seq)setDataLoading(false);
   }
 }
 function toggleGroup(i){if(Number($('scale').value)===1)return;if(expanded.has(i))expanded.delete(i);else expanded.add(i);render(i)}
