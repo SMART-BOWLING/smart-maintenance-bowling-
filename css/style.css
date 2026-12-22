@@ -44,3 +44,7 @@ body.page-loading::after{opacity:1;}
 @media(prefers-reduced-motion:reduce){body::after{transition:none;}}
 
 #manualFrame{display:block;width:100%;height:100%;border:0}#manualFrame[hidden]{display:none!important}
+
+body.manual-page .app > .topbar{display:none}#gameButton[hidden]{display:none!important}
+
+@media (pointer:coarse){input,textarea,select{font-size:16px!important}}
