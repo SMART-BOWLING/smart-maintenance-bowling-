@@ -43,55 +43,67 @@ async function destroy(id: string, owner: string) {
   if(!ownAsset(id,owner)) return;
   try{await cloudForm("destroy",{public_id:id,type:"authenticated",invalidate:"true",timestamp:timestamp()});}catch{/* Asset stays protected; no delivery URL was shared. */}
 }
-async function updatePhoto(noteId: string, owner: string, oldId: string | null, next: string | null, format: string | null) {
-  const params = new URLSearchParams({
-    note_id:"eq."+noteId,owner_id:"eq."+owner,
-    photo_public_id:oldId ? "eq."+oldId : "is.null",
-  });
-  const r=await fetch(BASE+"/rest/v1/notebook_notes?"+params,{
-    method:"PATCH",headers:{apikey:SERVICE,Authorization:"Bearer "+SERVICE,"Content-Type":"application/json",Prefer:"return=representation"},
-    body:JSON.stringify({photo_public_id:next,photo_format:format,legacy_photo_path:null,updated_at:new Date().toISOString()}),
-  });
-  const rows=await r.json().catch(()=>null);
-  if(!r.ok || !Array.isArray(rows) || rows.length!==1) throw new Error("Не удалось сохранить фото в записи. Обновите блокнот и попробуйте снова.");
+// A separate row links each photo to the authenticated note. Only the server can write it.
+const serverHeaders={apikey:SERVICE,Authorization:"Bearer "+SERVICE,"Content-Type":"application/json",Prefer:"return=representation"};
+const photoSelect="photo_id,note_id,owner_id,photo_public_id,photo_format";
+async function clearLegacy(noteId:string,owner:string,id:string){
+  const params=new URLSearchParams({note_id:"eq."+noteId,owner_id:"eq."+owner,photo_public_id:"eq."+id});
+  await fetch(BASE+"/rest/v1/notebook_notes?"+params,{method:"PATCH",headers:serverHeaders,body:JSON.stringify({photo_public_id:null,photo_format:null,legacy_photo_path:null})}).catch(()=>null);
 }
-Deno.serve(async(req: Request)=>{
-  if(req.method==="OPTIONS") return new Response(null,{status:204,headers:CORS});
-  if(req.headers.get("origin") && req.headers.get("origin")!==ORIGIN) return json({message:"Forbidden origin"},403);
-  if(!["GET","POST","DELETE"].includes(req.method)) return json({message:"Method not allowed"},405);
+async function removePhoto(row:Record<string,string>,noteId:string,owner:string){
+  if(!ownAsset(row.photo_public_id,owner))throw Error("Некорректная привязка фотографии.");
+  const params=new URLSearchParams({photo_id:"eq."+row.photo_id,note_id:"eq."+noteId,owner_id:"eq."+owner});
+  const r=await fetch(BASE+"/rest/v1/notebook_photos?"+params,{method:"DELETE",headers:serverHeaders});
+  const rows=await r.json().catch(()=>null);
+  if(!r.ok||!Array.isArray(rows)||rows.length!==1)throw Error("База не подтвердила удаление фото.");
+  await clearLegacy(noteId,owner,row.photo_public_id);
+  await destroy(row.photo_public_id,owner);
+}
+async function savePhoto(noteId:string,owner:string,id:string,format:string){
+  const params=new URLSearchParams({select:"photo_id,note_id,created_at"});
+  const r=await fetch(BASE+"/rest/v1/notebook_photos?"+params,{method:"POST",headers:serverHeaders,body:JSON.stringify({note_id:noteId,owner_id:owner,photo_public_id:id,photo_format:format})});
+  const rows=await r.json().catch(()=>null);
+  if(!r.ok||!Array.isArray(rows)||rows.length!==1)throw Error("Не удалось сохранить фото в записи.");
+  return rows[0];
+}
+Deno.serve(async(req:Request)=>{
+  if(req.method==="OPTIONS")return new Response(null,{status:204,headers:CORS});
+  if(req.headers.get("origin")&&req.headers.get("origin")!==ORIGIN)return json({message:"Forbidden origin"},403);
+  if(!["GET","POST","DELETE"].includes(req.method))return json({message:"Method not allowed"},405);
   const auth=req.headers.get("authorization")||"";
-  if(!/^Bearer\s+\S+$/i.test(auth)) return json({message:"Войдите в аккаунт."},401);
-  if(!BASE||!ANON||!SERVICE) return json({message:"Настройки Supabase отсутствуют."},503);
+  if(!/^Bearer\s+\S+$/i.test(auth))return json({message:"Войдите в аккаунт."},401);
+  if(!BASE||!ANON||!SERVICE)return json({message:"Настройки Supabase отсутствуют."},503);
   const headers={apikey:ANON,Authorization:auth};
   try{
-    const u=await fetch(BASE+"/auth/v1/user",{headers});
-    const user=await u.json().catch(()=>null);
-    if(!u.ok||!user?.id) return json({message:"Войдите в аккаунт заново."},401);
-    const noteId=new URL(req.url).searchParams.get("note_id")||"";
-    if(!/^[a-zA-Z0-9_-]{1,64}$/.test(noteId)) return json({message:"Некорректная запись."},400);
-    const params=new URLSearchParams({select:"note_id,owner_id,photo_public_id,photo_format",note_id:"eq."+noteId,owner_id:"eq."+user.id,limit:"1"});
-    const lookup=await fetch(BASE+"/rest/v1/notebook_notes?"+params,{headers});
-    const rows=await lookup.json().catch(()=>null);
-    if(!lookup.ok) return json({message:"Не удалось проверить права доступа."},403);
-    const note=Array.isArray(rows)?rows[0]:null;
-    if(!note||note.owner_id!==user.id) return json({message:"Запись не найдена."},404);
-    if(!KEY||!SECRET) return json({message:"Cloudinary ещё не настроен."},503);
-    const oldId=note.photo_public_id||null;
-    if(oldId&&!ownAsset(oldId,user.id)) return json({message:"Некорректная привязка фотографии."},409);
+    const u=await fetch(BASE+"/auth/v1/user",{headers}),user=await u.json().catch(()=>null);
+    if(!u.ok||!user?.id)return json({message:"Войдите в аккаунт заново."},401);
+    const url=new URL(req.url),noteId=url.searchParams.get("note_id")||"",photoId=url.searchParams.get("photo_id");
+    if(!/^[a-zA-Z0-9_-]{1,64}$/.test(noteId))return json({message:"Некорректная запись."},400);
+    if(photoId&&!/^[0-9a-f-]{36}$/i.test(photoId))return json({message:"Некорректная фотография."},400);
+    const p=new URLSearchParams({select:"note_id,owner_id",note_id:"eq."+noteId,owner_id:"eq."+user.id,limit:"1"});
+    const lookup=await fetch(BASE+"/rest/v1/notebook_notes?"+p,{headers}),notes=await lookup.json().catch(()=>null);
+    if(!lookup.ok)return json({message:"Не удалось проверить права доступа."},403);
+    if(!Array.isArray(notes)||notes[0]?.owner_id!==user.id)return json({message:"Запись не найдена."},404);
+    if(!KEY||!SECRET)return json({message:"Cloudinary ещё не настроен."},503);
+    const q=new URLSearchParams({select:photoSelect,note_id:"eq."+noteId,owner_id:"eq."+user.id,order:"created_at.asc"});
+    const read=await fetch(BASE+"/rest/v1/notebook_photos?"+q,{headers}),rows=await read.json().catch(()=>null);
+    if(!read.ok||!Array.isArray(rows))return json({message:"Не удалось загрузить список фото. "+(rows?.message||"")},502);
+    const row=photoId?rows.find(r=>r.photo_id===photoId):rows[0];
     if(req.method==="GET"){
-      if(!oldId||!["jpg","jpeg","png","webp"].includes(note.photo_format)) return json({message:"Фото не найдено."},404);
-      const fields={public_id:oldId,format:note.photo_format,type:"authenticated",timestamp:timestamp(),expires_at:String(Math.floor(Date.now()/1000)+60)};
+      if(!row||!ownAsset(row.photo_public_id,user.id)||!["jpg","jpeg","png","webp"].includes(row.photo_format))return json({message:"Фото не найдено."},404);
+      const fields={public_id:row.photo_public_id,format:row.photo_format,type:"authenticated",timestamp:timestamp(),expires_at:String(Math.floor(Date.now()/1000)+60)};
       const signed=new URLSearchParams({...fields,api_key:KEY,signature:await signature(fields)});
       const media=await fetch(endpoint()+"download?"+signed);
-      if(!media.ok||!media.body) return json({message:"Фото недоступно."},502);
-      const mime=note.photo_format==="png"?"image/png":note.photo_format==="webp"?"image/webp":"image/jpeg";
+      if(!media.ok||!media.body)return json({message:"Фото недоступно."},502);
+      const mime=row.photo_format==="png"?"image/png":row.photo_format==="webp"?"image/webp":"image/jpeg";
       return new Response(media.body,{headers:{...CORS,"Content-Type":mime,"X-Content-Type-Options":"nosniff"}});
     }
     if(req.method==="DELETE"){
-      await updatePhoto(noteId,user.id,oldId,null,null);
-      if(oldId) await destroy(oldId,user.id);
-      return json({ok:true});
+      if(url.searchParams.get("all")==="1"){for(const item of rows)await removePhoto(item,noteId,user.id);return json({ok:true})}
+      if(!row)return json({message:"Фото не найдено."},404);
+      await removePhoto(row,noteId,user.id);return json({ok:true});
     }
+    if(rows.length>=10)return json({message:"В одной записи максимум 10 фото."},400);
     const size=Number(req.headers.get("content-length")||0);
     if(size>9*1024*1024) return json({message:"Максимальный размер фото 8 МБ."},413);
     const form=await req.formData();
@@ -119,8 +131,8 @@ Deno.serve(async(req: Request)=>{
       if(asset?.public_id===id && asset?.type==="authenticated") await destroy(id,user.id);
       return json({message:"Cloudinary принял файл, но не подтвердил ID, приватный тип, формат или папку BOWLING."},502);
     }
-    try{await updatePhoto(noteId,user.id,oldId,id,asset.format)}catch(e){await destroy(id,user.id);throw e}
-    if(oldId) await destroy(oldId,user.id);
-    return json({ok:true});
+    let saved;
+    try{saved=await savePhoto(noteId,user.id,id,asset.format)}catch(e){await destroy(id,user.id);throw e}
+    return json({ok:true,photo:saved});
   }catch(e){return json({message:e instanceof Error?e.message:"Ошибка обработки фотографии."},500)}
 });

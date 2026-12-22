@@ -8,123 +8,137 @@ const node=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.classNa
 function button(label,cls,fn){const b=node('button',cls,label);b.type='button';b.onclick=fn;return b}
 function icon(kind){const s=node('span','manual-icon');s.innerHTML=icons[kind];return s}
 function message(title,detail){const box=node('div','parts-state');box.append(node('strong','',title));if(detail)box.append(node('p','',detail));return box}
-let visible=false,identity='',epoch=0,requestId=0,aborter=null,editor=null,photoViewer=null,urls=new Set();
+let visible=false,identity='',epoch=0,requestId=0,aborter=null,editor=null,photoViewer=null,observer=null,urls=new Set(),photoCache=new Map();
 const active=()=>visible&&identity&&identity!=='checking'&&identity!=='signed-out';
+const select='note_id,body,created_at,updated_at';
+const listSelect=select+',notebook_photos(photo_id,created_at)';
+const matte=on=>document.body.classList.toggle('notebook-loading',Boolean(on));
 async function token(){return document.getElementById('gameFrame').contentWindow.gameManualToken()}
 function headers(t){return{apikey:KEY,Authorization:'Bearer '+t}}
-async function responseData(r){const result=await r.json().catch(()=>null);if(!r.ok)throw Error(result?.message||result?.error||'HTTP '+r.status);return result}
+async function responseData(r){const data=await r.json().catch(()=>null);if(!r.ok)throw Error(data?.message||data?.error||'HTTP '+r.status);return data}
 async function db(t,method,params={},body,signal){
- const h={...headers(t),Accept:'application/json'};if(body!==undefined)h['Content-Type']='application/json';
- if(method!=='GET')h.Prefer='return=representation';
- const r=await fetch(BASE+'/rest/v1/notebook_notes?'+new URLSearchParams(params),{method,headers:h,body:body===undefined?undefined:JSON.stringify(body),cache:'no-store',signal});
- return responseData(r)
+ const h={...headers(t),Accept:'application/json'};if(body!==undefined)h['Content-Type']='application/json';if(method!=='GET')h.Prefer='return=representation';
+ return responseData(await fetch(BASE+'/rest/v1/notebook_notes?'+new URLSearchParams(params),{method,headers:h,body:body===undefined?undefined:JSON.stringify(body),cache:'no-store',signal}))
 }
-const select='note_id,body,photo_public_id,created_at,updated_at';
-async function photo(t,id,method='GET',file,signal){
- const body=file?new FormData():undefined;if(file)body.set('file',file);
- const r=await fetch(BASE+'/functions/v1/swift-action?'+new URLSearchParams({note_id:id}),{method,headers:headers(t),body,cache:'no-store',signal});
+async function photo(t,noteId,method='GET',options={}){
+ const params={note_id:noteId};if(options.id)params.photo_id=options.id;if(options.all)params.all='1';
+ const body=options.file?new FormData():undefined;if(body)body.set('file',options.file);
+ const r=await fetch(BASE+'/functions/v1/swift-action?'+new URLSearchParams(params),{method,headers:headers(t),body,cache:'no-store',signal:options.signal});
  if(method==='GET'&&r.ok){if(!/^image\/(jpeg|png|webp)/i.test(r.headers.get('Content-Type')||''))throw Error('Некорректная фотография');return r.blob()}
  return responseData(r)
 }
 function blobUrl(blob){const url=URL.createObjectURL(blob);urls.add(url);return url}
 function revoke(url){if(urls.has(url)){URL.revokeObjectURL(url);urls.delete(url)}}
+function clearCache(){observer?.disconnect();observer=null;for(const x of photoCache.values())if(x.url)revoke(x.url);photoCache.clear()}
+function forgetPhoto(id){const entry=photoCache.get(id);if(entry?.url)revoke(entry.url);photoCache.delete(id)}
+async function imageUrl(noteId,photoId){
+ let entry=photoCache.get(photoId);if(entry)return entry.promise;
+ const current=epoch,signal=aborter?.signal;entry={url:null,promise:null};photoCache.set(photoId,entry);
+ entry.promise=(async()=>{
+  try{const t=await token();const blob=await photo(t,noteId,'GET',{id:photoId,signal});
+   if(!active()||epoch!==current||photoCache.get(photoId)!==entry)throw Error('Запрос отменён');
+   return entry.url=blobUrl(blob);
+  }catch(e){if(photoCache.get(photoId)===entry)photoCache.delete(photoId);throw e}
+ })();return entry.promise;
+}
 function closePhoto(){const dialog=photoViewer;if(!dialog)return;photoViewer=null;if(dialog.open)dialog.close();dialog.remove()}
-function fullPhoto(url){closePhoto();const d=node('dialog','note-photo-viewer');photoViewer=d;const bar=node('div','note-dialog-head');bar.append(node('strong','','Фото'),button('Закрыть','note-secondary',closePhoto));const img=node('img');img.src=url;img.alt='Фотография записи';d.append(bar,img);d.addEventListener('cancel',e=>{e.preventDefault();closePhoto()});d.addEventListener('close',()=>{if(photoViewer===d)closePhoto()});document.body.append(d);d.showModal()}
+function fullPhoto(url){closePhoto();const d=node('dialog','note-photo-viewer');photoViewer=d;
+ const bar=node('div','note-dialog-head'),close=button('Закрыть','note-icon-button',closePhoto);close.innerHTML=icons.close;close.setAttribute('aria-label','Закрыть фото');bar.append(node('strong','','Фото'),close);
+ const img=node('img');img.src=url;img.alt='Фотография записи';d.append(bar,img);
+ d.addEventListener('cancel',e=>{e.preventDefault();closePhoto()});d.addEventListener('close',()=>{if(photoViewer===d)closePhoto()});document.body.append(d);d.showModal()
+}
+function photoTile(noteId,item,immediate=false){
+ const b=node('button','note-photo-tile');b.type='button';b.setAttribute('aria-label','Открыть фото');b.append(icon('photo'));let url=null,started=false;
+ async function start(){if(started)return;started=true;try{
+  url=await imageUrl(noteId,item.photo_id);if(!b.isConnected)return;
+  const img=node('img');img.alt='Фото записи';img.decoding='async';img.src=url;b.replaceChildren(img);b.classList.add('ready');
+ }catch{if(b.isConnected){b.classList.add('failed');started=false;b.title='Фото недоступно. Нажмите для повтора.'}}}
+ b.onclick=async()=>{if(url){fullPhoto(url);return}await start();if(url&&b.isConnected)fullPhoto(url)};
+ if(immediate||!('IntersectionObserver' in window))start();else{if(!observer)observer=new IntersectionObserver(entries=>{for(const e of entries)if(e.isIntersecting){observer.unobserve(e.target);e.target._loadPhoto?.()}},{root:host,rootMargin:'200px'});b._loadPhoto=start;observer.observe(b)}
+ return b;
+}
+function dateString(value){const d=new Date(value);return Number.isNaN(d.getTime())?'':new Intl.DateTimeFormat('ru-RU',{day:'2-digit',month:'2-digit',year:'numeric',timeZone:'Europe/Kyiv'}).format(d)}
+function card(row){
+ const article=node('article','note-card'),top=node('button','note-card-top');top.type='button';top.setAttribute('aria-label','Открыть запись');top.onclick=()=>openEditor(row);
+ const badge=icon('note'),info=node('span','note-card-info'),text=node('span','note-body',row.body||'Фото');info.append(text);top.append(badge,info);const date=node('span','note-date',dateString(row.created_at));top.append(date);article.append(top);
+ const photos=row.notebook_photos||[];if(photos.length){const gallery=node('div','note-gallery');if(photos.length===1)gallery.classList.add('single');for(const item of photos)gallery.append(photoTile(row.note_id,item));article.append(gallery)}
+ return article
+}
 function closeEditor(force=false){
  if(!editor||editor.busy&&!force)return;
- closePhoto();const e=editor;editor=null;e.controller.abort();if(e.previewUrl)revoke(e.previewUrl);if(e.dialog.open)e.dialog.close();e.dialog.remove();if(!force&&e.changed&&e.epoch===epoch&&active())load()
+ closePhoto();const e=editor;editor=null;e.controller.abort();for(const x of e.pending)if(x.url)revoke(x.url);if(e.dialog.open)e.dialog.close();e.dialog.remove();if(!force&&e.changed&&e.epoch===epoch&&active())load()
 }
-function reset(){epoch++;requestId++;aborter?.abort();aborter=null;closeEditor(true);closePhoto();for(const url of urls)URL.revokeObjectURL(url);urls.clear();host.replaceChildren();refresh.disabled=add.disabled=true}
-function card(row){
- const b=node('button','note-card');b.type='button';b.append(icon('note'));const info=node('span','note-card-info');
- info.append(node('span','note-body',row.body||'Фото'));
- if(row.photo_public_id)info.append(node('span','note-photo-label','Фото прикреплено'));
- b.append(info);b.onclick=()=>openEditor(row);return b
-}
+function reset(){epoch++;requestId++;aborter?.abort();aborter=null;closeEditor(true);closePhoto();clearCache();for(const url of urls)URL.revokeObjectURL(url);urls.clear();host.replaceChildren();refresh.disabled=add.disabled=true;matte(false)}
 async function load(){
  if(!active())return;
- const current=epoch;aborter?.abort();aborter=new AbortController();const signal=aborter.signal,id=++requestId;refresh.disabled=true;
- host.replaceChildren(message('Загрузка блокнота…'));
+ const current=epoch;aborter?.abort();aborter=new AbortController();const signal=aborter.signal,id=++requestId;refresh.disabled=add.disabled=true;matte(true);
  try{
   const t=await token();if(signal.aborted)return;
-  const rows=await db(t,'GET',{select,order:'created_at.desc'},undefined,signal);
-  if(!Array.isArray(rows))throw Error('Некорректный ответ базы данных');
-  if(epoch!==current||id!==requestId)return;
-  const list=node('div','note-list');for(const row of rows)list.append(card(row));
+  const rows=await db(t,'GET',{select:listSelect,order:'created_at.desc','notebook_photos.order':'created_at.asc'},undefined,signal);
+  if(!Array.isArray(rows))throw Error('Некорректный ответ базы данных');if(epoch!==current||id!==requestId)return;
+  closePhoto();clearCache();const list=node('div','note-list');
+  for(const row of rows)list.append(card(row));
   host.replaceChildren(rows.length?list:message('Блокнот пуст','Нажмите +, чтобы добавить первую запись.'));
- }catch(e){if(epoch===current&&id===requestId&&!signal.aborted)host.replaceChildren(message('Не удалось загрузить блокнот',e.message))}
- finally{if(epoch===current&&id===requestId)refresh.disabled=add.disabled=false}
+ }catch(e){if(epoch===current&&id===requestId&&!signal.aborted){clearCache();host.replaceChildren(message('Не удалось открыть блокнот',e.message))}}
+ finally{if(epoch===current&&id===requestId){refresh.disabled=add.disabled=false;matte(false)}}
 }
 function openEditor(row){
  if(!active()||editor)return;
- const d=node('dialog','note-dialog'),form=node('form','note-form'),bar=node('div','note-dialog-head'),label=node('strong','',row?'Редактирование записи':'Новая запись');
+ const d=node('dialog','note-dialog'),form=node('form','note-form'),bar=node('div','note-dialog-head'),label=node('strong','',row?'Запись':'Новая запись');
  const close=button('Закрыть','note-icon-button',()=>closeEditor());close.innerHTML=icons.close;close.setAttribute('aria-label','Закрыть');bar.append(label,close);
  const area=node('textarea','note-textarea');area.placeholder='Текст записи';area.setAttribute('aria-label','Текст записи');area.maxLength=20000;area.value=row?.body||'';
- const preview=node('div','note-image-preview'),input=node('input');input.type='file';input.accept='image/jpeg,image/png,image/webp,image/heic,image/heif';input.hidden=true;
- const fileButton=button('Добавить фото','note-secondary',()=>input.click()),removeButton=button('Убрать фото','note-secondary',()=>{state.file=null;input.value='';state.removePhoto=Boolean(state.row?.photo_public_id);setPreview(null);fileButton.textContent='Добавить фото'});removeButton.hidden=true;
- const imageActions=node('div','note-image-actions');imageActions.append(fileButton,removeButton,input);
+ const gallery=node('div','note-edit-gallery'),input=node('input');input.type='file';input.accept='image/jpeg,image/png,image/webp,image/heic,image/heif';input.multiple=true;input.hidden=true;
+ const fileButton=button('Добавить фото','note-secondary note-add-photo',()=>input.click());const photoIcon=node('span');photoIcon.innerHTML=icons.photo;fileButton.prepend(photoIcon);
+ const counter=node('span','note-photo-count');const actions=node('div','note-image-actions');actions.append(fileButton,counter,input);
  const status=node('div','note-status');status.setAttribute('role','status');const footer=node('div','note-dialog-footer');
- const save=node('button','eq-button eq-primary','Сохранить');save.type='submit';
- const del=button('Удалить','note-danger',deleteNote);del.hidden=!row;footer.append(del,save);
- form.append(area,preview,imageActions,status,footer);d.append(bar,form);document.body.append(d);
- const state={dialog:d,row:row||null,epoch,controller:new AbortController(),file:null,removePhoto:false,previewUrl:null,busy:false,id:row?.note_id||crypto.randomUUID(),created:Boolean(row)};
- editor=state;
- function still(){return editor===state&&state.epoch===epoch}
- function setPreview(blob){
-  if(state.previewUrl)revoke(state.previewUrl);state.previewUrl=null;preview.replaceChildren();
-  removeButton.hidden=!blob&&!state.row?.photo_public_id||state.removePhoto&&!state.file;
-  if(!blob)return;state.previewUrl=blobUrl(blob);const img=node('img');img.alt='Фото записи';img.src=state.previewUrl;const b=button('Открыть фото','note-preview-button',()=>fullPhoto(state.previewUrl));b.replaceChildren(img);preview.append(b);
+ const save=node('button','eq-button eq-primary','Сохранить');save.type='submit';const del=button('Удалить запись','note-danger',deleteNote);del.hidden=!row;footer.append(del,save);
+ form.append(area,gallery,actions,status,footer);d.append(bar,form);document.body.append(d);
+ const state={dialog:d,row:row||null,epoch,controller:new AbortController(),pending:[],photos:[...(row?.notebook_photos||[])],removed:new Set(),busy:false,id:row?.note_id||crypto.randomUUID(),created:Boolean(row),changed:false};editor=state;
+ const still=()=>editor===state&&state.epoch===epoch;
+ const total=()=>state.photos.filter(x=>!state.removed.has(x.photo_id)).length+state.pending.length;
+ function removeBtn(fn){const b=button('Убрать фото','note-photo-remove',fn);b.innerHTML=icons.close;b.setAttribute('aria-label','Убрать фото');b.disabled=state.busy;return b}
+ function renderPhotos(){
+  gallery.replaceChildren();for(const item of state.photos){if(state.removed.has(item.photo_id))continue;const box=node('div','note-edit-photo');box.append(photoTile(state.id,item,true),removeBtn(()=>{state.removed.add(item.photo_id);renderPhotos()}));gallery.append(box)}
+  for(const item of state.pending){const box=node('div','note-edit-photo'),b=button('Открыть фото','note-photo-tile ready',()=>fullPhoto(item.url));const img=node('img');img.src=item.url;img.alt='Новое фото';b.replaceChildren(img);box.append(b,removeBtn(()=>{state.pending=state.pending.filter(x=>x!==item);revoke(item.url);renderPhotos()}));gallery.append(box)}
+  counter.textContent=total()+'/10';fileButton.disabled=state.busy||total()>=10;gallery.hidden=total()===0;
  }
- function busy(on){state.busy=on;area.disabled=on;save.disabled=on;del.disabled=on;close.disabled=on;fileButton.disabled=on;removeButton.disabled=on;save.textContent=on?'Сохранение…':'Сохранить'}
- async function getPhoto(){
-  if(!row?.photo_public_id)return;
-  fileButton.textContent='Заменить фото';removeButton.hidden=false;preview.textContent='Загрузка фото…';
-  try{const t=await token();const blob=await photo(t,state.id,'GET',undefined,state.controller.signal);if(still()&&!state.file&&!state.removePhoto)setPreview(blob)}
-  catch(e){if(still()&&!state.file&&!state.removePhoto)preview.textContent=e.message}
- }
+ function busy(on){state.busy=on;d.classList.toggle('note-dialog-busy',on);d.setAttribute('aria-busy',String(on));area.disabled=save.disabled=del.disabled=close.disabled=on;fileButton.disabled=on||total()>=10;for(const b of gallery.querySelectorAll('.note-photo-remove'))b.disabled=on}
  input.onchange=()=>{
-  const file=input.files?.[0];if(!file)return;
-  if(file.size>8*1024*1024){status.textContent='Максимальный размер фото 8 МБ.';return}
-  if(!['image/jpeg','image/png','image/webp','image/heic','image/heif'].includes(file.type)){status.textContent='Выберите JPG, PNG, WEBP или HEIC.';return}
-  state.file=file;state.removePhoto=false;status.textContent='';setPreview(file);fileButton.textContent='Заменить фото';removeButton.hidden=false;
+  const files=Array.from(input.files||[]);input.value='';status.textContent='';let rejected=0;
+  for(const file of files){if(total()>=10||file.size>8*1024*1024||!['image/jpeg','image/png','image/webp','image/heic','image/heif'].includes(file.type)){rejected++;continue}state.pending.push({file,url:blobUrl(file)})}
+  if(rejected)status.textContent='До 10 фото на запись, не более 8 МБ каждое (JPG, PNG, WEBP, HEIC).';renderPhotos();
  };
  form.onsubmit=async e=>{
-  e.preventDefault();if(state.busy)return;
-  const text=area.value.trim();if(!text&&!state.file&&(!state.row?.photo_public_id||state.removePhoto)){status.textContent='Введите текст или добавьте фото.';return}
+  e.preventDefault();if(state.busy)return;const text=area.value.trim();if(!text&&!total()){status.textContent='Введите текст или добавьте фото.';return}
   busy(true);status.textContent='';
   try{
    const t=await token();if(!still())return;
-   const results=state.created?await db(t,'PATCH',{note_id:'eq.'+state.id,select},{body:text,updated_at:new Date().toISOString()}):await db(t,'POST',{select},{note_id:state.id,body:text});
-   if(!Array.isArray(results)||results.length!==1)throw Error('База не подтвердила сохранение.');
-   state.created=true;state.changed=true;state.row=results[0];del.hidden=false;label.textContent='Редактирование записи';
+   const rows=state.created?await db(t,'PATCH',{note_id:'eq.'+state.id,select},{body:text,updated_at:new Date().toISOString()}):await db(t,'POST',{select},{note_id:state.id,body:text});
+   if(!Array.isArray(rows)||rows.length!==1)throw Error('База не подтвердила сохранение.');
+   state.created=true;state.changed=true;state.row=rows[0];del.hidden=false;label.textContent='Запись';
    if(!still())return;
-   if(state.file){try{await photo(t,state.id,'POST',state.file)}catch(e){throw Error('Текст сохранён в БД, фото не загружено: '+e.message)}}
-   else if(state.removePhoto){try{await photo(t,state.id,'DELETE')}catch(e){throw Error('Текст сохранён в БД, фото не удалено: '+e.message)}}
+   // Remove explicitly selected photos first so replacements also work when the note already has 10.
+   for(const photoId of [...state.removed]){await photo(t,state.id,'DELETE',{id:photoId});state.photos=state.photos.filter(x=>x.photo_id!==photoId);state.removed.delete(photoId);forgetPhoto(photoId);if(!still())return}
+   for(const item of [...state.pending]){const result=await photo(t,state.id,'POST',{file:item.file});if(!result?.photo?.photo_id)throw Error('База не подтвердила добавление фото. Обновите запись.');state.pending=state.pending.filter(x=>x!==item);state.photos.push(result.photo);revoke(item.url);if(!still())return}
    if(still()){closeEditor(true);load()}
-  }catch(e){if(still())status.textContent=e.message}
+  }catch(e){if(still()){renderPhotos();status.textContent=(state.changed?'Текст сохранён в БД. ':'')+e.message}}
   finally{if(still())busy(false)}
  };
  async function deleteNote(){
-  if(!state.created||state.busy||!window.confirm('Удалить эту запись?'))return;
+  if(!state.created||state.busy||!window.confirm('Удалить запись и все прикреплённые фотографии?'))return;
   busy(true);status.textContent='';
-  try{
-   const t=await token();if(!still())return;
-   if(state.row?.photo_public_id)await photo(t,state.id,'DELETE');
-   const rows=await db(t,'DELETE',{note_id:'eq.'+state.id,select});
-   if(!Array.isArray(rows)||rows.length!==1)throw Error('База не подтвердила удаление.');
+  try{const t=await token();if(!still())return;if(state.photos.length){await photo(t,state.id,'DELETE',{all:true});for(const item of state.photos)forgetPhoto(item.photo_id);state.photos=[]}
+   const rows=await db(t,'DELETE',{note_id:'eq.'+state.id,select});if(!Array.isArray(rows)||rows.length!==1)throw Error('База не подтвердила удаление.');
    if(still()){closeEditor(true);load()}
-  }catch(e){if(still())status.textContent=e.message}
-  finally{if(still())busy(false)}
+  }catch(e){if(still()){renderPhotos();status.textContent=e.message}}finally{if(still())busy(false)}
  }
- d.addEventListener('cancel',e=>{e.preventDefault();closeEditor()});d.addEventListener('close',()=>{if(editor===state)closeEditor(true)});
- d.showModal();getPhoto();
+ d.addEventListener('cancel',e=>{e.preventDefault();closeEditor()});d.addEventListener('close',()=>{if(editor===state)closeEditor(true)});d.showModal();renderPhotos();
 }
 function sync(account,auth,isVisible){
- if(!isVisible){if(visible){visible=false;identity='';reset()}return}
- visible=true;
- if(!auth||auth.checking){if(identity!=='checking'){identity='checking';reset();host.replaceChildren(message('Проверка аккаунта…'))}return}
+ if(!isVisible){if(visible){visible=false;identity='';reset()}return}visible=true;
+ if(!auth||auth.checking){if(identity!=='checking'){identity='checking';reset();matte(true)}return}
  if(!account?.login){if(identity!=='signed-out'){identity='signed-out';reset();const box=message('Войдите в аккаунт','Для просмотра личного блокнота требуется вход.');box.append(button('Перейти в настройки','eq-button',()=>{location.hash='settings'}));host.replaceChildren(box)}return}
- const next=String(account.login);if(identity===next)return;identity=next;reset();load();
+ const next=String(account.login);if(identity===next)return;identity=next;reset();load()
 }
 refresh.onclick=load;add.onclick=()=>openEditor(null);window.smbNotebook={sync};
 })();
