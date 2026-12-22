@@ -35,7 +35,7 @@
  display:flex;align-items:center;gap:7px;flex:1 1 0;min-width:0;overflow:hidden;white-space:nowrap;font-size:var(--smb-crumb-size);line-height:1.25
 }
 .topbar .crumbs button,.topbar .eq-crumb-link{
- flex:0 0 auto;border:0;padding:7px 2px;background:transparent;color:var(--accent,#1a73e8);font:inherit;white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent
+ flex:0 0 auto;border:0;padding:7px 2px;background:transparent;color:var(--text,#30343b);font:inherit;white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent
 }
 .topbar .crumbs .sep,.topbar .eq-crumb-sep{flex:none;color:#92979e}
 .topbar .crumbs .current,.topbar .eq-crumb-current{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;font-weight:600}
