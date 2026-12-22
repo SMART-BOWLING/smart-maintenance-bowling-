@@ -42,11 +42,13 @@ button.stock-card-head:focus{outline:none}
 .stock-history-head h2{margin:0;font-size:16px;font-weight:600;color:var(--text)}
 .stock-history-count{color:#687580;font-size:13px}
 .stock-history-scroll{overflow-x:auto;overscroll-behavior-x:contain}
-.stock-history-table{width:100%;min-width:345px;border-collapse:collapse;font-size:13px;line-height:1.35;color:var(--text);text-align:left;font-variant-numeric:tabular-nums}
-.stock-history-table th{background:#f7f8fa;font-weight:600;color:#607080;font-size:12px;text-align:left;white-space:nowrap}
-.stock-history-table th,.stock-history-table td{padding:10px 12px;vertical-align:middle;border-bottom:1px solid #e8edf1}
+.stock-history-table{width:100%;min-width:350px;table-layout:fixed;border-collapse:collapse;font-size:13px;line-height:1.35;color:var(--text);text-align:center;font-variant-numeric:tabular-nums}
+.stock-history-table th{background:#f7f8fa;font-weight:600;color:#607080;font-size:12px;text-align:center;white-space:normal;overflow-wrap:anywhere}
+.stock-history-table th:nth-child(1){width:28%}.stock-history-table th:nth-child(2){width:29%}.stock-history-table th:nth-child(3){width:16%}.stock-history-table th:nth-child(4){width:27%}
+.stock-history-table th,.stock-history-table td{box-sizing:border-box;padding:10px 12px;vertical-align:middle;text-align:center;border-bottom:1px solid #e0e5ea;border-right:1px solid #e0e5ea}
+.stock-history-table th:last-child,.stock-history-table td:last-child{border-right:0}
 .stock-history-table tr:last-child td{border-bottom:0}
-.stock-history-table th:nth-child(3),.stock-history-amount{text-align:right;white-space:nowrap}
+.stock-history-table th:nth-child(3),.stock-history-amount{text-align:center;white-space:nowrap}
 .stock-history-date{white-space:nowrap}
 .stock-history-date span,.stock-history-date small{display:block}
 .stock-history-date small{color:#778391;font-size:11px;margin-top:3px}
@@ -55,4 +57,4 @@ button.stock-card-head:focus{outline:none}
 .stock-history-equipment{overflow-wrap:anywhere}
 .stock-history-empty,.stock-history-error{padding:16px;margin:0;color:#687580;font-size:14px}
 .stock-history-error{color:#a45559}
-@media(max-width:650px){.stock-detail-wrap{padding:10px 8px calc(16px + var(--safe-bottom));gap:10px}.stock-card-detail{padding:12px}.stock-history-head{padding:12px}.stock-history-table th,.stock-history-table td{padding:9px 8px}.stock-history-table{font-size:12px}.stock-card-detail .stock-preview{aspect-ratio:1.65}}
+@media(max-width:650px){.stock-detail-wrap{padding:10px 8px calc(16px + var(--safe-bottom));gap:10px}.stock-card-detail{padding:12px}.stock-history-head{padding:12px}.stock-history-table th,.stock-history-table td{padding:10px 4px}.stock-history-table th{font-size:11px}.stock-history-table{font-size:12px}.stock-card-detail .stock-preview{aspect-ratio:1.65}}
