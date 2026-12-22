@@ -166,3 +166,32 @@
 .eq-image-viewport.eq-image-natural{display:block}
 .eq-image-viewport.eq-image-natural>img{max-width:none;max-height:none;cursor:zoom-out}
 @media(max-width:600px){.eq-image-dialog{width:calc(100vw - 16px);max-height:calc(100dvh - 16px)}.eq-image-toolbar{padding:6px 8px;min-height:50px}.eq-image-action{width:36px;height:36px}.eq-image-viewport,.eq-image-viewport>img{max-height:calc(100dvh - 78px)}.eq-image-viewport.eq-image-natural>img{max-height:none}}
+
+/* Work history: compact, balanced mobile cards with an expandable description. */
+.eq-work-card .eq-cell-value{min-width:0;overflow-wrap:anywhere}
+.eq-work-text .eq-cell-value{white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal}
+@media(max-width:820px){
+ .eq-history{gap:12px}
+ .eq-work-card{
+  grid-template-columns:minmax(0,1fr) minmax(0,1fr) 18px;
+  grid-template-areas:"date amount arrow" "phone club club" "description description description";
+  grid-auto-rows:auto;align-items:start;gap:13px 15px;padding:15px 16px;
+  min-height:0;height:auto;max-height:none;overflow:visible;
+ }
+ .eq-work-card>.eq-work-date{grid-area:date}
+ .eq-work-card>.eq-cost{grid-area:amount}
+ .eq-work-card>.eq-work-phone{grid-area:phone}
+ .eq-work-card>.eq-work-club{grid-area:club}
+ .eq-work-card>.eq-work-text{grid-area:description;min-width:0;border-top:1px solid var(--line);padding-top:12px;margin-top:1px}
+ .eq-work-card>.eq-icon:last-child{grid-area:arrow;grid-column:3;grid-row:1;justify-self:end;align-self:center;margin-top:0;width:18px;height:18px}
+ .eq-work-card .eq-cell-label{font-size:12px;line-height:1.25;color:#687580;margin-bottom:5px;font-weight:400}
+ .eq-work-date .eq-cell-value,.eq-cost .eq-cell-value{font-weight:600;font-size:16px;color:var(--text)}
+ .eq-work-phone .eq-cell-value,.eq-work-club .eq-cell-value{font-size:14px;line-height:1.45}
+ .eq-work-text .eq-cell-value{display:block;font-size:15px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;max-height:none;height:auto}
+}
+@media(max-width:360px){
+ .eq-work-card{gap:12px 10px;padding:13px 12px;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 16px}
+ .eq-work-card>.eq-icon:last-child{width:16px;height:16px}
+ .eq-work-date .eq-cell-value,.eq-cost .eq-cell-value{font-size:15px}
+ .eq-work-text .eq-cell-value{font-size:14px}
+}
