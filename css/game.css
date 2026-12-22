@@ -721,3 +721,7 @@ td.mixed span { background:#ffffffdf; border-radius:4px; }
 :root{font-family:Roboto,Arial,sans-serif;--accent:#1a73e8;background:#f7f8fa}body{background:#f7f8fa}#stage .viewport{overflow:auto;touch-action:auto}#stage #settings .club-switch,#stage #settings .account-row{display:none!important}#table thead{position:sticky;top:0;z-index:6}#authGate{padding:12px}#authForm{padding:20px}#stage .app{padding:6px}#stage #settings .club-name{display:none}
 
 #authForm[hidden]{display:none!important}.auth-notice{text-align:center;color:#30343b}.auth-notice a{display:inline-block;padding:12px 18px;border-radius:6px;background:#1a73e8;color:white;text-decoration:none}
+
+
+/* Standalone GAME fallback; embedded GAME uses the parent overlay. */
+body.standalone-loading::after{content:"";position:fixed;inset:0;z-index:1000;pointer-events:none;background:rgba(247,248,250,.42);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);}
