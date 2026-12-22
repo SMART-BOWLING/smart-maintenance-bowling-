@@ -24,7 +24,7 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:-3px}
 @media(min-width:768px){:root{--header:64px;--drawer:300px}.topbar{gap:16px}}
 @media(min-width:1200px){:root{--drawer:320px}}
 @media(prefers-reduced-motion:reduce){.drawer[open],.drawer.closing,.drawer::backdrop,.drawer.closing::backdrop{animation-duration:.001ms}}
-.drawer-content{padding-top:var(--safe-top)}.drawer-footer{padding:0 8px var(--safe-bottom) max(8px,env(safe-area-inset-left))}.settings-link{display:flex;align-items:center;gap:16px;width:100%;min-height:64px;padding:12px;border:0;background:transparent;text-align:left;cursor:pointer;border-radius:6px;font-size:15px}.settings-link:hover,.settings-link[aria-current="page"]{background:#eef0f3}.settings-page{max-width:760px;margin:0 auto;padding:16px}.settings-group{background:var(--surface);border:1px solid var(--line);border-radius:6px;margin-bottom:16px;overflow:hidden}.setting-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:16px;min-height:64px}.setting-row+.setting-row{border-top:1px solid var(--line)}.muted{color:#626973;font-size:14px}.setting-row select{font:inherit;max-width:100%;min-height:44px;border:1px solid var(--line);border-radius:4px;padding:8px;background:white}.logout{width:100%;min-height:52px;text-align:left;padding:12px 16px;border:0;background:white;color:#a33}.logout:disabled{opacity:.55}.note{padding:0 4px}
+.drawer-content{padding-top:var(--safe-top)}.drawer-footer{padding:0 8px var(--safe-bottom) max(8px,env(safe-area-inset-left))}.settings-link{display:flex;align-items:center;gap:16px;width:100%;min-height:64px;padding:12px;border:0;background:transparent;text-align:left;cursor:pointer;border-radius:6px;font-size:15px}.settings-link[aria-current="page"]{background:#eef0f3}.settings-page{max-width:760px;margin:0 auto;padding:16px}.settings-group{background:var(--surface);border:1px solid var(--line);border-radius:6px;margin-bottom:16px;overflow:hidden}.setting-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:16px;min-height:64px}.setting-row+.setting-row{border-top:1px solid var(--line)}.muted{color:#626973;font-size:14px}.setting-row select{font:inherit;max-width:100%;min-height:44px;border:1px solid var(--line);border-radius:4px;padding:8px;background:white}.logout{width:100%;min-height:52px;text-align:left;padding:12px 16px;border:0;background:white;color:#a33}.logout:disabled{opacity:.55}.note{padding:0 4px}
 
 .drawer-header{justify-content:flex-start;gap:12px;min-height:0;padding:calc(16px + var(--safe-top)) 16px 16px max(16px,env(safe-area-inset-left));}
 .brand-logo{width:clamp(40px,16vw,56px);aspect-ratio:1;flex:none;display:grid;place-items:center;background:transparent;border-radius:0;color:#626973;font-size:10px;overflow:hidden;}
@@ -49,6 +49,6 @@ body.manual-page .app > .topbar{display:none}#gameButton[hidden]{display:none!im
 
 @media (pointer:coarse){input,textarea,select{font-size:16px!important}}
 
-/* Keep menu focus feedback without a blue outline. */
-.drawer .settings-link:focus{outline:none; box-shadow:none}
-.drawer .settings-link:focus-visible{background:#eef0f3}
+/* Only the open page gets a gray background. Focus must not look like selection. */
+.drawer .settings-link:focus{outline:none;box-shadow:none}
+@media (hover:hover) and (pointer:fine){.drawer .settings-link:focus-visible{text-decoration:underline;text-underline-offset:4px}}
