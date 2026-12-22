@@ -74,16 +74,18 @@ button.stock-card-head:focus{outline:none}
 .stock-sort-option{display:flex;align-items:center;gap:9px;min-height:44px;width:100%;padding:9px 10px;text-align:left;border:0;border-radius:7px;background:white;color:var(--text);font:inherit;font-size:14px;cursor:pointer}
 .stock-sort-option svg{flex:none;color:#718092;width:19px;height:19px}
 .stock-sort-option.chosen{background:#edf2f4;color:#293f4f}
-.stock-sort-filter{border-top:1px solid #e0e5ea;margin:6px 0 0;padding:10px;display:grid;gap:8px;color:#657282;font-size:13px}
-.stock-sort-filter select{width:100%;min-width:0;min-height:44px;font:inherit;font-size:16px;border:1px solid #dce2e8;background:#f7f8fa;color:var(--text);border-radius:7px;padding:8px}
+.stock-sort-filter{border-top:1px solid #e0e5ea;margin:6px 0 0;padding:10px;display:grid;grid-template-columns:minmax(0,1fr);gap:8px;min-width:0;max-width:100%;box-sizing:border-box;color:#657282;font-size:13px}
+.stock-sort-filter select{box-sizing:border-box;width:100%;max-width:100%;min-width:0;min-height:44px;font:inherit;font-size:16px;border:1px solid #dce2e8;background:#f7f8fa;color:var(--text);border-radius:7px;padding:8px}
 .stock-history-filter-chip{display:flex;align-items:center;gap:6px;max-width:calc(100% - 24px);margin:9px 12px;padding:6px 9px;min-height:32px;background:#e5f2eb;color:#3d8062;border:0;border-radius:7px;font:inherit;font-size:13px;cursor:pointer}
 .stock-history-filter-chip svg{width:16px;height:16px;flex:none}
 @media(max-width:650px){.stock-history-table th{padding:0}.stock-sort-heading{display:grid;justify-items:center;align-content:center;gap:2px;padding:7px 2px;min-height:49px}.stock-sort-glyph svg{width:12px;height:12px}}
 
 /* Date picker and filter chips use the same neutral/sage controls. */
-.stock-date-label{display:grid;gap:8px;min-width:0}
-.stock-date-label input{box-sizing:border-box;display:block;width:100%;min-width:0;min-height:44px;padding:8px;border:1px solid #dce2e8;background:#f7f8fa;color:var(--text);border-radius:7px;font:inherit;font-size:16px}
-.stock-date-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.stock-date-label{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;width:100%;max-width:100%;min-width:0;box-sizing:border-box;overflow:hidden}
+.stock-date-label input[type=date]{box-sizing:border-box;display:block;justify-self:stretch;width:100%;max-width:100%;min-width:0!important;inline-size:100%;max-inline-size:100%;min-inline-size:0!important;min-height:44px;padding:8px;border:1px solid #dce2e8;background:#f7f8fa;color:var(--text);border-radius:7px;font:inherit;font-size:16px;-webkit-appearance:none;appearance:none;overflow:hidden}
+.stock-date-label input[type=date]::-webkit-date-and-time-value{min-width:0;text-align:left}
+.stock-date-label input[type=date]::-webkit-datetime-edit{min-width:0;max-width:100%;padding:0}
+.stock-date-actions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;min-width:0}
 .stock-date-actions button{min-height:42px;border:0;border-radius:7px;padding:8px 5px;font:inherit;font-size:14px;cursor:pointer}
 .stock-date-clear{background:#edf0f4;color:#5f6d7c}.stock-date-apply{background:#e5f2eb;color:#3d8062}
 .stock-date-actions button:disabled{opacity:.45;cursor:default}
