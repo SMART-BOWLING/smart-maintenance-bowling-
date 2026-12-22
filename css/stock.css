@@ -141,3 +141,17 @@ button.stock-card-head:focus{outline:none}
 .stock-entry-save{display:block;width:100%;min-height:46px;border:0;border-radius:8px;background:#e5f2eb;color:#3d8062;font:inherit;font-size:16px;font-weight:600;cursor:pointer}
 .stock-entry-save:disabled,.stock-entry-photo-button:disabled,.stock-entry-remove:disabled{opacity:.45;cursor:default}
 @media(max-width:650px){.stock-entry-wrap{padding:10px 8px calc(16px + var(--safe-bottom))}.stock-entry-form{padding:12px;gap:12px}.stock-entry-fields{grid-template-columns:minmax(0,1fr);gap:10px}.stock-entry-heading h2{font-size:17px}}
+
+/* Quantity stepper is one field with two touch-friendly controls inside. */
+.stock-qty-control{display:grid;grid-template-columns:minmax(0,1fr) 42px 42px;align-items:center;gap:4px;padding:3px 4px 3px 0;min-width:0;min-height:46px;box-sizing:border-box;border:1px solid var(--line);border-radius:8px;background:#f7f8fa}
+.stock-entry-field .stock-qty-control input{min-height:38px;margin:0;padding:8px 12px;border:0;background:transparent}
+.stock-qty-control input::-webkit-inner-spin-button,.stock-qty-control input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.stock-qty-control input[type=number]{appearance:textfield;-moz-appearance:textfield}
+.stock-qty-step{box-sizing:border-box;width:42px;height:40px;display:grid;place-items:center;flex:none;border:0;border-radius:7px;padding:0;background:#e8edf1;color:#5f6d7c;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.stock-qty-step svg{width:21px;height:21px}
+.stock-qty-step:disabled{opacity:.4;cursor:default}
+.stock-entry-preview{padding:0;font:inherit}
+.stock-entry-preview:disabled{opacity:1;cursor:default}
+.stock-entry-preview-interactive:not(:disabled){cursor:pointer}
+.stock-entry-photo>input[hidden]{display:none!important}
+@media(min-width:651px){.stock-entry-fields{grid-template-columns:minmax(0,1.7fr) minmax(168px,1fr)}}
