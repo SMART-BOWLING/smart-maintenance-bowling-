@@ -52,3 +52,12 @@ body.manual-page .app > .topbar{display:none}#gameButton[hidden]{display:none!im
 /* Only the open page gets a gray background. Focus must not look like selection. */
 .drawer .settings-link:focus{outline:none;box-shadow:none}
 @media (hover:hover) and (pointer:fine){.drawer .settings-link:focus-visible{text-decoration:underline;text-underline-offset:4px}}
+
+/* Navigation icons use the same rounded squares as the list cards. */
+#drawer .settings-link{gap:12px;padding:8px 12px}
+#drawer .drawer-icon{
+ width:36px;height:36px;flex:0 0 36px;display:grid;place-items:center;
+ border-radius:8px;background:var(--smb-icon-bg,#f0f3f7);color:var(--smb-icon-color,#526579);
+}
+#drawer .drawer-icon svg{width:21px;height:21px;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+#drawer .settings-link[aria-current="page"] .drawer-icon{background:#dfe5ec}
