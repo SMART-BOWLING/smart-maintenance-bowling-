@@ -118,16 +118,18 @@ Deno.serve(async req=>{
    const cleaned=result.photo_id?await removeUnused({id:result.photo_id}):true;
    return json({ok:true,removed_parts:result.removed_parts,removed_operations:result.removed_operations,photo_cleanup_pending:!cleaned});
   }
-  if(req.method==="POST"&&new URL(req.url).searchParams.get("action")==="take"){
+  const action=new URL(req.url).searchParams.get("action");
+  if(req.method==="POST"&&(action==="take"||action==="receive")){
+   const receipt=action==="receive";
    if(Number(req.headers.get("content-length")||0)>16384)return json({message:"Некорректный запрос."},413);
    const data=await req.json().catch(()=>null),center=String(data?.club||""),partId=String(data?.part_id||""),equipment=String(data?.equipment||""),quantity=data?.quantity,requestId=data?.request_id;
    if(!canClub(role,center))return json({message:"Нет доступа к клубу."},403);
-   if(!partId.startsWith(center+"|")||partId.length>160||!uuid(requestId)||!Number.isSafeInteger(quantity)||quantity<1||quantity>1000000||!equipment||equipment.length>100)return json({message:"Проверьте количество и оборудование."},400);
+   if(!partId.startsWith(center+"|")||partId.length>160||!uuid(requestId)||!Number.isSafeInteger(quantity)||quantity<1||quantity>1000000||(!receipt&&(!equipment||equipment.length>100)))return json({message:receipt?"Проверьте количество.":"Проверьте количество и оборудование."},400);
    try{
-    const part=await request("rpc/stock_take_part","POST",{p_user:user,p_center:center,p_part_id:partId,p_quantity:quantity,p_equipment:equipment,p_request:requestId});
+    const part=await request(receipt?"rpc/stock_receive_part":"rpc/stock_take_part","POST",{p_user:user,p_center:center,p_part_id:partId,p_quantity:quantity,...(receipt?{}:{p_equipment:equipment}),p_request:requestId});
     if(!part?.part_id)return json({message:"База не подтвердила операцию."},502);
     return json({ok:true,part});
-   }catch(e){return json({message:e instanceof Error?e.message:"Не удалось списать запчасть."},e.httpStatus>=400&&e.httpStatus<500?400:502)}
+   }catch(e){return json({message:e instanceof Error?e.message:(receipt?"Не удалось добавить запчасть.":"Не удалось списать запчасть.")},e.httpStatus>=400&&e.httpStatus<500?400:502)}
   }
   const length=Number(req.headers.get("content-length")||0);if(length>9*1024*1024)return json({message:"Фото не должно превышать 8 МБ."},413);
   const form=await req.formData(),center=String(form.get("club")||""),number=String(form.get("part_number")||"").trim(),quantityText=String(form.get("quantity")??""),requestId=String(form.get("request_id")||""),file=form.get("file");
