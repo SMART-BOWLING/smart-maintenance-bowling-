@@ -60,7 +60,7 @@ function photoTile(noteId,item,immediate=false){
 function dateString(value){const d=new Date(value);return Number.isNaN(d.getTime())?'':new Intl.DateTimeFormat('ru-RU',{day:'2-digit',month:'2-digit',year:'numeric',timeZone:'Europe/Kyiv'}).format(d)}
 function card(row){
  const article=node('article','note-card'),top=node('button','note-card-top');top.type='button';top.setAttribute('aria-label','Открыть запись');top.onclick=()=>openEditor(row);
- const badge=icon('note'),info=node('span','note-card-info'),text=node('span','note-body',row.body||'Фото');info.append(text);top.append(badge,info);const date=node('span','note-date',dateString(row.created_at));top.append(date);article.append(top);
+ const rail=node('span','note-rail'),badge=icon('note'),info=node('span','note-card-info'),text=node('span','note-body',row.body||'Фото'),date=node('span','note-date',dateString(row.created_at));rail.append(badge);info.append(date,text);top.append(rail,info);article.append(top);
  const photos=row.notebook_photos||[];if(photos.length){const gallery=node('div','note-gallery');if(photos.length===1)gallery.classList.add('single');for(const item of photos)gallery.append(photoTile(row.note_id,item));article.append(gallery)}
  return article
 }
