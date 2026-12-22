@@ -59,14 +59,9 @@ function photoTile(noteId,item,immediate=false){
 }
 function dateString(value){const d=new Date(value);return Number.isNaN(d.getTime())?'':new Intl.DateTimeFormat('ru-RU',{day:'2-digit',month:'2-digit',year:'numeric',timeZone:'Europe/Kyiv'}).format(d)}
 function card(row){
- const article=node('article','note-card'),head=node('div','note-card-header');
- const date=node('time','note-date',dateString(row.created_at));date.dateTime=row.created_at||'';
- const edit=button('Редактировать запись','note-edit-button',()=>openEditor(row));edit.setAttribute('aria-label','Редактировать запись');edit.title='Редактировать запись';
- edit.innerHTML='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5 4 4M4 20l4-1L20 7a2.8 2.8 0 0 0-4-4L4 15z"/></svg>';
- head.append(date,edit);article.append(head);
- if(String(row.body||'').trim()){const text=button(row.body,'note-body',()=>openEditor(row));text.setAttribute('aria-label','Открыть запись для редактирования');article.append(text)}
- const photos=row.notebook_photos||[];
- if(photos.length){const gallery=node('div','note-gallery');for(const item of photos)gallery.append(photoTile(row.note_id,item));article.append(gallery)}
+ const article=node('article','note-card'),top=node('button','note-card-top');top.type='button';top.setAttribute('aria-label','Открыть запись');top.onclick=()=>openEditor(row);
+ const badge=icon('note'),info=node('span','note-card-info'),text=node('span','note-body',row.body||'Фото');info.append(text);top.append(badge,info);const date=node('span','note-date',dateString(row.created_at));top.append(date);article.append(top);
+ const photos=row.notebook_photos||[];if(photos.length){const gallery=node('div','note-gallery');if(photos.length===1)gallery.classList.add('single');for(const item of photos)gallery.append(photoTile(row.note_id,item));article.append(gallery)}
  return article
 }
 function closeEditor(force=false){
@@ -89,15 +84,24 @@ async function load(){
 }
 function openEditor(row){
  if(!active()||editor)return;
- const d=node('dialog','note-dialog'),form=node('form','note-form'),bar=node('div','note-dialog-head'),label=node('strong','',row?'Запись':'Новая запись');
- const close=button('Закрыть','note-icon-button',()=>closeEditor());close.innerHTML=icons.close;close.setAttribute('aria-label','Закрыть');bar.append(label,close);
+ const d=node('dialog','note-dialog'),form=node('form','note-form'),bar=node('div','note-dialog-head note-editor-header'),label=node('strong','note-editor-title',row?'Запись':'Новая запись');
+ form.id='smb-note-editor-form';
+ const check='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>';
+ const trash='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>';
+ function control(aria,style,svg,fn){const b=button(aria,'note-editor-action '+style,fn);b.innerHTML=svg;b.title=aria;b.setAttribute('aria-label',aria);return b}
+ const group=node('div','note-editor-actions');
+ const del=control('Удалить запись','note-tone-danger',trash,deleteNote);del.hidden=!row;
+ const save=control('Сохранить запись','note-tone-save',check,null);save.type='submit';save.setAttribute('form',form.id);
+ const close=control('Закрыть','note-tone-neutral',icons.close,()=>closeEditor());
+ group.append(del,save,close);bar.append(label,group);
  const area=node('textarea','note-textarea');area.placeholder='Текст записи';area.setAttribute('aria-label','Текст записи');area.maxLength=20000;area.value=row?.body||'';
  const gallery=node('div','note-edit-gallery'),input=node('input');input.type='file';input.accept='image/jpeg,image/png,image/webp,image/heic,image/heif';input.multiple=true;input.hidden=true;
- const fileButton=button('Добавить фото','note-secondary note-add-photo',()=>input.click());const photoIcon=node('span');photoIcon.innerHTML=icons.photo;fileButton.prepend(photoIcon);
- const counter=node('span','note-photo-count');const actions=node('div','note-image-actions');actions.append(fileButton,counter,input);
- const status=node('div','note-status');status.setAttribute('role','status');const footer=node('div','note-dialog-footer');
- const save=node('button','eq-button eq-primary','Сохранить');save.type='submit';const del=button('Удалить запись','note-danger',deleteNote);del.hidden=!row;footer.append(del,save);
- form.append(area,gallery,actions,status,footer);d.append(bar,form);document.body.append(d);
+ const fileButton=control('Добавить фото','note-tone-save',icons.plus,()=>input.click());
+ const counter=node('span','note-photo-count'),photoHeader=node('div','note-image-actions'),photoGroup=node('div','note-editor-actions');
+ photoGroup.append(counter,fileButton,input);photoHeader.append(node('strong','note-section-title','Фото'),photoGroup);
+ const photoSection=node('section','note-photo-section');photoSection.append(photoHeader,gallery);
+ const status=node('div','note-status');status.setAttribute('role','status');
+ form.append(area,photoSection,status);d.append(bar,form);document.body.append(d);
  const state={dialog:d,row:row||null,epoch,controller:new AbortController(),pending:[],photos:[...(row?.notebook_photos||[])],removed:new Set(),busy:false,id:row?.note_id||crypto.randomUUID(),created:Boolean(row),changed:false};editor=state;
  const still=()=>editor===state&&state.epoch===epoch;
  const total=()=>state.photos.filter(x=>!state.removed.has(x.photo_id)).length+state.pending.length;

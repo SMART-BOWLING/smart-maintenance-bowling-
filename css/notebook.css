@@ -1,46 +1,51 @@
-/* The notebook is a calm single-column feed with the shared SMB surfaces. */
+/* Private notebook: readable notes, visible photographs, shared app controls. */
 #noteHost[hidden],#noteRefreshButton[hidden],#noteAddButton[hidden],.note-dialog [hidden]{display:none!important}
-.note-host{flex:1;min-width:0;min-height:0;overflow:auto;background:var(--smb-list-bg);overscroll-behavior:contain}
-.note-list{display:flex;flex-direction:column;gap:12px;width:min(100%,920px);min-width:0;margin:0 auto;padding:16px 16px max(16px,env(safe-area-inset-bottom));}
-.note-card{min-width:0;display:flex;flex-direction:column;gap:12px;overflow:hidden;padding:14px 16px 16px;border:1px solid var(--smb-card-border);border-radius:var(--smb-row-radius);background:var(--smb-card-bg);color:var(--text)}
-.note-card-header{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.note-date{font-size:12px;line-height:1.3;font-weight:500;color:#687580;white-space:nowrap}
-.note-edit-button{display:grid;place-items:center;flex:none;width:34px;height:34px;border-radius:8px;background:#f8efdf;color:#8b6c40;border:0;padding:0;cursor:pointer}
-.note-edit-button svg{width:19px;height:19px}
-.note-body{display:block;width:100%;min-width:0;padding:0;border:0;background:transparent;text-align:left;font:inherit;font-size:15px;font-weight:400;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;cursor:pointer}
-.note-body:focus,.note-edit-button:focus,.note-photo-tile:focus{outline:none}
-@media(hover:hover) and (pointer:fine){.note-body:focus-visible,.note-edit-button:focus-visible,.note-photo-tile:focus-visible{outline:2px solid #64748b;outline-offset:-2px}}
-.note-gallery{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:0;margin:0;align-items:start}
-.note-photo-tile{width:100%;display:grid;place-items:center;aspect-ratio:4/3;background:#f5f6f8;overflow:hidden;border:1px solid #edf0f3;padding:4px;border-radius:8px;color:var(--smb-icon-color);cursor:zoom-in;min-width:0;min-height:0}
-.note-photo-tile>.manual-icon{opacity:.6}
-.note-photo-tile img{display:block;width:100%;height:100%;min-width:0;min-height:0;object-fit:contain;object-position:center;border-radius:5px}
+body.notebook-loading::after{opacity:1;pointer-events:auto;background:rgba(247,248,250,.55);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.note-host{flex:1;min-width:0;min-height:0;overflow:auto;background:#fff;overscroll-behavior:contain}
+.note-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));align-items:start;gap:var(--smb-list-gap);background:var(--smb-list-bg);padding:var(--smb-list-pad-y) var(--smb-list-pad-x)}
+@media(min-width:1200px){.note-list{grid-template-columns:repeat(auto-fit,minmax(340px,1fr))}}
+@media(max-width:720px){.note-list{grid-template-columns:1fr}}
+.note-card{min-width:0;overflow:hidden;border:1px solid var(--smb-card-border);border-radius:var(--smb-row-radius);background:var(--smb-card-bg);color:var(--text)}
+.note-card-top{width:100%;min-height:var(--smb-row-height);display:flex;align-items:flex-start;gap:var(--smb-row-inner);padding:var(--smb-row-pad-y) var(--smb-row-pad-x);border:0;background:transparent;text-align:left;cursor:pointer}
+.note-card-top:focus,.note-photo-tile:focus{outline:none}
+@media(hover:hover) and (pointer:fine){.note-card-top:focus-visible,.note-photo-tile:focus-visible{outline:2px solid #64748b;outline-offset:-3px}}
+.note-card-info{min-width:0;flex:1;display:flex;flex-direction:column;align-self:center}
+.note-body{font-size:var(--smb-row-title);font-weight:500;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+.note-date{font-size:11px;color:#687580;white-space:nowrap;align-self:flex-start;padding-top:4px}
+.note-gallery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:0 var(--smb-row-pad-x) var(--smb-row-pad-x)}
+.note-gallery.single{grid-template-columns:1fr}
+.note-photo-tile{width:100%;display:grid;place-items:center;aspect-ratio:4/3;background:var(--smb-icon-bg);overflow:hidden;border:0;padding:0;border-radius:7px;color:var(--smb-icon-color);cursor:zoom-in;min-width:0;min-height:0}
+.note-photo-tile>.manual-icon{opacity:.65}
+.note-photo-tile img{display:block;width:100%;height:100%;object-fit:cover;object-position:center}
+.note-gallery.single .note-photo-tile{aspect-ratio:16/10;max-height:320px}
+.note-gallery.single .note-photo-tile img{object-fit:contain}
 .note-photo-tile.failed{opacity:.8}
-@media(max-width:680px){.note-list{padding:8px;gap:8px}.note-card{padding:12px;gap:10px}.note-gallery{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.note-body{font-size:14px}}
-@media(max-width:480px){.note-gallery{grid-template-columns:repeat(2,minmax(0,1fr))}.note-edit-button{width:32px;height:32px}}
-.note-dialog,.note-photo-viewer{width:min(630px,calc(100% - 24px));max-width:none;max-height:calc(100dvh - 24px);margin:auto;border:1px solid var(--line);border-radius:12px;padding:0;background:#fff;color:var(--text);overflow:auto}
+.note-dialog,.note-photo-viewer{width:min(640px,calc(100% - 24px));max-width:none;max-height:calc(100dvh - 24px);margin:auto;border:1px solid var(--line);border-radius:12px;padding:0;background:#fff;color:var(--text);overflow:auto}
 .note-dialog::backdrop,.note-photo-viewer::backdrop{background:#0007}
-.note-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 16px;border-bottom:1px solid var(--line);font-size:16px;position:sticky;top:0;background:#fff;z-index:2}
-.note-icon-button{display:grid;place-items:center;width:36px;height:36px;border:0;border-radius:8px;background:var(--smb-icon-bg);color:var(--smb-icon-color);padding:0;cursor:pointer}
-.note-icon-button svg{width:20px;height:20px}
-.note-form{display:grid;gap:12px;padding:16px}
-.note-textarea{box-sizing:border-box;resize:vertical;min-height:140px;width:100%;padding:12px;border:1px solid var(--line);background:#f7f8fa;border-radius:8px;color:var(--text);font:inherit;line-height:1.5}
-.note-edit-gallery{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.note-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 16px;min-height:64px;border-bottom:1px solid var(--line);font-size:16px;position:sticky;top:0;background:#fff;z-index:2}
+.note-editor-title{min-width:0;font-size:17px;line-height:1.25;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.note-editor-actions{display:flex;align-items:center;flex:none;gap:var(--smb-action-gap,8px)}
+.note-editor-action,.note-icon-button{display:grid;place-items:center;flex:none;width:var(--smb-action-size,40px);height:var(--smb-action-size,40px);border:0;border-radius:var(--smb-action-radius,8px);padding:0;cursor:pointer}
+.note-editor-action svg,.note-icon-button svg{width:var(--smb-action-icon,22px);height:var(--smb-action-icon,22px)}
+.note-tone-neutral,.note-icon-button{background:#edf0f4;color:#5f6d7c}.note-tone-save{background:#e5f2eb;color:#3d8062}.note-tone-danger{background:#f9e9eb;color:#a94451}
+.note-editor-action:focus,.note-icon-button:focus{outline:none;box-shadow:none}
+@media(hover:hover) and (pointer:fine){.note-editor-action:focus-visible,.note-icon-button:focus-visible{outline:2px solid #64748b;outline-offset:-3px}}
+.note-editor-action:disabled{opacity:.48;cursor:default}
+.note-form{display:grid;gap:16px;padding:16px}
+.note-textarea{box-sizing:border-box;resize:vertical;min-height:160px;width:100%;padding:12px;border:1px solid var(--line);background:#f7f8fa;border-radius:8px;color:var(--text);font:inherit;line-height:1.55}
+.note-photo-section{min-width:0;border:1px solid var(--line);border-radius:8px;padding:12px;display:grid;gap:12px;background:#fff}
+.note-image-actions{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.note-section-title{font-size:14px;font-weight:600}
+.note-photo-count{font-size:12px;color:#687580;white-space:nowrap}
+.note-edit-gallery{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;min-width:0}
 .note-edit-photo{position:relative;min-width:0}
-.note-photo-remove{position:absolute;top:5px;right:5px;width:26px;height:26px;display:grid;place-items:center;border:0;padding:0;border-radius:6px;background:#fff;color:#a94451;cursor:pointer;box-shadow:0 1px 5px #0003}
+.note-edit-photo .note-photo-tile{aspect-ratio:4/3;background:#f5f6f8;border:1px solid #edf0f3}
+.note-edit-photo .note-photo-tile img{object-fit:contain}
+.note-photo-remove{position:absolute;top:5px;right:5px;width:28px;height:28px;display:grid;place-items:center;border:0;padding:0;border-radius:7px;background:#f9e9eb;color:#a94451;cursor:pointer;box-shadow:0 1px 5px #0002}
 .note-photo-remove svg{width:16px;height:16px}
-.note-image-actions,.note-dialog-footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.note-dialog-footer{justify-content:flex-end}
-.note-dialog-footer .note-danger{margin-right:auto}
-.note-secondary,.note-danger,.note-dialog-footer .eq-button{display:inline-flex;align-items:center;min-height:40px;padding:8px 14px;border-radius:8px;border:0;font:inherit;cursor:pointer;gap:8px}
-.note-secondary{background:var(--smb-icon-bg);color:var(--smb-icon-color)}
-.note-danger{background:#f9e9eb;color:#a94451}
-.note-dialog-footer .eq-primary{background:#e5f2eb;color:#3d8062}
-.note-add-photo span,.note-add-photo svg{display:block;width:20px;height:20px}
-.note-secondary:disabled,.note-danger:disabled,.note-dialog-footer button:disabled{opacity:.55;cursor:default}
-.note-photo-count{font-size:13px;color:#687580;margin-left:auto}
+.note-photo-remove:disabled{opacity:.5}
 .note-status{font-size:13px;color:#a33;overflow-wrap:anywhere}
 .note-status:empty{display:none}
-.note-dialog-busy::after{content:"";position:absolute;inset:0;background:rgba(247,248,250,.58);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);z-index:10;pointer-events:auto}
 .note-photo-viewer{width:min(960px,calc(100% - 24px))}
 .note-photo-viewer img{display:block;max-width:100%;max-height:calc(100dvh - 95px);object-fit:contain;margin:auto}
-@media(max-width:480px){.note-dialog-head,.note-form{padding:12px}.note-edit-gallery{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.note-dialog-head{padding:8px 12px;min-height:56px}.note-form{padding:12px;gap:12px}.note-editor-title{font-size:16px}.note-photo-section{padding:10px}.note-edit-gallery{grid-template-columns:repeat(2,minmax(0,1fr))}}
