@@ -14,6 +14,8 @@ const icons={
  close:'<path d="m6 6 12 12M18 6 6 18"/>',
  copy:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
  check:'<path d="m5 12 4 4L19 6"/>',
+ maximize:'<path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/>',
+ minimize:'<path d="M9 3v4a2 2 0 0 1-2 2H3M15 3v4a2 2 0 0 0 2 2h4M3 15h4a2 2 0 0 1 2 2v4M21 15h-4a2 2 0 0 0-2 2v4"/>',
  calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>',
  phone:'<path d="M22 16.9v3a2 2 0 0 1-2.2 2 18.9 18.9 0 0 1-8.3-2.9 18.6 18.6 0 0 1-5.7-5.7 18.9 18.9 0 0 1-2.9-8.4A2 2 0 0 1 4.9 2h3a2 2 0 0 1 2 1.7l.5 2.5a2 2 0 0 1-.6 2.1L8.6 9.5a15 15 0 0 0 5.8 5.8l1.2-1.2a2 2 0 0 1 2.1-.6l2.5.5a2 2 0 0 1 1.8 1.9Z"/>'
 };
@@ -24,8 +26,8 @@ function stateCard(title,detail,button){const box=node('div','eq-state');box.app
 const amountFmt=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2});
 function amountValue(v){return v===null||v===undefined||v===''?null:Number.isFinite(Number(v))?Number(v):null}
 function amountText(v){const n=amountValue(v);return n===null?'Не указана':amountFmt.format(n)}
-function dateText(value){if(!value)return 'Дата не указана';const d=new Date(String(value).slice(0,10)+'T00:00:00Z');return isNaN(d.getTime())?String(value):new Intl.DateTimeFormat('ru-RU',{day:'2-digit',month:'long',year:'numeric',timeZone:'UTC'}).format(d)}
-let visible=false,signature='',state=null,club=null,items=[],aborter=null,serial=0,selected=null,searchText='',searchOpen=false,drawSearch=null,dialog=null;
+function dateText(value){if(!value)return 'Дата не указана';const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(value));return m?m[3]+'.'+m[2]+'.'+m[1]:String(value)}
+let visible=false,signature='',state=null,club=null,items=[],aborter=null,serial=0,selected=null,searchText='',searchOpen=false,drawSearch=null,dialog=null,photoViewer=null;
 function cancelLoad(){serial++;aborter?.abort();aborter=null}
 function closeEditor(){if(dialog){if(dialog.open)dialog.close();dialog.remove();dialog=null}}
 function beginLoad(){cancelLoad();aborter=new AbortController();return {id:serial,signal:aborter.signal}}
@@ -45,11 +47,22 @@ async function readRows(table,params,signal){
   all.push(...data);if(data.length<500)return all;
  }
 }
+function closePhotoViewer(){const d=photoViewer;if(!d)return;photoViewer=null;if(d.open)d.close();d.remove()}
+function showPhotoViewer(url,name){
+ closePhotoViewer();const d=node('dialog','eq-image-dialog');photoViewer=d;d.setAttribute('aria-label','Фото техники: '+name);
+ const bar=node('div','eq-image-toolbar'),title=node('strong','',name),group=node('div','eq-image-controls');bar.append(title,group);
+ const area=node('div','eq-image-viewport'),image=node('img');image.alt=name;image.referrerPolicy='no-referrer';let natural=false;
+ const zoom=action('Оригинальный размер','maximize',()=>setNatural(!natural),'eq-image-action'),close=action('Закрыть фото','close',closePhotoViewer,'eq-image-action');
+ function setNatural(on){natural=Boolean(on);area.classList.toggle('eq-image-natural',natural);zoom.replaceChildren(icon(natural?'minimize':'maximize'));zoom.setAttribute('aria-pressed',String(natural));zoom.setAttribute('aria-label',natural?'Вписать в экран':'Оригинальный размер');zoom.title=natural?'Вписать в экран':'Оригинальный размер';area.scrollTop=0;area.scrollLeft=0}
+ group.append(zoom,close);setNatural(false);area.append(image);d.append(bar,area);document.body.append(d);
+ d.addEventListener('cancel',e=>{e.preventDefault();closePhotoViewer()});d.addEventListener('close',()=>{if(photoViewer===d){photoViewer=null;d.remove()}});d.addEventListener('click',e=>{if(e.target!==d)return;const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closePhotoViewer()});
+ image.onclick=()=>setNatural(!natural);image.onerror=()=>{area.replaceChildren(stateCard('Не удалось загрузить фотографию',''));zoom.disabled=true};image.src=url;d.showModal()
+}
 function photo(item,large=false){const e=node('div','eq-photo'+(large?' eq-photo-large':''));e.append(icon('equipment'));
- try{const url=new URL(String(item.photo_path||''));if(url.protocol==='https:'){const img=node('img');img.alt=item.name||'Оборудование';img.referrerPolicy='no-referrer';img.loading='lazy';img.onload=()=>e.replaceChildren(img);img.onerror=()=>{};img.src=url.href}}catch{}
+ try{const url=new URL(String(item.photo_path||''));if(url.protocol==='https:'){const img=node('img');img.alt=item.name||'Оборудование';img.referrerPolicy='no-referrer';img.loading='lazy';const b=node('button','eq-photo-open');b.type='button';b.setAttribute('aria-label','Открыть фото: '+img.alt);b.title='Открыть фото';b.onclick=event=>{event.stopPropagation();showPhotoViewer(url.href,img.alt)};img.onload=()=>{b.append(img);e.replaceChildren(b)};img.onerror=()=>{};img.src=url.href}}catch{}
  return e;
 }
-function wrap(){closeEditor();const w=node('div','eq-wrap');host.replaceChildren(w);return w}
+function wrap(){closeEditor();closePhotoViewer();const w=node('div','eq-wrap');host.replaceChildren(w);return w}
 function backToList(){cancelLoad();selected=null;loadList();host.scrollTop=0}
 function topAction(label,name,fn,tone,loading){const b=action(label,name,fn,'eq-top-action eq-tone-'+tone);b.disabled=loading;return b}
 function closeSearch(){searchOpen=false;searchText='';setTopBar(null);drawSearch?.()}
@@ -165,7 +178,7 @@ function editWork(item,work){
  });
 }
 function sync(account,auth,isVisible){
- if(!isVisible){if(visible){visible=false;signature='';cancelLoad();closeEditor();selected=null;items=[];searchOpen=false;searchText='';drawSearch=null;document.body.classList.remove('eq-search-open');host.replaceChildren();crumbs.replaceChildren();topActions.replaceChildren()}return}
+ if(!isVisible){if(visible){visible=false;signature='';cancelLoad();closeEditor();closePhotoViewer();selected=null;items=[];searchOpen=false;searchText='';drawSearch=null;document.body.classList.remove('eq-search-open');host.replaceChildren();crumbs.replaceChildren();topActions.replaceChildren()}return}
  visible=true;
  if(!auth||auth.checking){if(signature!=='checking'){signature='checking';cancelLoad();items=[];selected=null;setTopBar(null,false,false);wrap().append(stateCard('Проверка аккаунта…',''))}return}
  if(!account?.login){if(signature!=='signed-out'){signature='signed-out';cancelLoad();items=[];selected=null;setTopBar(null,false,false);wrap().append(stateCard('Войдите в аккаунт','Для просмотра техники требуется вход.',action('Перейти в настройки',null,()=>{location.hash='settings'})))}return}
