@@ -66,6 +66,34 @@ async function removeUnused(photo){
   return response.ok&&["ok","not found"].includes(data?.result);
  }catch{return false}
 }
+// A signed delivery URL stays on the Edge server and can benefit from Cloudinary's CDN.
+// Exact delivery path signing: https://cloudinary.com/documentation/delivery_url_signatures
+async function cdnPhoto(id,format,thumb){
+ const path=(thumb?"c_limit,h_640,q_75,w_640/":"")+id+"."+(thumb?"jpg":format);
+ const bytes=new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(path+SECRET)));
+ const sig=btoa(String.fromCharCode(...bytes)).replace(/\+/g,"-").replace(/\//g,"_").slice(0,8);
+ return fetch("https://res.cloudinary.com/"+encodeURIComponent(CLOUD)+"/image/authenticated/s--"+sig+"--/"+path);
+}
+function imageResponse(r){return r?.ok&&r.body&&/^image\/(jpeg|png|webp)(?:;|$)/i.test(r.headers.get("content-type")||"")}
+async function readPhoto(req,headers){
+ const start=Date.now(),url=new URL(req.url),center=url.searchParams.get("club")||"",partId=url.searchParams.get("part_id")||"",thumb=url.searchParams.get("size")==="thumb";
+ if(!["BLOCKBUSTER","SKYMALL","LS KH"].includes(center)||!partId||partId.length>160||!partId.startsWith(center+"|"))return json({message:"Некорректная запчасть."},400);
+ // Both calls use the caller's JWT: user verification and RLS authorization happen
+ // in parallel. The table policy already checks active membership for this club.
+ const [u,r]=await Promise.all([fetch(BASE+"/auth/v1/user",{headers}),fetch(BASE+"/rest/v1/club_parts?"+query({select:"photo_public_id,photo_format,created_by",part_id:"eq."+partId,bowling_center:"eq."+center,limit:"1"}),{headers})]);
+ const [user,rows]=await Promise.all([u.json().catch(()=>null),r.json().catch(()=>null)]),row=rows?.[0];
+ if(!u.ok||!uuid(user?.id))return json({message:"Войдите в аккаунт заново."},401);
+ if(!r.ok||!row||!uuid(row.created_by)||!String(row.photo_public_id||"").startsWith("BOWLING/smb-stock-"+row.created_by+"-")||!/^BOWLING\/smb-stock-[a-f0-9-]{36}-[a-f0-9-]{36}$/i.test(row.photo_public_id)||!formats.includes(row.photo_format))return json({message:"Фото не найдено."},404);
+ if(!KEY||!SECRET)return json({message:"Cloudinary не настроен."},503);
+ const verified=Date.now();let media=null;
+ try{media=await cdnPhoto(row.photo_public_id,row.photo_format,thumb)}catch{}
+ // The prior private-download method is a safe fallback if the CDN transform is unavailable.
+ if(!imageResponse(media)){try{await media?.body?.cancel()}catch{}media=await download(row.photo_public_id,row.photo_format)}
+ if(!media.ok||!media.body)return json({message:"Фото недоступно."},502);
+ const contentType=/^image\/(jpeg|png|webp)(?:;|$)/i.test(media.headers.get("content-type")||"")?media.headers.get("content-type"):(row.photo_format==="png"?"image/png":row.photo_format==="webp"?"image/webp":"image/jpeg");
+ // Private browser cache partitioned by the exact authorization header, never shared/CDN cached.
+ return new Response(media.body,{headers:{...CORS,"Cache-Control":"private, max-age=180","Vary":"Origin, Authorization, apikey","Content-Type":contentType,"X-Content-Type-Options":"nosniff","Server-Timing":"auth;dur="+(verified-start)+", media;dur="+(Date.now()-verified)}});
+}
 Deno.serve(async req=>{
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers:CORS});
  if(req.headers.get("origin")&&req.headers.get("origin")!==ORIGIN)return json({message:"Forbidden origin"},403);
@@ -74,6 +102,7 @@ Deno.serve(async req=>{
  const auth=req.headers.get("authorization")||"";if(!/^Bearer\s+\S+$/i.test(auth))return json({message:"Войдите в аккаунт."},401);
  const headers={apikey:ANON,Authorization:auth};let user=null,role=null;
  try{
+  if(req.method==="GET")return await readPhoto(req,headers);
   const u=await fetch(BASE+"/auth/v1/user",{headers}),data=await u.json().catch(()=>null);
   if(!u.ok||!uuid(data?.id))return json({message:"Войдите в аккаунт заново."},401);user=data.id;
   const access=await fetch(BASE+"/rest/v1/monitoring_users?"+query({select:"access_role",user_id:"eq."+user,active:"eq.true",limit:"1"}),{headers}),rows=await access.json().catch(()=>null);
@@ -88,16 +117,6 @@ Deno.serve(async req=>{
    // protected Cloudinary photo. Photos from the shared library are untouched.
    const cleaned=result.photo_id?await removeUnused({id:result.photo_id}):true;
    return json({ok:true,removed_parts:result.removed_parts,removed_operations:result.removed_operations,photo_cleanup_pending:!cleaned});
-  }
-  if(req.method==="GET"){
-   const url=new URL(req.url),center=url.searchParams.get("club")||"",partId=url.searchParams.get("part_id")||"";
-   if(!canClub(role,center))return json({message:"Нет доступа к клубу."},403);
-   if(!partId||partId.length>160||!partId.startsWith(center+"|"))return json({message:"Некорректная запчасть."},400);
-   const r=await fetch(BASE+"/rest/v1/club_parts?"+query({select:"photo_public_id,photo_format,created_by",part_id:"eq."+partId,bowling_center:"eq."+center,limit:"1"}),{headers}),rows=await r.json().catch(()=>null),row=rows?.[0];
-   if(!r.ok||!row||!uuid(row.created_by)||!String(row.photo_public_id||"").startsWith("BOWLING/smb-stock-"+row.created_by+"-")||!/^BOWLING\/smb-stock-[a-f0-9-]{36}-[a-f0-9-]{36}$/i.test(row.photo_public_id)||!formats.includes(row.photo_format))return json({message:"Фото не найдено."},404);
-   if(!KEY||!SECRET)return json({message:"Cloudinary не настроен."},503);
-   const media=await download(row.photo_public_id,row.photo_format);if(!media.ok||!media.body)return json({message:"Фото недоступно."},502);
-   return new Response(media.body,{headers:{...CORS,"Content-Type":row.photo_format==="png"?"image/png":row.photo_format==="webp"?"image/webp":"image/jpeg","X-Content-Type-Options":"nosniff"}});
   }
   if(req.method==="POST"&&new URL(req.url).searchParams.get("action")==="take"){
    if(Number(req.headers.get("content-length")||0)>16384)return json({message:"Некорректный запрос."},413);
