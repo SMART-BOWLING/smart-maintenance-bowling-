@@ -526,9 +526,12 @@ document.querySelectorAll('[data-club]').forEach(b=>b.onclick=()=>selectClub(b.d
 window.addEventListener('storage',handleStoredSessionChange);
 window.addEventListener('online',()=>{if(!authReady&&savedSession())restoreLogin()});
 try{sessionStorage.removeItem('pinspotter_monitor_session_v1')}catch(e){}
-restoreLogin();
+let initialAuthPending=true;
+restoreLogin().finally(()=>{initialAuthPending=false;$('authGate').hidden=authReady;});
 setInterval(()=>{if(authReady&&date.value===kyiv(new Date()).slice(0,10))load();},300000);
 
 window.gameAccount=()=>({login:authReady?authSession?.login:null,active:authReady?activeClub:null,clubs:authReady?allowedClubs.map(id=>({id,name:CLUBS[id].name})):[]});window.gameSelectClub=selectClub;window.gameLogout=signOut;
-window.gameAuthState=()=>({ready:authReady,busy:$('loginButton').disabled,message:$('loginStatus').textContent,error:$('loginStatus').classList.contains('error')});
+window.gameAuthState=()=>({ready:authReady,checking:initialAuthPending,busy:$('loginButton').disabled,message:$('loginStatus').textContent,error:$('loginStatus').classList.contains('error')});
 window.gameSignIn=async(login,password)=>{if($('loginButton').disabled||authReady)return; $('loginName').value=login;$('loginPassword').value=password;try{await signIn({preventDefault(){}});}finally{$('loginPassword').value='';}};
+
+window.gameManualToken=async()=>{if(!authReady)throw Error("Войдите в аккаунт");return getAccessToken();};
