@@ -1,0 +1,11 @@
+/* SMB global focus treatment. Keep browser-generated blue rings and tap flashes
+   off EVERY application document, including dialogs and embedded pages.
+   Visible selection, validation borders, and map markers retain their own styles. */
+*,*::before,*::after{-webkit-tap-highlight-color:transparent!important}
+*:focus,*:focus-visible{outline:none!important;outline-offset:0!important}
+input:focus,textarea:focus,select:focus{box-shadow:none!important}
+.search-pop:focus-within{border-color:var(--line,#e3e5e8)!important}
+#stage #settings .date-display:focus-within{outline:none!important;outline-offset:0!important}
+@media(hover:hover) and (pointer:fine){
+ :is(button,a,[role="button"]):focus-visible{filter:brightness(.93)}
+}
