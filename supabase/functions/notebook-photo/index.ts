@@ -33,8 +33,11 @@ async function cloudForm(action: string, fields: Record<string,string>, file?: F
   return fetch(endpoint()+action,{method:"POST",body:form});
 }
 function ownAsset(id: unknown, owner: string): id is string {
-  return typeof id==="string" && id.startsWith("smb-notebook/"+owner+"/") &&
-    /^[a-f0-9-]{36}$/i.test(id.split("/").at(-1) || "") && id.split("/").length===3;
+  if(typeof id!=="string") return false;
+  const prefix="BOWLING/smb-notebook-"+owner+"-";
+  const legacy="smb-notebook/"+owner+"/";
+  return (id.startsWith(prefix)&&/^[a-f0-9-]{36}$/i.test(id.slice(prefix.length))) ||
+    (id.startsWith(legacy)&&/^[a-f0-9-]{36}$/i.test(id.slice(legacy.length)));
 }
 async function destroy(id: string, owner: string) {
   if(!ownAsset(id,owner)) return;
@@ -95,8 +98,10 @@ Deno.serve(async(req: Request)=>{
     const file=form.get("file");
     if(!(file instanceof File)||!file.size||file.size>8*1024*1024) return json({message:"Выберите фото до 8 МБ."},400);
     if(!["image/jpeg","image/png","image/webp","image/heic","image/heif"].includes(file.type.toLowerCase())) return json({message:"Поддерживаются JPG, PNG, WEBP и HEIC."},400);
-    const id="smb-notebook/"+user.id+"/"+crypto.randomUUID();
-    const fields={public_id:id,type:"authenticated",format:"jpg",transformation:"c_limit,w_2400,h_2400",overwrite:"false",timestamp:timestamp()};
+    const name="smb-notebook-"+user.id+"-"+crypto.randomUUID();
+    const id="BOWLING/"+name;
+    // 'folder' sets the console folder and prefixes public_id in both Cloudinary folder modes.
+    const fields={folder:"BOWLING",public_id:name,type:"authenticated",format:"jpg",transformation:"c_limit,w_2400,h_2400",overwrite:"false",timestamp:timestamp()};
     const response=await cloudForm("upload",fields,file);
     const asset=await response.json().catch(()=>null);
     if(!response.ok||asset?.public_id!==id||asset?.type!=="authenticated"||asset?.format!=="jpg"){
