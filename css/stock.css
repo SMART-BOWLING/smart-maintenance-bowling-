@@ -174,3 +174,7 @@ body.lane-settings-loading::after{opacity:1!important;background:var(--smb-loadi
 .stock-lane-hint{display:flex;align-items:center;flex-wrap:wrap;gap:8px;color:#687580;font-size:13px}
 .stock-lane-link{border:0;background:#edf0f4;color:#52616f;border-radius:6px;min-height:34px;padding:5px 10px;font:inherit;cursor:pointer}
 .stock-take-save{background:#e5f2eb;color:#3d8062}
+
+.stock-qty-step.stock-qty-minus{background:#f8e7e8;color:#b46b70}
+.stock-qty-step.stock-qty-plus{background:#e5f2eb;color:#3d8062}
+.stock-qty-step:disabled{opacity:.58}
