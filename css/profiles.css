@@ -64,3 +64,20 @@ body.auth-checking .app{visibility:hidden;pointer-events:none}body.auth-checking
 .smb-center-summary .smb-center-summary-text>strong{grid-column:1;grid-row:1;align-self:center;min-width:0}
 .smb-center-summary .smb-center-summary-right{grid-column:2;grid-row:1;align-self:start;justify-self:end}
 .smb-center-summary .smb-center-summary-text>small{grid-column:1/-1;grid-row:2;min-width:0}
+
+/* A compact center information card and a single grouped staff list. */
+.smb-center-detail-body{gap:12px}
+.smb-center-location-card{display:flex;align-items:flex-start;gap:11px;background:#fff;border:1px solid #dfe2e7;border-radius:12px;padding:13px}
+.smb-center-location-icon{flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:9px;background:#edf0f3;color:#647181}
+.smb-center-location-text{display:grid;gap:3px;min-width:0;flex:1}
+.smb-center-location-text small{font-size:12px;color:#76818d;font-weight:500;line-height:1.25}
+.smb-center-location-text>span{color:#30353c;font-size:15px;font-weight:500;line-height:1.4;overflow-wrap:anywhere}
+.smb-center-staff{background:#fff;border:1px solid #dfe2e7;border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
+.smb-center-staff-head{padding:10px 13px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.smb-center-staff-title{display:flex;align-items:center;gap:8px;min-width:0;color:#30353c;font-size:16px}
+.smb-center-staff-count{background:#edf0f3;color:#65717f;font-size:13px;line-height:1;min-width:26px;padding:6px;border-radius:8px;text-align:center;font-weight:650}
+.smb-center-staff .smb-center-staff-row{border:0;border-top:1px solid #e5e7eb;border-radius:0;padding:12px 13px;gap:4px 9px;align-items:center}
+.smb-center-staff-row strong{font-size:15px;font-weight:650;overflow-wrap:anywhere}
+.smb-center-staff-row .profile-user-comment{font-size:13px;line-height:1.35}
+.smb-center-staff-row .profile-badge{font-size:12px;align-self:start}
+.smb-center-staff-empty{border-top:1px solid #e5e7eb;padding:12px 13px;color:#75808d;font-size:14px}
