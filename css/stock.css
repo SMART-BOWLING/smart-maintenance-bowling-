@@ -178,3 +178,10 @@ body.lane-settings-loading::after{opacity:1!important;background:var(--smb-loadi
 .stock-qty-step.stock-qty-minus{background:#f8e7e8;color:#b46b70}
 .stock-qty-step.stock-qty-plus{background:#e5f2eb;color:#3d8062}
 .stock-qty-step:disabled{opacity:.58}
+
+/* Preserve order navigation when opening a club stock part from an order. */
+.topbar #stockCrumbs.order-origin-crumbs .eq-crumb-link{min-width:0;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto}
+.topbar #stockCrumbs.order-origin-crumbs .order-origin-root{flex-shrink:2}
+.topbar #stockCrumbs.order-origin-crumbs .order-origin-number{flex-shrink:1}
+.topbar #stockCrumbs.order-origin-crumbs .order-origin-part{flex:0 1 auto;min-width:0}
+@media(max-width:600px){.topbar #stockCrumbs.order-origin-crumbs{gap:3px;font-size:12px}.topbar #stockCrumbs.order-origin-crumbs .order-origin-root{max-width:45%}.topbar #stockCrumbs.order-origin-crumbs .order-origin-number{max-width:45%}}

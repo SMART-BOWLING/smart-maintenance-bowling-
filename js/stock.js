@@ -19,7 +19,7 @@ function button(label,kind,fn,cls='smb-header-action eq-tone-search'){const b=no
 function message(title,description){const e=node('div','parts-state');e.append(node('strong','',title));if(description)e.append(node('p','',description));return e}
 const centers={skymall:'SKYMALL',blockbuster:'BLOCKBUSTER',ls_kh:'LS KH'};
 let selectedCenter='',visible=false,identity='',searchOpen=false,query='',items=[],requestId=0,aborter=null,viewer=null,grid=null,selected=null,clubHistory=false,returnToClub=null,listScroll=0,listSearchOpen=false,newPart=null,takeForm=null,stockDeleting=false;
-let pendingOrderPart=null;
+let pendingOrderPart=null,stockOrderOrigin=null;
 let protectedPhotos=new Map(),photoObserver=null,photoEpoch=0;
 let historySort={key:'date',dir:-1},machineFilter=null,dateFilter=null,historyRows=null,historySection=null,historyError=null,sortDialog=null;
 function safeImage(value){try{const u=new URL(String(value));return u.protocol==='https:'?u.href:null}catch{return null}}
@@ -81,12 +81,30 @@ function draw(){
  if(!grid)return;photoObserver?.disconnect();photoObserver=null;grid.replaceChildren();const text=normalize(query),filtered=items.filter(x=>!text||normalize(x.part_number).includes(text));if(!filtered.length){grid.append(message(text?'Ничего не найдено':'Запчастей пока нет',text?'Проверьте номер запчасти.':''));return}
  const frag=document.createDocumentFragment();filtered.forEach((item,i)=>frag.append(card(item,false,i<2)));grid.append(frag);
 }
+function hasOrderOrigin(){return Boolean(stockOrderOrigin&&stockOrderOrigin.identity===identity&&selected&&String(selected.part_id)===stockOrderOrigin.partId)}
+function returnToOrder(mode='detail'){
+ if(stockDeleting||takeForm?.busy||!hasOrderOrigin())return;
+ if(takeForm?.dirty&&!window.confirm('Закрыть форму без сохранения?'))return;
+ window.smbOrders?.returnFromStock(stockOrderOrigin,mode);
+}
+function orderOriginCrumbs(taking=false){
+ if(!hasOrderOrigin())return false;
+ crumbs.classList.add('order-origin-crumbs');
+ const sep=()=>{const n=node('span','eq-crumb-sep','›');n.setAttribute('aria-hidden','true');return n};
+ const root=node('button','eq-crumb-link order-origin-root','Заказ запчастей');root.type='button';root.title='Вернуться к списку заказов';root.disabled=stockDeleting||!!takeForm?.busy;root.onclick=()=>returnToOrder('list');
+ const order=node('button','eq-crumb-link order-origin-number',stockOrderOrigin.partNumber||selected.part_number);order.type='button';order.title='Вернуться к заказу '+order.textContent;order.disabled=root.disabled;order.onclick=()=>returnToOrder('detail');
+ crumbs.append(root,sep(),order,sep());
+ const part=node(taking?'button':'span',taking?'eq-crumb-link order-origin-part':'eq-crumb-current order-origin-part','Запчасть');
+ if(taking){part.type='button';part.disabled=root.disabled;part.onclick=()=>closeTake(false);const current=node('span','eq-crumb-current',takeForm.receipt?'Добавить':'Взять');current.setAttribute('aria-current','page');crumbs.append(part,sep(),current)}
+ else{part.setAttribute('aria-current','page');crumbs.append(part)}
+ return true
+}
 function header(loading=false,enabled=true){
- crumbs.replaceChildren();actions.replaceChildren();document.body.classList.toggle('stock-search-open',!selected&&!clubHistory&&!newPart&&!takeForm&&enabled&&searchOpen);
- if(takeForm&&enabled){const s=takeForm,root=node('button','eq-crumb-link','Запчасти');root.type='button';root.disabled=s.busy;root.onclick=()=>closeTake(true);const sep=()=>node('span','eq-crumb-sep','›');const part=node('button','eq-crumb-link',s.item.part_number);part.type='button';part.disabled=s.busy;part.onclick=()=>closeTake(false);const current=node('span','eq-crumb-current',s.receipt?'Добавить':'Взять');current.setAttribute('aria-current','page');crumbs.append(root,sep(),part,sep(),current);return}
+ crumbs.replaceChildren();crumbs.classList.remove('order-origin-crumbs');actions.replaceChildren();document.body.classList.toggle('stock-search-open',!selected&&!clubHistory&&!newPart&&!takeForm&&enabled&&searchOpen);
+ if(takeForm&&enabled){if(orderOriginCrumbs(true))return;const s=takeForm,root=node('button','eq-crumb-link','Запчасти');root.type='button';root.disabled=s.busy;root.onclick=()=>closeTake(true);const sep=()=>node('span','eq-crumb-sep','›');const part=node('button','eq-crumb-link',s.item.part_number);part.type='button';part.disabled=s.busy;part.onclick=()=>closeTake(false);const current=node('span','eq-crumb-current',s.receipt?'Добавить':'Взять');current.setAttribute('aria-current','page');crumbs.append(root,sep(),part,sep(),current);return}
  if(newPart&&enabled){const root=node('button','eq-crumb-link','Запчасти');root.type='button';root.onclick=closeNewPart;root.disabled=newPart.busy;const sep=node('span','eq-crumb-sep','›');sep.setAttribute('aria-hidden','true');const current=node('span','eq-crumb-current','Новая запчасть');current.setAttribute('aria-current','page');crumbs.append(root,sep,current);return}
  if(clubHistory&&enabled){const root=node('button','eq-crumb-link','Запчасти');root.type='button';root.onclick=backToList;const sep=node('span','eq-crumb-sep','›');sep.setAttribute('aria-hidden','true');const current=node('span','eq-crumb-current','Операции');current.setAttribute('aria-current','page');crumbs.append(root,sep,current);const refresh=button('Обновить','refresh',loadClubHistory,'smb-header-action eq-tone-refresh');refresh.disabled=loading;actions.append(refresh);return}
- if(selected&&enabled){const root=node('button','eq-crumb-link','Запчасти');root.type='button';root.disabled=stockDeleting;root.onclick=()=>backToList(true);const separator=()=>{const sep=node('span','eq-crumb-sep','›');sep.setAttribute('aria-hidden','true');return sep};crumbs.append(root,separator());if(returnToClub){const ops=node('button','eq-crumb-link','Операции');ops.type='button';ops.disabled=stockDeleting;ops.onclick=()=>backToList();crumbs.append(ops,separator())}const current=node('span','eq-crumb-current',selected.part_number);current.setAttribute('aria-current','page');crumbs.append(current);const del=button('Удалить запчасть','trash',()=>deleteSelected(selected),'smb-header-action eq-tone-delete');del.disabled=loading||stockDeleting;const refresh=button('Обновить','refresh',()=>loadDetail(selected),'smb-header-action eq-tone-refresh');refresh.disabled=loading||stockDeleting;actions.append(del,refresh);return}
+ if(selected&&enabled){if(!orderOriginCrumbs()){const root=node('button','eq-crumb-link','Запчасти');root.type='button';root.disabled=stockDeleting;root.onclick=()=>backToList(true);const separator=()=>{const sep=node('span','eq-crumb-sep','›');sep.setAttribute('aria-hidden','true');return sep};crumbs.append(root,separator());if(returnToClub){const ops=node('button','eq-crumb-link','Операции');ops.type='button';ops.disabled=stockDeleting;ops.onclick=()=>backToList();crumbs.append(ops,separator())}const current=node('span','eq-crumb-current',selected.part_number);current.setAttribute('aria-current','page');crumbs.append(current)}const del=button('Удалить запчасть','trash',()=>deleteSelected(selected),'smb-header-action eq-tone-delete');del.disabled=loading||stockDeleting;const refresh=button('Обновить','refresh',()=>loadDetail(selected),'smb-header-action eq-tone-refresh');refresh.disabled=loading||stockDeleting;actions.append(del,refresh);return}
  if(enabled&&searchOpen){const search=node('label','eq-top-search');const input=node('input');input.type='search';input.value=query;input.placeholder='Номер запчасти';input.setAttribute('aria-label','Поиск по номеру запчасти');input.disabled=loading;input.oninput=()=>{query=input.value;draw()};input.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();toggleSearch(false)}};search.append(input);const title=node('span','eq-crumb-root eq-search-title','Запчасти');title.setAttribute('aria-current','page');crumbs.append(title,search)}
  else{const title=node('span','eq-crumb-root','Запчасти');title.setAttribute('aria-current','page');crumbs.append(title)}
  if(!enabled)return;
@@ -356,11 +374,14 @@ function openOperationPart(row){
 }
 function openDetail(item,fromClub=false){
  if(!visible||!item||item.bowling_center!==selectedCenter)return;
+ if(stockOrderOrigin&&String(item.part_id)!==stockOrderOrigin.partId)stockOrderOrigin=null;
  if(!fromClub){returnToClub=null;listScroll=host.scrollTop;listSearchOpen=searchOpen}
  historySort={key:'date',dir:-1};machineFilter=null;dateFilter=null;searchOpen=false;selected=item;grid=null;closeViewer();loadDetail(item);host.scrollTop=0;
 }
 function backToList(skipClub=false){
  if(stockDeleting||!selected&&!clubHistory)return;
+ if(hasOrderOrigin()){returnToOrder('detail');return}
+ stockOrderOrigin=null;
  cancel();closeHistoryMenu();historySection=null;historyRows=null;historyError=null;closeViewer();
  if(selected&&returnToClub&&skipClub!==true){
   const saved=returnToClub;returnToClub=null;selected=null;clubHistory=true;searchOpen=false;historySort=saved.sort;machineFilter=saved.machine;dateFilter=saved.date;
@@ -455,15 +476,16 @@ async function load(){
   }
   if(!visible||id!==requestId||selectedCenter!==center)return;items=rows.filter(x=>x?.part_number&&x.bowling_center===center).sort(compareStock);
   const wrap=node('div','stock-wrap');grid=node('div','stock-grid');wrap.append(grid);host.replaceChildren(wrap);header();draw();host.scrollTop=0;
-  if(pendingOrderPart&&pendingOrderPart.identity===identity){const target=pendingOrderPart;pendingOrderPart=null;const match=items.find(p=>String(p.part_id)===target.partId&&p.bowling_center===center);if(match){openDetail(match);return}window.alert('Запчасть больше не доступна в выбранном клубе.');}
+  if(pendingOrderPart&&pendingOrderPart.identity===identity){const target=pendingOrderPart;pendingOrderPart=null;const match=items.find(p=>String(p.part_id)===target.partId&&p.bowling_center===center);if(match){stockOrderOrigin=target.origin;openDetail(match);return}window.alert('Запчасть больше не доступна в выбранном клубе.');}
  }catch(e){if(!visible||id!==requestId||signal.aborted)return;header();host.replaceChildren(message('Не удалось загрузить запчасти',e.message))}
  finally{if(visible&&id===requestId)matte(false)}
 }
-function reset(){cancel();stockDeleting=false;disposeNewPart();disposeTake();resetPrivatePhotos();closeHistoryMenu();historySection=null;historyRows=null;historyError=null;machineFilter=null;dateFilter=null;historySort={key:'date',dir:-1};closeViewer();items=[];grid=null;selected=null;clubHistory=false;returnToClub=null;listScroll=0;listSearchOpen=false;searchOpen=false;query='';document.body.classList.remove('stock-search-open')}
-function openFromOrder(item){
+function reset(){cancel();stockOrderOrigin=null;stockDeleting=false;disposeNewPart();disposeTake();resetPrivatePhotos();closeHistoryMenu();historySection=null;historyRows=null;historyError=null;machineFilter=null;dateFilter=null;historySort={key:'date',dir:-1};closeViewer();items=[];grid=null;selected=null;clubHistory=false;returnToClub=null;listScroll=0;listSearchOpen=false;searchOpen=false;query='';document.body.classList.remove('stock-search-open')}
+function openFromOrder(item,origin){
  const account=window.siteAccount?.(),center=centers[account?.active];if(!account?.login||!item?.part_id||item.bowling_center!==center)return false;
  const target={partId:String(item.part_id),identity:String(account.login)+'|'+center};
- if(visible&&identity===target.identity){const found=items.find(p=>String(p.part_id)===target.partId&&p.bowling_center===center);if(found){openDetail(found);return true}}
+ if(origin?.identity===target.identity&&origin?.orderId)target.origin={identity:target.identity,partId:target.partId,orderId:String(origin.orderId),partNumber:String(origin.partNumber||item.part_number||'')};
+ if(visible&&identity===target.identity){const found=items.find(p=>String(p.part_id)===target.partId&&p.bowling_center===center);if(found){stockOrderOrigin=target.origin||null;openDetail(found);return true}}
  pendingOrderPart=target;location.hash='stock';return true
 }
 function sync(account,auth,isVisible){
