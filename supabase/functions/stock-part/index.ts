@@ -94,6 +94,32 @@ async function readPhoto(req,headers){
  // Private browser cache partitioned by the exact authorization header, never shared/CDN cached.
  return new Response(media.body,{headers:{...CORS,"Cache-Control":"private, max-age=180","Vary":"Origin, Authorization, apikey","Content-Type":contentType,"X-Content-Type-Options":"nosniff","Server-Timing":"auth;dur="+(verified-start)+", media;dur="+(Date.now()-verified)}});
 }
+function receiptArgs(data,user,role,center){
+ const orderId=String(data?.order_id||""),revision=Number(data?.revision),quantity=Number(data?.quantity),requestId=String(data?.request_id||""),receivedAt=String(data?.received_at||"");
+ if(!canClub(role,center))throw Error("Нет доступа к клубу.");
+ if(!orderId||orderId.length>160||data?.revision===null||data?.revision===undefined||String(data.revision)===""||!Number.isSafeInteger(revision)||revision<0||!Number.isSafeInteger(quantity)||quantity<1||quantity>1000000||!uuid(requestId)||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?$/.test(receivedAt))throw Error("Проверьте заказ, количество и дату приёмки.");
+ return {p_user:user,p_center:center,p_order_id:orderId,p_revision:revision,p_quantity:quantity,p_request:requestId,p_received_at:receivedAt};
+}
+async function orderReceipt(args,create=false,photo=null){
+ const result=await request("rpc/stock_receive_order","POST",{...args,p_create:create,p_photo_id:photo?.id||null,p_photo_format:photo?.format||null});
+ if(result?.needs_part&&!create)return result;
+ if(!result?.ok||!result?.order?.order_id||!result?.part?.part_id)throw Error("База не подтвердила приёмку.");
+ return result;
+}
+
+function orderEditArgs(data,user,role,center){
+ const orderId=String(data?.order_id||""),revision=Number(data?.revision),requestId=String(data?.request_id||""),patch=data?.patch;
+ if(!canClub(role,center))throw Error("Нет доступа к клубу.");
+ if(!orderId||orderId.length>160||data?.revision===null||data?.revision===undefined||String(data.revision)===""||!Number.isSafeInteger(revision)||revision<0||!uuid(requestId)||!patch||typeof patch!=="object"||Array.isArray(patch))throw Error("Проверьте данные заказа.");
+ return {p_user:user,p_center:center,p_order_id:orderId,p_revision:revision,p_request:requestId,p_patch:patch};
+}
+async function orderEdit(args,create=false,photo=null){
+ const result=await request("rpc/stock_edit_order","POST",{...args,p_create:create,p_photo_id:photo?.id||null,p_photo_format:photo?.format||null});
+ if(result?.needs_part&&!create)return result;
+ if(!result?.ok||!result?.order?.order_id)throw Error("База не подтвердила редактирование заказа.");
+ return result;
+}
+
 Deno.serve(async req=>{
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers:CORS});
  if(req.headers.get("origin")&&req.headers.get("origin")!==ORIGIN)return json({message:"Forbidden origin"},403);
@@ -119,6 +145,21 @@ Deno.serve(async req=>{
    return json({ok:true,removed_parts:result.removed_parts,removed_operations:result.removed_operations,photo_cleanup_pending:!cleaned});
   }
   const action=new URL(req.url).searchParams.get("action");
+  if(req.method==="POST"&&action==="order-receive"){
+   if(Number(req.headers.get("content-length")||0)>16384)return json({message:"Некорректный запрос."},413);
+   const data=await req.json().catch(()=>null),center=String(data?.club||"");
+   if(!canClub(role,center))return json({message:"Нет доступа к клубу."},403);
+   try{const args=receiptArgs(data,user,role,center);return json(await orderReceipt(args))}
+   catch(e){return json({message:e instanceof Error?e.message:"Не удалось провести приёмку."},e.httpStatus>=500?502:400)}
+  }
+
+  if(req.method==="POST"&&action==="order-edit"){
+   if(Number(req.headers.get("content-length")||0)>16384)return json({message:"Некорректный запрос."},413);
+   const data=await req.json().catch(()=>null),center=String(data?.club||"");
+   if(!canClub(role,center))return json({message:"Нет доступа к клубу."},403);
+   try{const args=orderEditArgs(data,user,role,center);return json(await orderEdit(args))}
+   catch(e){return json({message:e instanceof Error?e.message:"Не удалось исправить заказ."},e.httpStatus>=500?502:400)}
+  }
   if(req.method==="POST"&&(action==="take"||action==="receive")){
    const receipt=action==="receive";
    if(Number(req.headers.get("content-length")||0)>16384)return json({message:"Некорректный запрос."},413);
@@ -134,6 +175,27 @@ Deno.serve(async req=>{
   const length=Number(req.headers.get("content-length")||0);if(length>9*1024*1024)return json({message:"Фото не должно превышать 8 МБ."},413);
   const form=await req.formData(),center=String(form.get("club")||""),number=String(form.get("part_number")||"").trim(),quantityText=String(form.get("quantity")??""),requestId=String(form.get("request_id")||""),file=form.get("file");
   if(!canClub(role,center))return json({message:"Нет доступа к клубу."},403);
+  if(action==="order-receive-create"||action==="order-edit-create"){
+   const correction=action==="order-edit-create",runner=correction?orderEdit:orderReceipt;
+   let args;try{const context={order_id:form.get("order_id"),revision:form.get("revision"),quantity:quantityText,request_id:requestId,received_at:form.get("received_at"),patch:correction?JSON.parse(String(form.get("patch")||"null")):null};args=correction?orderEditArgs(context,user,role,center):receiptArgs(context,user,role,center)}
+   catch(e){return json({message:e.message},400)}
+   if(file!==null&&(!(file instanceof File)||!file.size||file.size>8*1024*1024||!supported.includes(file.type.toLowerCase())))return json({message:"Выберите фото JPG, PNG, WEBP или HEIC до 8 МБ."},400);
+   let photo=null;
+   try{
+    const pending=await runner(args);
+    if(pending.ok)return json(pending);
+    if(!normalize(number)||normalize(number)!==normalize(pending.part_number)||Number(quantityText)!==Number(pending.quantity))return json({message:"Номер или количество не совпадает с заказом."},400);
+    if(file){if(!KEY||!SECRET)return json({message:"Cloudinary не настроен."},503);photo=await upload(user,requestId,file)}
+    const saved=await runner(args,true,photo);
+    if(photo&&!saved.part_created)await removeUnused(photo);
+    return json(saved,201);
+   }catch(e){
+    // On a confirmed DB rejection remove only an unused protected upload. On an
+    // uncertain response keep it available for the same idempotent retry.
+    if(photo&&e.httpStatus>=400&&e.httpStatus<500)await removeUnused(photo);
+    return json({message:e instanceof Error?e.message:"Не удалось сохранить приёмку."},e.httpStatus>=500?502:400)
+   }
+  }
   if(!uuid(requestId)||number.length>100||number.includes("|")||!normalize(number)||!/^[0-9]+$/.test(quantityText)||Number(quantityText)>1000000)return json({message:"Проверьте номер и количество."},400);
   if(file!==null&&(!(file instanceof File)||!file.size||file.size>8*1024*1024||!supported.includes(file.type.toLowerCase())))return json({message:"Выберите фото JPG, PNG, WEBP или HEIC до 8 МБ."},400);
   const done=await lookupRequest(requestId,user,center);if(done)return json({ok:true,part:done});
