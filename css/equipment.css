@@ -194,3 +194,21 @@
  .eq-work-date .eq-cell-value,.eq-cost .eq-cell-value{font-size:15px}
  .eq-work-text .eq-cell-value{font-size:14px}
 }
+
+/* Work history: date and amount, description, then a separate contact row. */
+.eq-history{display:grid;gap:12px;background:transparent;border:0;overflow:visible}
+.eq-history .eq-work-card{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 38px;grid-template-areas:"date amount arrow" "description description description" "contact contact contact";gap:12px 10px;align-items:start;padding:14px;background:#fff;border:1px solid var(--line)!important;border-radius:10px;margin:0}
+.eq-history .eq-work-card>.eq-work-date{grid-area:date}.eq-history .eq-work-card>.eq-cost{grid-area:amount}
+.eq-history .eq-work-card>.eq-work-text{grid-area:description;min-width:0;border-top:1px solid var(--line);padding-top:11px;margin:0}
+.eq-history .eq-work-card .eq-cell-label{display:block;font-size:12px;color:#687580;line-height:1.25;margin-bottom:5px;font-weight:400}
+.eq-history .eq-work-date .eq-cell-value,.eq-history .eq-cost .eq-cell-value{font-weight:600;font-size:16px;color:var(--text)}
+.eq-history .eq-work-text .eq-cell-value{font-size:15px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+.eq-work-edit-link{grid-area:arrow;display:grid;place-items:center;width:38px;height:38px;padding:0;border:0;background:transparent;color:#7a8591;border-radius:7px;cursor:pointer}
+.eq-work-edit-link svg{width:18px;height:18px}
+.eq-work-contact{grid-area:contact;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;min-width:0;padding-top:10px;border-top:1px solid var(--line)}
+.eq-work-contact .eq-work-phone{flex:1 1 auto;min-width:0;color:#526579}.eq-work-contact .eq-work-phone .eq-cell-value{font-size:14px;overflow-wrap:anywhere}
+.eq-phone-actions{display:flex;align-items:center;justify-content:flex-end;gap:6px;margin-left:auto;flex:none}
+.eq-phone-action{box-sizing:border-box;display:grid;place-items:center;width:42px;height:42px;border:0;border-radius:8px;padding:0;background:#edf1f5;color:#596a7d;text-decoration:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.eq-phone-action .eq-icon,.eq-phone-action svg{width:20px;height:20px}
+.eq-phone-call{background:#e5f2eb;color:#3d8062}.eq-phone-viber{background:#eee7f7;color:#7954a4}
+@media(max-width:650px){.eq-history .eq-work-card{padding:13px 12px;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 32px}.eq-work-edit-link{width:32px;height:36px}.eq-history .eq-work-text .eq-cell-value{font-size:14px}.eq-history .eq-work-date .eq-cell-value,.eq-history .eq-cost .eq-cell-value{font-size:15px}}

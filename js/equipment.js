@@ -16,6 +16,8 @@ const icons={
  check:'<path d="m5 12 4 4L19 6"/>',
  maximize:'<path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/>',
  minimize:'<path d="M9 3v4a2 2 0 0 1-2 2H3M15 3v4a2 2 0 0 0 2 2h4M3 15h4a2 2 0 0 1 2 2v4M21 15h-4a2 2 0 0 0-2 2v4"/>',
+ 'phone-call':'<path d="M7 3H4a1 1 0 0 0-1 1c0 9.4 7.6 17 17 17a1 1 0 0 0 1-1v-3l-5-2-2 2a13 13 0 0 1-7-7l2-2-2-5z"/>',
+ viber:'<path d="M5 19 3 22v-5a8 8 0 0 1-1-4V9a7 7 0 0 1 7-7h6a7 7 0 0 1 7 7v4a7 7 0 0 1-7 7H8z"/><path d="m8 7-2 1c0 4 4 8 8 8l1-2-3-2-1 1-3-3 1-1-1-2zM15 6a4 4 0 0 1 4 4M15 9a1 1 0 0 1 1 1"/>',
  calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>',
  phone:'<path d="M22 16.9v3a2 2 0 0 1-2.2 2 18.9 18.9 0 0 1-8.3-2.9 18.6 18.6 0 0 1-5.7-5.7 18.9 18.9 0 0 1-2.9-8.4A2 2 0 0 1 4.9 2h3a2 2 0 0 1 2 1.7l.5 2.5a2 2 0 0 1-.6 2.1L8.6 9.5a15 15 0 0 0 5.8 5.8l1.2-1.2a2 2 0 0 1 2.1-.6l2.5.5a2 2 0 0 1 1.8 1.9Z"/>'
 };
@@ -120,18 +122,42 @@ function detailHeader(w,item,loading=false){
  setTopBar(item,loading);const head=node('div','eq-detail-head'),info=node('div','eq-card-info');info.append(node('h1','',item.name||'Без названия'),copyId(item.equipment_id));head.append(info,photo(item,true));w.append(head)
 }
 function stat(label,value){const c=node('div','eq-stat');c.append(node('span','',label),node('strong','',value));return c}
+function phoneTargets(value){
+ const raw=String(value??'').trim();if(!raw||!/^\+?[\d\s().\-]+$/.test(raw))return {raw,dial:'',international:''};
+ let digits=raw.replace(/\D/g,''),international='';
+ if(/^00\d{7,15}$/.test(digits)){digits=digits.slice(2);international='+'+digits}
+ else if(raw.startsWith('+')&&/^\d{7,15}$/.test(digits))international='+'+digits;
+ else if(/^380\d{9}$/.test(digits))international='+'+digits;
+ else if(/^0\d{9}$/.test(digits))international='+38'+digits;
+ const dial=international||(/^\d{7,15}$/.test(digits)?digits:'');
+ return {raw,dial,international};
+}
+async function copyWorkPhone(value,button){
+ try{
+  try{if(!navigator.clipboard?.writeText)throw Error('clipboard');await navigator.clipboard.writeText(value)}
+  catch{const t=node('textarea');t.value=value;t.readOnly=true;t.style.cssText='position:fixed;left:0;top:0;opacity:0;font-size:16px';document.body.append(t);try{t.select();t.setSelectionRange(0,t.value.length);if(!document.execCommand('copy'))throw Error('copy')}finally{t.remove()}}
+  button.replaceChildren(icon('check'));button.title='Скопировано';button.setAttribute('aria-label','Номер скопирован');setTimeout(()=>{button.replaceChildren(icon('copy'));button.title='Скопировать номер';button.setAttribute('aria-label','Скопировать номер')},1400);
+ }catch{alert('Не удалось скопировать номер')}
+}
 function workCard(item,work){
- const article=node('article','eq-work-card');article.tabIndex=0;article.setAttribute('role','button');article.setAttribute('aria-label','Редактировать работу: '+dateText(work.work_date));article.onclick=()=>editWork(item,work);article.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();editWork(item,work)}};
+ const article=node('article','eq-work-card');article.onclick=e=>{if(!e.target.closest('button,a'))editWork(item,work)};
  function cell(cls,label,value){const c=node('div',cls);c.append(node('span','eq-cell-label',label),node('span','eq-cell-value',value));return c}
- article.append(cell('eq-work-date','Дата',dateText(work.work_date)),cell('eq-work-text','Перечень работ',work.description||'Описание отсутствует'),cell('eq-work-phone','Телефон',work.phone||'—'),cell('eq-cost','Сумма',amountText(work.amount)),icon('arrow'));return article
+ const edit=node('button','eq-work-edit-link');edit.type='button';edit.title='Редактировать работу';edit.setAttribute('aria-label','Редактировать работу: '+dateText(work.work_date));edit.append(icon('arrow'));edit.onclick=e=>{e.stopPropagation();editWork(item,work)};
+ const phone=phoneTargets(work.phone),contact=node('div','eq-work-contact'),number=cell('eq-work-phone','Телефон',phone.raw||'—');contact.append(number);
+ if(phone.raw&&phone.raw!=='—'&&phone.raw!=='-'){const controls=node('div','eq-phone-actions');
+  function link(label,url,glyph,tone){const a=node('a','eq-phone-action '+tone);a.href=url;a.title=label;a.setAttribute('aria-label',label);a.append(icon(glyph));a.onclick=e=>e.stopPropagation();return a}
+  if(phone.dial)controls.append(link('Позвонить','tel:'+phone.dial,'phone-call','eq-phone-call'));
+  const copy=node('button','eq-phone-action eq-phone-copy');copy.type='button';copy.title='Скопировать номер';copy.setAttribute('aria-label','Скопировать номер');copy.append(icon('copy'));copy.onclick=e=>{e.stopPropagation();copyWorkPhone(phone.dial||phone.raw,copy)};controls.append(copy);
+  if(phone.international)controls.append(link('Открыть чат Viber','viber://chat?number='+encodeURIComponent(phone.international),'viber','eq-phone-viber'));contact.append(controls)
+ }
+ article.append(cell('eq-work-date','Дата',dateText(work.work_date)),cell('eq-cost','Сумма',amountText(work.amount)),edit,cell('eq-work-text','Перечень работ',work.description||'Описание отсутствует'),contact);return article
 }
 function renderWorks(w,item,works){
  const sums=works.map(x=>amountValue(x.amount)).filter(x=>x!==null);const stats=node('div','eq-stats');
  stats.append(stat('Записей',works.length),stat('Общая сумма',sums.length?amountFmt.format(sums.reduce((a,b)=>a+b,0)):'—'),stat('Последняя работа',works.length?dateText(works[0].work_date):'—'));w.append(stats);
  
  if(!works.length){w.append(stateCard('Пока нет записей','Нажмите + в верхней панели, чтобы добавить первую работу.'));return}
- const list=node('div','eq-history'),headers=node('div','eq-work-header');
- for(const label of ['Дата','Перечень работ','Телефон','Сумма',''])headers.append(node('span','',label));list.append(headers);
+ const list=node('div','eq-history');
  for(const work of works)list.append(workCard(item,work));w.append(list);
 }
 async function openDetail(item){
