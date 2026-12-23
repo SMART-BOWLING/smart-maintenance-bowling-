@@ -1,6 +1,6 @@
 /* Interactive billiards demonstration; deliberately no network, database, or persistence. */
 (()=>{'use strict';
-const $=id=>document.getElementById(id),host=$('reserveHost'),add=$('reserveAddButton'),plan=$('reservePlanButton'),N=12,OPEN=660,CLOSE=1320,STEP=30;
+const $=id=>document.getElementById(id),host=$('reserveHost'),add=$('reserveAddButton'),plan=$('reservePlanButton'),N=12,OPEN=660,CLOSE=1320,STEP=15;
 const ICON={close:'<path d="m6 6 12 12M18 6 6 18"/>',left:'<path d="m15 18-6-6 6-6"/>',right:'<path d="m9 18 6-6-6-6"/>',trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 10v7M14 10v7"/>',check:'<path d="m5 12 4 4L19 6"/>'};
 const node=(tag,cls,txt)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(txt!==undefined)el.textContent=String(txt);return el};
 const btn=(cls,label,fn,icon)=>{const b=node('button',cls,icon?undefined:label);b.type='button';b.onclick=fn;if(icon){b.setAttribute('aria-label',label);b.title=label;b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+ICON[icon]+'</svg>'}return b};
@@ -12,7 +12,7 @@ function validRange(r){return isoDate(r.date)&&Number.isInteger(r.table)&&r.tabl
 function overlaps(a,b){return a.date===b.date&&a.table===b.table&&a.start<b.end&&b.start<a.end}
 function conflict(r,items,ignore=null){return items.some(x=>x.id!==ignore&&overlaps(r,x))}
 function seed(d){return [
- {table:1,start:720,end:810,status:'visited'}, {table:3,start:900,end:990,status:'pending'}, {table:4,start:690,end:750,status:'missed'}, {table:6,start:1020,end:1140,status:'pending'}, {table:8,start:870,end:990,status:'visited'}, {table:12,start:1080,end:1200,status:'pending'}
+ {table:1,start:735,end:810,status:'visited'}, {table:3,start:915,end:1005,status:'pending'}, {table:4,start:690,end:750,status:'missed'}, {table:6,start:1020,end:1140,status:'pending'}, {table:8,start:870,end:990,status:'visited'}, {table:12,start:1080,end:1200,status:'pending'}
 ].map((x,i)=>({...x,date:d,id:'demo-'+i,name:'Гость '+(i+1),phone:'',comment:i===1?'Тестовая бронь':''}))}
 let visible=false,identity='',date=today(),bookings=[],drafts=[],activeTable=null,start=null,modal=null,notice='',uid=0;
 function reset(){date=today();bookings=seed(date);drafts=[];activeTable=start=null;notice='';uid=0}
@@ -43,7 +43,7 @@ function draw(keepScroll=false){
  for(let time=OPEN;time<=CLOSE;time+=STEP){const tr=node('tr',time%60===0?'reserve-hour':'');
   for(let t=1;t<=N;t++){
    const booking=daily.find(b=>b.table===t&&b.start<=time&&time<b.end),draft=drafts.find(b=>b.table===t&&b.start<=time&&time<b.end),occupied=booking||draft,chosen=t===activeTable&&time===start;
-   if(occupied&&time!==occupied.start)continue; // One continuous cell spans the booked half-hours.
+   if(occupied&&time!==occupied.start)continue; // One continuous cell spans the booked quarter-hours.
    const td=node('td','reserve-slot'+(t===activeTable?' active-column':'')+(time===CLOSE?' reserve-end':'')+(occupied?' reserve-occupied':''));
    if(occupied)td.rowSpan=(occupied.end-occupied.start)/STEP;
    const cls=draft?' draft':booking?' '+booking.status:chosen?' start':'';
@@ -63,7 +63,7 @@ function timeSelect(value){const el=node('select');for(let n=OPEN;n<=CLOSE;n+=ST
 function closeModal(){if(!modal)return;const d=modal;modal=null;if(d.open)d.close();d.remove()}
 function dialog(title,build){closeModal();const d=node('dialog','reserve-dialog');d.setAttribute('aria-label',title);const h=node('header','reserve-dialog-head');h.append(btn('reserve-icon','Закрыть',closeModal,'close'),node('strong','',title));const body=node('div','reserve-dialog-body');d.append(h,body);d.addEventListener('cancel',e=>{e.preventDefault();closeModal()});document.body.append(d);modal=d;build(h,body);d.showModal();return d}
 function openForm(existing){
- if(!visible)return;const batch=!existing&&drafts.length>0,chosen=batch?[...drafts]:[],initial=existing||{date,table:activeTable||1,start:start??OPEN,end:(start??OPEN)+STEP*2,status:'pending',name:'',phone:'',comment:''};if(initial.end>CLOSE)initial.end=CLOSE;
+ if(!visible)return;const batch=!existing&&drafts.length>0,chosen=batch?[...drafts]:[],initial=existing||{date,table:activeTable||1,start:start??OPEN,end:(start??OPEN)+60,status:'pending',name:'',phone:'',comment:''};if(initial.end>CLOSE)initial.end=CLOSE;
  dialog(existing?'Бронирование':'Новая бронь',(head,body)=>{
  const form=node('form','reserve-form'),error=node('p','reserve-form-error');error.setAttribute('role','status');let status=initial.status;
  let tableSelect,dateInput,startInput,endInput;
