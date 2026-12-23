@@ -63,23 +63,19 @@ body.orders-loading::after{opacity:1!important;background:var(--smb-loading-tint
 .order-detail-tools{margin-left:auto}.order-delete-status:empty{display:none}
 @media(max-width:380px){.order-stage .order-label{font-size:11px}.order-stage-caption{gap:3px}.order-detail-lower{flex-wrap:wrap}.order-detail-lower .order-prices{flex-basis:100%}}
 
-/* Whole-card color follows the actual order status, including the detail card. */
-.order-card-state-new{--order-bg:#fbe7e9;--order-line:#ecc4c9;--order-badge:#f4cfd5;--order-ink:#98474f;--order-fill:#ca7b86}
-.order-card-state-transit{--order-bg:#fff4d7;--order-line:#ebd7a2;--order-badge:#f5e3b0;--order-ink:#856725;--order-fill:#c7a44d}
-.order-card-state-partial{--order-bg:#f1eafa;--order-line:#dac9ee;--order-badge:#e4d5f5;--order-ink:#76539b;--order-fill:#a789ce}
-.order-card-state-received{--order-bg:#e6f4eb;--order-line:#c3e1cf;--order-badge:#cfe9d9;--order-ink:#39775a;--order-fill:#73a88b}
-.order-card:is(.order-card-state-new,.order-card-state-transit,.order-card-state-partial,.order-card-state-received){background:var(--order-bg);border-color:var(--order-line)}
-.order-card:is(.order-card-state-new,.order-card-state-transit,.order-card-state-partial,.order-card-state-received) .order-status{background:var(--order-badge);color:var(--order-ink)}
-.order-card:is(.order-card-state-new,.order-card-state-transit,.order-card-state-partial,.order-card-state-received) .order-stages,.order-card:is(.order-card-state-new,.order-card-state-transit,.order-card-state-partial,.order-card-state-received) .order-related-button{background:rgba(255,255,255,.58)}
-.order-card:is(.order-card-state-new,.order-card-state-transit,.order-card-state-partial,.order-card-state-received) :is(.order-card-bottom,.order-detail-lower,.order-actions,.order-stage+.order-stage){border-color:var(--order-line)}
-.order-card:is(.order-card-state-new,.order-card-state-transit,.order-card-state-partial,.order-card-state-received) .order-progress-track{background:var(--order-badge)}
-.order-card:is(.order-card-state-new,.order-card-state-transit,.order-card-state-partial,.order-card-state-received) .order-progress-track span{background:var(--order-fill)}
-.order-card:is(.order-card-state-new,.order-card-state-transit,.order-card-state-partial,.order-card-state-received) :is(.order-progress-label strong,.order-stage-partial .order-count,.order-stage-done .order-count){color:var(--order-ink)}
-.order-card:is(.order-card-state-new,.order-card-state-transit,.order-card-state-partial,.order-card-state-received) :is(.order-stage-done,.order-stage-partial) .order-stage-dot{background:var(--order-fill)}
+/* Status color is limited to the status badge. Cards and progress metrics remain neutral. */
+.order-status.order-new{background:#f4cfd5;color:#98474f}
+.order-status.order-transit{background:#f5e3b0;color:#856725}
+.order-status.order-partial{background:#e4d5f5;color:#76539b}
+.order-status.order-received{background:#cfe9d9;color:#39775a}
+.order-stage-done .order-stage-dot,.order-stage-partial .order-stage-dot{background:#8997a4}
+.order-stage-done .order-count,.order-stage-partial .order-count{color:var(--text)}
+.order-progress-track span{background:#8997a4}
+.order-progress-label strong{color:#596775}
 
 .order-number-line{display:flex;align-items:center;gap:6px;min-width:0}
 .order-number-line .order-number{min-width:0;overflow-wrap:anywhere}
-.order-copy-button{display:grid;place-items:center;flex:0 0 28px;width:28px;height:28px;padding:0;border:0;border-radius:7px;background:rgba(255,255,255,.58);color:#637387;cursor:pointer}
+.order-copy-button{display:grid;place-items:center;flex:0 0 28px;width:28px;height:28px;padding:0;border:0;border-radius:7px;background:#edf0f4;color:#637387;cursor:pointer}
 .order-copy-button svg{width:17px;height:17px}
 .order-copy-button.order-copy-done{background:#e1efe7;color:#437f64}
 .order-detail .order-copy-button{width:32px;height:32px;flex-basis:32px}
