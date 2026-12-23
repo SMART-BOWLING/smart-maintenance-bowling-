@@ -115,17 +115,14 @@ async function authenticatedFetch(path,options={}){
   return response;
 }
 async function checkMonitoringAccess(signal){
-  const pr=await authenticatedFetch('/rest/v1/rpc/smb_my_profile_row',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}',signal});
-  if(!pr.ok)throw new ApiError('Не удалось проверить профиль.',pr.status);
-  const raw=await pr.json(),personal=Array.isArray(raw)?raw[0]||null:raw;
-  if(personal?.personal){if(!personal.enabled)throw new ApiError('Доступ заблокирован.',403);return personal;}
-
-  const response=await authenticatedFetch('/rest/v1/monitoring_users?select=access_role&active=eq.true&limit=1',{signal});
-  if(!response.ok)throw new ApiError('Доступ к мониторингу не настроен.',response.status);
-  const data=await response.json();
-  const role=Array.isArray(data)&&data[0]?.access_role;
-  if(!role||!Object.hasOwn(ROLE_CLUBS,role))throw new ApiError('Администратор не предоставил доступ к мониторингу.',403);
-  return role;
+ const response=await authenticatedFetch('/rest/v1/monitoring_users?select=access_role,profile_payload&active=eq.true&limit=1',{signal});
+ if(!response.ok)throw new ApiError('Доступ к профилю не настроен.',response.status);
+ const data=await response.json(),row=Array.isArray(data)?data[0]:data;
+ let profile=row?.profile_payload;if(typeof profile==='string'){try{profile=JSON.parse(profile)}catch{profile=null}}
+ if(profile?.personal){if(!profile.enabled)throw new ApiError('Доступ заблокирован.',403);return profile}
+ const role=row?.access_role;
+ if(!role||!Object.hasOwn(ROLE_CLUBS,role))throw new ApiError('Администратор не предоставил доступ.',403);
+ return role;
 }
 function applyMonitoringAccess(role){
   if(role?.personal){personalProfile=role;accessRole='personal';allowedClubs=Object.keys(CLUBS).filter(id=>role.clubs.includes(CLUBS[id].name));}
