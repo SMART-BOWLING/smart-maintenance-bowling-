@@ -16,3 +16,14 @@
 #tasksCrumbs .eq-top-search{flex:1 1 0}#tasksCrumbs input::-webkit-search-cancel-button{-webkit-appearance:none;display:none}
 body.tasks-loading::after{opacity:1!important;background:var(--smb-loading-tint)!important;backdrop-filter:blur(var(--smb-loading-blur))!important;-webkit-backdrop-filter:blur(var(--smb-loading-blur))!important}
 @media(max-width:650px){.tasks-wrap{padding:10px 8px calc(16px + var(--safe-bottom))}.tasks-grid{grid-template-columns:1fr;gap:10px}.tasks-card{padding:12px;gap:10px}.tasks-title{font-size:16px}}
+
+/* Explicit confirmation prevents accidental completion on a second stray tap. */
+.tasks-confirm-dialog{position:fixed;inset:0;margin:auto;box-sizing:border-box;width:min(390px,calc(100% - 28px));max-height:calc(100dvh - 28px);max-width:none;overflow:auto;padding:16px;background:#fff;color:var(--text);border:1px solid var(--line);border-radius:12px;box-shadow:0 14px 42px #0003}
+.tasks-confirm-dialog::backdrop{background:#0006;backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px)}
+.tasks-confirm-dialog h2{margin:0 0 12px;font-size:18px;line-height:1.3;font-weight:650}
+.tasks-confirm-summary{display:grid;justify-items:start;gap:7px;padding:11px;background:#f4f6f8;border:1px solid #e7ebee;border-radius:8px}
+.tasks-confirm-note{font-size:13px;line-height:1.45;color:#657382;margin:12px 0 16px}
+.tasks-confirm-buttons{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.tasks-confirm-cancel{background:#edf1f4;color:#657382}
+.tasks-confirm-buttons .tasks-action{min-height:46px}
+@media(max-width:350px){.tasks-confirm-dialog{padding:12px}.tasks-confirm-buttons .tasks-action{font-size:13px;padding:6px}}
