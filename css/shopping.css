@@ -28,3 +28,5 @@ body.shopping-loading::after{opacity:1!important;background:var(--smb-loading-ti
 #shoppingCrumbs .eq-top-search{flex:1 1 0}#shoppingCrumbs .eq-top-search input::-webkit-search-cancel-button{-webkit-appearance:none;display:none}
 @media(min-width:651px){.shopping-card-row{grid-template-columns:126px minmax(0,1fr)}}
 @media(max-width:340px){.shopping-card-row{grid-template-columns:96px minmax(0,1fr);gap:8px}}
+
+.shopping-name-row{display:flex;align-items:flex-start;gap:8px;min-width:0}.shopping-name-row .shopping-name{flex:1;min-width:0}.shopping-card-delete{flex:none;display:grid;place-items:center;width:34px;height:34px;min-width:34px;min-height:34px;padding:0;border:0;border-radius:8px;background:var(--smb-delete-bg,#f3e3e7);color:var(--smb-delete-color,#a6525d);cursor:pointer}.shopping-card-delete svg{width:20px;height:20px;display:block}.shopping-card-delete:disabled{opacity:.5}.shopping-delete-error{margin:0;color:#a6525d;font-size:13px}.profile-restricted:not([data-profile-permissions~="shopping.delete"]) .shopping-card-delete{display:none!important}
