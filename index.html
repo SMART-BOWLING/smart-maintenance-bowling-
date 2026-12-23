@@ -21,7 +21,7 @@
 #drawer .settings-link[aria-current="page"]{background:#eef0f3!important;outline:none;box-shadow:none}
 </style>
 <link rel="stylesheet" href="css/shopping.css?v=20261223-shopping">
-<link rel="stylesheet" href="css/orders.css?v=20261223-order-scheme-links">
+<link rel="stylesheet" href="css/orders.css?v=20261223-orders-excel">
 <link rel="stylesheet" href="css/loading.css?v=20261223-strike-gif"><link rel="stylesheet" href="css/control-focus.css?v=20261223-touch">
 </head>
 <body class="auth-checking">
@@ -40,6 +40,7 @@
 <button id="videoRefreshButton" class="smb-header-action eq-tone-refresh" type="button" aria-label="Обновить видеомануалы" title="Обновить" hidden><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 6M20 4v7h-7"/></svg></button>
 <button id="shoppingSearchButton" class="smb-header-action eq-tone-search" type="button" aria-label="Поиск покупок" title="Поиск" hidden><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg></button><button id="shoppingRefreshButton" class="smb-header-action eq-tone-refresh" type="button" aria-label="Обновить покупки" title="Обновить" hidden><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 6M20 4v7h-7"/></svg></button>
 <button id="orderSearchButton" class="smb-header-action eq-tone-search" type="button" aria-label="Поиск заказа" title="Поиск" aria-expanded="false" hidden><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg></button><button id="orderRefreshButton" class="smb-header-action eq-tone-refresh" type="button" aria-label="Обновить заказы" title="Обновить" hidden><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 6M20 4v7h-7"/></svg></button>
+<button id="orderSelectButton" class="smb-header-action eq-tone-search" type="button" aria-label="Выбрать заказы" title="Выбрать" aria-pressed="false" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="m7 12 3 3 7-7"/></svg></button><button id="orderDownloadButton" class="smb-header-action eq-tone-add" type="button" aria-label="Скачать Excel" title="Скачать Excel" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg></button>
 <button id="orderEditButton" class="smb-header-action eq-tone-edit" type="button" aria-label="Редактировать заказ" title="Редактировать" hidden><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m13 6 5 5M4 20l4-1 13-13-5-5L3 14l1 6z"/></svg></button>
 <button id="orderDeleteButton" class="smb-header-action eq-tone-delete" type="button" aria-label="Удалить заказ" title="Удалить" hidden><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2m3 0-1 15H6L5 6m5 4v7m4-7v7"/></svg></button>
 <button id="noteRefreshButton" class="smb-header-action eq-tone-refresh" type="button" aria-label="Обновить блокнот" title="Обновить" hidden><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6M20 4v7h-7"/></svg></button><button id="noteAddButton" class="smb-header-action eq-tone-add" type="button" aria-label="Добавить запись" title="Добавить запись" hidden><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
@@ -63,7 +64,8 @@
 <script src="js/notebook.js?v=20261222-safari-retry"></script>
 <script src="js/swipe.js?v=20261222-panel-gesture"></script>
 <script src="js/club-lanes.js?v=20261223-lanes"></script>
-<script src="js/orders.js?v=20261223-order-scheme-links"></script>
+<script src="js/order-export.js?v=20261223-orders-excel"></script>
+<script src="js/orders.js?v=20261223-orders-excel"></script>
 <script src="js/app.js?v=20261223-order-scheme-links"></script>
 </body>
 </html>

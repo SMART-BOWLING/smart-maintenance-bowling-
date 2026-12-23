@@ -83,3 +83,13 @@ body.orders-loading::after{opacity:1!important;background:var(--smb-loading-tint
 .order-copy-button svg{width:17px;height:17px}
 .order-copy-button.order-copy-done{background:#e1efe7;color:#437f64}
 .order-detail .order-copy-button{width:32px;height:32px;flex-basis:32px}
+
+/* Export selection is a temporary mode; it never changes the orders in the database. */
+#orderSelectButton[hidden],#orderDownloadButton[hidden]{display:none!important}
+#orderSelectButton[aria-pressed=true]{background:#f4e6e8;color:#aa5860}
+.order-export-checkbox{appearance:none;-webkit-appearance:none;display:grid;place-items:center;flex:0 0 24px;width:24px;height:24px;border:1.5px solid #9aa6b2;background:rgba(255,255,255,.8);border-radius:6px;margin:0;cursor:pointer}
+.order-export-checkbox:checked{border-color:#518d72;background:#518d72;color:white}
+.order-export-checkbox:checked::after{content:"";width:10px;height:6px;border-left:2px solid white;border-bottom:2px solid white;transform:rotate(-45deg) translateY(-1px)}
+.order-card.order-export-selected{border-color:#518d72;box-shadow:inset 0 0 0 1px #518d72}
+.order-card .order-header:has(.order-export-checkbox) .order-title{flex:1;min-width:0}
+.order-card .order-header:has(.order-export-checkbox){gap:8px}
