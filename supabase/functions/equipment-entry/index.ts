@@ -1,6 +1,6 @@
 // Equipment creation and protected photo delivery. No Cloudinary secrets leave the server.
 const ORIGIN="https://smart-bowling.github.io";
-const CORS={"Access-Control-Allow-Origin":ORIGIN,"Access-Control-Allow-Methods":"GET, POST, OPTIONS","Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info","Cache-Control":"private, no-store","Vary":"Origin"};
+const CORS={"Access-Control-Allow-Origin":ORIGIN,"Access-Control-Allow-Methods":"GET, POST, DELETE, OPTIONS","Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info","Cache-Control":"private, no-store","Vary":"Origin"};
 const BASE=Deno.env.get("SUPABASE_URL")||"",ANON=Deno.env.get("SUPABASE_ANON_KEY")||"",SERVICE=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")||"";
 const CLOUD=Deno.env.get("CLOUDINARY_CLOUD_NAME")||"dplmdnxvk",KEY=(Deno.env.get("CLOUDINARY_API_KEY")||"").trim(),SECRET=(Deno.env.get("CLOUDINARY_API_SECRET")||"").trim();
 const uuid=v=>typeof v==="string"&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(v);
@@ -71,18 +71,29 @@ async function previous(requestId,user,center,name,withPhoto){
  if(row.created_by!==user||row.bowling_center!==center||row.name!==name||Boolean(row.photo_public_id)!==withPhoto)throw Error("Недопустимый идентификатор запроса.");
  return row;
 }
+async function cleanupPhoto(id){
+ if(!id||!KEY||!SECRET||!String(id).startsWith("BOWLING/smb-equipment-")||!uuid(String(id).slice("BOWLING/smb-equipment-".length)))return true;
+ try{const rows=await request("equipment?"+query({select:"equipment_id",photo_public_id:"eq."+id,limit:"1"}));if(rows?.length)return true;const r=await cloudForm("destroy",{public_id:id,type:"authenticated",invalidate:"true"}),a=await r.json().catch(()=>null);return r.ok&&["ok","not found"].includes(a?.result)}catch{return false}
+}
 Deno.serve(async req=>{
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers:CORS});
  if(req.headers.get("origin")&&req.headers.get("origin")!==ORIGIN)return json({message:"Forbidden origin"},403);
- if(!["GET","POST"].includes(req.method))return json({message:"Method not allowed"},405);
+ if(!["GET","POST","DELETE"].includes(req.method))return json({message:"Method not allowed"},405);
  if(!BASE||!ANON||!SERVICE)return json({message:"Сервер не настроен."},503);
  try{
   const user=await authUser(req);if(!user)return json({message:"Войдите в аккаунт."},401);
+  if(req.method==="DELETE"){
+   const u=new URL(req.url),center=u.searchParams.get("club")||"",id=u.searchParams.get("equipment_id")||"";
+   if(!canClub(user.role,center)||!id||id.length>160)return json({message:"Нет доступа."},403);
+   const result=await request("rpc/equipment_delete_entry","POST",{p_user:user.id,p_center:center,p_id:id});
+   if(!result?.ok||result.equipment_id!==id)return json({message:"База не подтвердила удаление."},502);
+   const cleaned=await cleanupPhoto(result.old_photo);return json({ok:true,equipment_id:id,removed_works:result.removed_works,photo_cleanup_pending:!cleaned});
+  }
   if(req.method==="GET"){
    const u=new URL(req.url),center=u.searchParams.get("club")||"",id=u.searchParams.get("equipment_id")||"",thumb=u.searchParams.get("size")==="thumb";
    if(!canClub(user.role,center)||!id||id.length>160)return json({message:"Нет доступа."},403);
-   const r=await fetch(BASE+"/rest/v1/equipment?"+query({select:"photo_public_id,photo_format,create_request_id",equipment_id:"eq."+id,bowling_center:"eq."+center,limit:"1"}),{headers:user.headers}),rows=await r.json().catch(()=>null),row=rows?.[0];
-   if(!r.ok||!row||!uuid(row.create_request_id)||row.photo_public_id!=="BOWLING/smb-equipment-"+row.create_request_id||!formats.includes(row.photo_format))return json({message:"Фото не найдено."},404);
+   const r=await fetch(BASE+"/rest/v1/equipment?"+query({select:"photo_public_id,photo_format",equipment_id:"eq."+id,bowling_center:"eq."+center,limit:"1"}),{headers:user.headers}),rows=await r.json().catch(()=>null),row=rows?.[0];
+   if(!r.ok||!row||!String(row.photo_public_id||"").startsWith("BOWLING/smb-equipment-")||!uuid(String(row.photo_public_id).slice("BOWLING/smb-equipment-".length))||!formats.includes(row.photo_format))return json({message:"Фото не найдено."},404);
    if(!KEY||!SECRET)return json({message:"Cloudinary не настроен."},503);
    let media=null;try{media=await cdnPhoto(row.photo_public_id,row.photo_format,thumb)}catch{}
    if(!imageResponse(media)){try{await media?.body?.cancel()}catch{}media=await download(row.photo_public_id,row.photo_format)}
@@ -94,6 +105,19 @@ Deno.serve(async req=>{
   if(!canClub(user.role,center))return json({message:"Нет доступа к клубу."},403);
   if(!name||name.length>200||!uuid(requestId))return json({message:"Введите название техники."},400);
   if(file!==null&&(!(file instanceof File)||!file.size||file.size>8*1024*1024||!supported.includes(file.type.toLowerCase())))return json({message:"Выберите фото JPG, PNG, WEBP или HEIC до 8 МБ."},400);
+  if(new URL(req.url).searchParams.get("action")==="edit"){
+   const id=String(form.get("equipment_id")||""),action=String(form.get("photo_action")||"keep");
+   if(!id||id.length>160||!["keep","remove","replace"].includes(action)||(action==="replace")!==Boolean(file))return json({message:"Проверьте данные техники."},400);
+   const rows=await request("equipment?"+query({select:"equipment_id,last_edit_request_id,last_edited_by,name,photo_public_id,photo_format",equipment_id:"eq."+id,bowling_center:"eq."+center,limit:"1"})),current=rows?.[0];
+   if(!current)return json({message:"Техника не найдена."},404);
+   let photo=null;
+   try{
+    if(file){if(!KEY||!SECRET)return json({message:"Cloudinary не настроен."},503);if(current.last_edit_request_id===requestId&&current.last_edited_by===user.id&&current.photo_public_id==="BOWLING/smb-equipment-"+requestId)photo={id:current.photo_public_id,format:current.photo_format};else photo=await upload(user.id,requestId,file)}
+    const result=await request("rpc/equipment_update_entry","POST",{p_user:user.id,p_center:center,p_id:id,p_name:name,p_request:requestId,p_action:action,p_photo_id:photo?.id||null,p_photo_format:photo?.format||null});
+    if(!result?.equipment?.equipment_id)return json({message:"База не подтвердила сохранение."},502);
+    const cleaned=await cleanupPhoto(result.old_photo);return json({ok:true,equipment:result.equipment,photo_cleanup_pending:!cleaned});
+   }catch(e){return json({message:e instanceof Error?e.message:"Не удалось сохранить технику."},400)}
+  }
   const old=await previous(requestId,user.id,center,name,Boolean(file));if(old)return json({ok:true,equipment:old});
   let photo=null;
   try{

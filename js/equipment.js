@@ -42,7 +42,7 @@ async function privateEquipmentPhoto(item,size='thumb'){
  const existing=equipmentPhotos.get(key);if(existing)return existing.promise;
  const epoch=equipmentPhotoEpoch,entry={url:null,promise:null};equipmentPhotos.set(key,entry);
  entry.promise=(async()=>{try{const token=await document.getElementById('gameFrame').contentWindow.gameManualToken();if(!token)throw Error('Нет доступа');
- const p=new URLSearchParams({club:item.bowling_center,equipment_id:item.equipment_id,size});
+ const p=new URLSearchParams({club:item.bowling_center,equipment_id:item.equipment_id,size,v:item.photo_public_id});
  const r=await fetch(BASE+'/functions/v1/equipment-entry?'+p,{headers:{apikey:KEY,Authorization:'Bearer '+token},cache:'default'});
  if(!r.ok||!/^image\/(jpeg|png|webp)/i.test(r.headers.get('Content-Type')||''))throw Error('Фото недоступно');
  const blob=await r.blob();if(epoch!==equipmentPhotoEpoch||equipmentPhotos.get(key)!==entry)throw Error('Запрос отменён');return entry.url=URL.createObjectURL(blob);
@@ -108,12 +108,12 @@ function topAction(label,name,fn,tone,loading){const b=action(label,name,fn,'smb
 function closeSearch(){searchOpen=false;searchText='';setTopBar(null,listLoading);drawSearch?.()}
 function openSearch(){searchOpen=true;setTopBar(null);crumbs.querySelector('input')?.focus();drawSearch?.()}
 function setTopBar(item=null,loading=false,enabled=true){
- crumbs.replaceChildren();topActions.replaceChildren();if(newEquipment){document.body.classList.remove('eq-search-open');const back=node('button','eq-crumb-link','Техника');back.type='button';back.disabled=newEquipment.busy;back.onclick=closeNewEquipment;const label=node('span','eq-crumb-current','Новая техника');label.setAttribute('aria-current','page');crumbs.append(back,node('span','eq-crumb-sep','›'),label);return}const searching=!item&&enabled&&searchOpen;document.body.classList.toggle('eq-search-open',searching);
+ crumbs.replaceChildren();topActions.replaceChildren();if(newEquipment){document.body.classList.remove('eq-search-open');const f=newEquipment,back=node('button','eq-crumb-link','Техника');back.type='button';back.disabled=f.busy;back.onclick=()=>closeNewEquipment(true);const sep=()=>node('span','eq-crumb-sep','›');crumbs.append(back,sep());if(f.item){const part=node('button','eq-crumb-link',f.item.name||'Техника');part.type='button';part.disabled=f.busy;part.onclick=()=>closeNewEquipment(false);crumbs.append(part,sep())}const label=node('span','eq-crumb-current',f.item?'Редактирование':'Новая техника');label.setAttribute('aria-current','page');crumbs.append(label);return}const searching=!item&&enabled&&searchOpen;document.body.classList.toggle('eq-search-open',searching);
  if(item){const root=node('button','eq-crumb-link','Техника');root.type='button';root.onclick=backToList;const sep=node('span','eq-crumb-sep','›');sep.setAttribute('aria-hidden','true');const current=node('span','eq-crumb-current',item.name||'Без названия');current.setAttribute('aria-current','page');crumbs.append(root,sep,current)}
  else if(searching){const search=node('label','eq-top-search');const input=node('input');input.type='search';input.placeholder='Поиск по оборудованию';input.setAttribute('aria-label','Поиск по оборудованию');input.value=searchText;input.disabled=loading;input.oninput=()=>{searchText=input.value;drawSearch?.()};input.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();closeSearch()}};search.append(input);const root=node('span','eq-crumb-root eq-search-title','Техника');root.setAttribute('aria-current','page');crumbs.append(root,search)}
  else{const root=node('span','eq-crumb-root','Техника');root.setAttribute('aria-current','page');crumbs.append(root)}
  if(!enabled)return;
- if(item){topActions.append(topAction('Обновить','refresh',()=>openDetail(item),'refresh',loading),topAction('Редактировать технику','edit',()=>editEquipment(item,true),'edit',loading),topAction('Добавить работу','plus',()=>editWork(item,null),'add',loading))}
+ if(item){topActions.append(topAction('Обновить','refresh',()=>openDetail(item),'refresh',loading),topAction('Редактировать технику','edit',()=>editEquipment(item,true),'edit',loading),topAction('Удалить технику','trash',()=>deleteEquipment(item),'delete',loading),topAction('Добавить работу','plus',()=>editWork(item,null),'add',loading))}
  else{const searchButton=topAction(searching?'Закрыть поиск':'Поиск по оборудованию',searching?'close':'search',searching?closeSearch:openSearch,'search',loading);searchButton.setAttribute('aria-expanded',String(searching));topActions.append(searchButton,topAction('Обновить','refresh',loadList,'refresh',loading),topAction('Добавить технику','plus',()=>editEquipment(null),'add',loading))}
 }
 function copyId(value){const id=String(value||''),row=node('div','eq-id-row');if(!id)return row;
@@ -250,43 +250,50 @@ async function preparePhoto(original){
  }catch{throw Error('Фото слишком большое. Выберите снимок до 8 МБ.')}finally{URL.revokeObjectURL(local)}
 }
 
-function closeNewEquipment(){if(!newEquipment||newEquipment.busy)return;if(newEquipment.dirty&&!window.confirm('Закрыть форму без сохранения?'))return;disposeEquipmentForm();loadList()}
-function openNewEquipment(){
- if(!visible||!club||selected||newEquipment)return;
+function closeNewEquipment(toList=false){
+ if(!newEquipment||newEquipment.busy)return;if(newEquipment.dirty&&!window.confirm('Закрыть форму без сохранения?'))return;
+ const item=newEquipment.item;disposeEquipmentForm();if(item&&!toList)openDetail(item);else loadList()
+}
+async function deleteEquipment(item){
+ if(!visible||!club||newEquipment||!selected||selected.equipment_id!==item.equipment_id||item.bowling_center!==club.name)return;
+ if(!window.confirm('Удалить технику «'+item.name+'» и всю историю её работ? Восстановить данные не получится.'))return;
+ const origin=signature,center=club.name,still=()=>visible&&signature===origin&&club?.name===center&&selected?.equipment_id===item.equipment_id&&!newEquipment;
+ setTopBar(item,true);matte(true);
+ try{const token=await document.getElementById('gameFrame').contentWindow.gameManualToken();if(!still())return;if(!token)throw Error('Войдите в аккаунт заново.');
+  const p=new URLSearchParams({club:center,equipment_id:item.equipment_id});
+  const r=await fetch(BASE+'/functions/v1/equipment-entry?'+p,{method:'DELETE',headers:{apikey:KEY,Authorization:'Bearer '+token}}),data=await r.json().catch(()=>null);
+  if(!r.ok||!data?.ok||data.equipment_id!==item.equipment_id)throw Error(data?.message||'База не подтвердила удаление.');
+  if(still()){resetEquipmentPhotos();selected=null;await loadList()}
+ }catch(e){if(still())alert(e.message||'Не удалось удалить технику.')}
+ finally{if(still()){setTopBar(item);matte(false)}}
+}
+function equipmentExistingUrl(item){try{if(!item)return null;const mapped=item.image_source_path===item.photo_path&&item.image_url,u=new URL(String(mapped||item.photo_path||''));return u.protocol==='https:'?u.href:null}catch{return null}}
+function openNewEquipment(item=null){
+ if(!visible||!club||newEquipment||(!item&&selected)||(item&&(!selected||selected.equipment_id!==item.equipment_id||item.bowling_center!==club.name)))return;
  cancelLoad();closeEditor();closePhotoViewer();searchOpen=false;searchText='';drawSearch=null;
- const state={center:club.name,identity:signature,request:crypto.randomUUID(),controller:new AbortController(),file:null,objectUrl:null,busy:false,dirty:false,preparing:false};
+ const initialUrl=equipmentExistingUrl(item),state={item,center:club.name,identity:signature,request:crypto.randomUUID(),controller:new AbortController(),file:null,objectUrl:null,existingUrl:initialUrl,hasExisting:Boolean(item?.photo_public_id||initialUrl),photoAction:item?'keep':'remove',busy:false,dirty:false,preparing:false};
  newEquipment=state;setTopBar();const wrap=node('div','stock-entry-wrap'),form=node('form','stock-entry-form');
- const field=node('label','stock-entry-field','Название оборудования'),name=node('input');name.type='text';name.maxLength=200;name.required=true;name.autocomplete='off';name.setAttribute('aria-label','Название оборудования');field.append(name);
+ const field=node('label','stock-entry-field','Название оборудования'),name=node('input');name.type='text';name.maxLength=200;name.required=true;name.autocomplete='off';name.value=item?.name||'';name.setAttribute('aria-label','Название оборудования');field.append(name);
  const photoSection=node('section','stock-entry-photo'),frame=node('div','stock-entry-photo-frame'),preview=node('button','stock-entry-preview stock-entry-preview-interactive'),clear=node('button','stock-entry-clear-photo'),picker=node('input');
  preview.type=clear.type='button';preview.title='Выбрать фото';preview.setAttribute('aria-label','Выбрать или заменить фото');clear.title='Удалить фото';clear.setAttribute('aria-label','Удалить фото');clear.append(icon('close'));clear.hidden=true;picker.type='file';picker.accept='image/*';picker.hidden=true;
  frame.append(preview,clear);photoSection.append(frame,picker);const status=node('p','stock-entry-status');status.setAttribute('role','status');const footer=node('div','stock-entry-footer'),save=node('button','stock-entry-save','Сохранить');save.type='submit';footer.append(save);form.append(field,photoSection,status,footer);wrap.append(form);host.classList.remove('eq-listing');host.replaceChildren(wrap);host.scrollTop=0;
  const still=()=>newEquipment===state&&visible&&signature===state.identity&&club?.name===state.center&&!state.controller.signal.aborted;
- function showPhoto(){preview.replaceChildren();preview.classList.remove('smb-photo-pending');if(!state.objectUrl){const empty=node('span','stock-entry-empty');empty.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m3 17 6-6 4 4 3-3 5 5"/></svg>';preview.append(empty);return}const img=node('img');img.alt='Фото техники';preview.classList.add('smb-photo-pending');img.onload=()=>{if(img.isConnected)preview.classList.remove('smb-photo-pending')};img.onerror=()=>{if(img.isConnected){preview.classList.remove('smb-photo-pending');preview.replaceChildren(node('span','stock-entry-empty','Не удалось показать фото'))}};preview.append(img);img.src=state.objectUrl}
- function update(){if(!still())return;name.disabled=state.busy;preview.disabled=clear.disabled=state.busy||state.preparing;clear.hidden=!state.file;save.disabled=state.busy||state.preparing||!name.value.trim()}
+ function showPhoto(){preview.replaceChildren();preview.classList.remove('smb-photo-pending');const url=state.objectUrl||(state.photoAction==='keep'?state.existingUrl:null);if(!url){const empty=node('span','stock-entry-empty');empty.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m3 17 6-6 4 4 3-3 5 5"/></svg>';preview.append(empty);return}const img=node('img');img.alt='Фото техники';preview.classList.add('smb-photo-pending');img.onload=()=>{if(img.isConnected)preview.classList.remove('smb-photo-pending')};img.onerror=()=>{if(img.isConnected){preview.classList.remove('smb-photo-pending');preview.replaceChildren(node('span','stock-entry-empty','Не удалось показать фото'))}};preview.append(img);img.src=url}
+ function update(){if(!still())return;name.disabled=state.busy;preview.disabled=clear.disabled=state.busy||state.preparing;clear.hidden=!(state.file||state.photoAction==='keep'&&state.hasExisting);save.disabled=state.busy||state.preparing||!name.value.trim()}
  name.oninput=()=>{state.dirty=true;status.textContent='';update()};preview.onclick=()=>{if(!state.busy&&!state.preparing)picker.click()};
- clear.onclick=()=>{if(state.busy||state.preparing)return;if(state.objectUrl)URL.revokeObjectURL(state.objectUrl);state.objectUrl=null;state.file=null;picker.value='';state.dirty=true;status.textContent='';showPhoto();update()};
- picker.onchange=async()=>{const original=picker.files?.[0];picker.value='';if(!original||state.busy)return;state.preparing=true;status.textContent='';update();try{const file=await preparePhoto(original);if(!still())return;if(state.objectUrl)URL.revokeObjectURL(state.objectUrl);state.file=file;state.objectUrl=URL.createObjectURL(file);state.dirty=true;showPhoto()}catch(e){if(still())status.textContent=e.message}finally{if(still()){state.preparing=false;update()}}};
+ clear.onclick=()=>{if(state.busy||state.preparing)return;if(state.objectUrl)URL.revokeObjectURL(state.objectUrl);state.objectUrl=null;state.file=null;state.photoAction='remove';state.request=crypto.randomUUID();picker.value='';state.dirty=true;status.textContent='';showPhoto();update()};
+ picker.onchange=async()=>{const original=picker.files?.[0];picker.value='';if(!original||state.busy)return;state.preparing=true;status.textContent='';update();try{const file=await preparePhoto(original);if(!still())return;if(state.objectUrl)URL.revokeObjectURL(state.objectUrl);state.file=file;state.objectUrl=URL.createObjectURL(file);state.photoAction='replace';state.request=crypto.randomUUID();state.dirty=true;showPhoto()}catch(e){if(still())status.textContent=e.message}finally{if(still()){state.preparing=false;update()}}};
  form.onsubmit=async e=>{e.preventDefault();if(!still()||save.disabled)return;state.busy=true;status.textContent='';update();setTopBar();matte(true);
-  try{const token=await document.getElementById('gameFrame').contentWindow.gameManualToken();if(!token)throw Error('Войдите в аккаунт заново.');if(!still())return;const body=new FormData();body.set('club',state.center);body.set('name',name.value.trim());body.set('request_id',state.request);if(state.file)body.set('file',state.file,state.file.name||'photo.jpg');
-   const r=await fetch(BASE+'/functions/v1/equipment-entry',{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+token},body,signal:state.controller.signal,cache:'no-store'}),data=await r.json().catch(()=>null);
+  try{const token=await document.getElementById('gameFrame').contentWindow.gameManualToken();if(!token)throw Error('Войдите в аккаунт заново.');if(!still())return;const body=new FormData();body.set('club',state.center);body.set('name',name.value.trim());body.set('request_id',state.request);if(state.item){body.set('equipment_id',state.item.equipment_id);body.set('photo_action',state.photoAction)}if(state.file)body.set('file',state.file,state.file.name||'photo.jpg');
+   const r=await fetch(BASE+'/functions/v1/equipment-entry'+(state.item?'?action=edit':''),{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+token},body,signal:state.controller.signal,cache:'no-store'}),data=await r.json().catch(()=>null);
    if(!r.ok||!data?.ok||!data.equipment?.equipment_id||data.equipment.bowling_center!==state.center)throw Error(data?.message||'Сервер не подтвердил сохранение.');
-   if(!still())return;const item=data.equipment;disposeEquipmentForm();openDetail(item);host.scrollTop=0
+   if(!still())return;const saved=data.equipment;disposeEquipmentForm();resetEquipmentPhotos();openDetail(saved);host.scrollTop=0
   }catch(e){if(still())status.textContent=e.message||'Не удалось сохранить технику.'}finally{if(still()){state.busy=false;setTopBar();matte(false);update()}}
  };
- showPhoto();update()
+ showPhoto();update();
+ if(item?.photo_public_id){preview.classList.add('smb-photo-pending');privateEquipmentPhoto(item).then(url=>{if(still()&&state.photoAction==='keep'){state.existingUrl=url;showPhoto()}}).catch(()=>{if(still()&&state.photoAction==='keep'){preview.classList.remove('smb-photo-pending');status.textContent='Не удалось загрузить текущее фото. Можно выбрать новое.'}})}
 }
-function editEquipment(item,fromDetail=false){
- if(!item){openNewEquipment();return}
-
- const targetClub=club.name;editDialog(item?'Редактировать технику':'Добавить технику',[
- {key:'name',label:'Название оборудования',required:true,value:item?.name,max:200},
- {key:'photo_path',label:'Ссылка на фото (необязательно)',value:item?.photo_path,placeholder:'https://…'}
- ],async values=>{
- if(!values.name)throw Error('Введите название');
- const saved=await writeRow('equipment',item?'PATCH':'POST',item?.equipment_id,{name:values.name,photo_path:values.photo_path||null},targetClub);
- return ()=>fromDetail?openDetail(saved):loadList()
- });
-}
+function editEquipment(item){openNewEquipment(item||null)}
 function editWork(item,work){
  const targetClub=club.name;editDialog(work?'Редактировать работу':'Добавить работу',[
  {key:'work_date',label:'Дата',type:'date',required:true,value:work?.work_date||today()},
