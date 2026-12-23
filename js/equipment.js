@@ -59,8 +59,22 @@ function showPhotoViewer(url,name){
  d.addEventListener('cancel',e=>{e.preventDefault();closePhotoViewer()});d.addEventListener('close',()=>{if(photoViewer===d){photoViewer=null;d.remove()}});d.addEventListener('click',e=>{if(e.target!==d)return;const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closePhotoViewer()});
  image.onclick=()=>setNatural(!natural);image.onerror=()=>{area.replaceChildren(stateCard('Не удалось загрузить фотографию',''));zoom.disabled=true};image.src=url;d.showModal()
 }
-function photo(item,large=false){const e=node('div','eq-photo'+(large?' eq-photo-large':''));e.append(icon('equipment'));
- try{const mapped=item.image_source_path===item.photo_path&&item.image_url;const url=new URL(String(mapped||item.photo_path||''));if(url.protocol==='https:'){const thumb=new URL(url.href);if(thumb.hostname==='drive.google.com'&&thumb.pathname==='/thumbnail')thumb.searchParams.set('sz','w640');const img=node('img');img.alt=item.name||'Оборудование';img.referrerPolicy='no-referrer';img.loading='lazy';const b=node('button','eq-photo-open');b.type='button';b.setAttribute('aria-label','Открыть фото: '+img.alt);b.title='Открыть фото';b.onclick=event=>{event.stopPropagation();showPhotoViewer(url.href,img.alt)};e.classList.add('smb-photo-pending');img.onload=()=>{e.classList.remove('smb-photo-pending');b.append(img);e.replaceChildren(b)};img.onerror=()=>e.classList.remove('smb-photo-pending');img.src=thumb.href}}catch{}
+function photo(item,large=false){
+ const e=node('div','eq-photo'+(large?' eq-photo-large':''));e.append(icon('equipment'));
+ try{
+  const mapped=item.image_source_path===item.photo_path&&item.image_url;
+  const url=new URL(String(mapped||item.photo_path||''));if(url.protocol!=='https:')return e;
+  let thumb=url.href;
+  if(url.hostname==='res.cloudinary.com'&&url.pathname.includes('/image/upload/'))thumb=thumb.replace('/image/upload/','/image/upload/c_limit,w_640,q_auto,f_auto/');
+  else if(url.hostname==='drive.google.com'&&url.pathname==='/thumbnail'){const u=new URL(url.href);u.searchParams.set('sz','w640');thumb=u.href}
+  const img=node('img'),b=node('button','eq-photo-open');img.alt=item.name||'Оборудование';img.referrerPolicy='no-referrer';img.loading='eager';img.decoding='async';b.type='button';b.setAttribute('aria-label','Открыть фото: '+img.alt);b.title='Открыть фото';b.onclick=event=>{event.stopPropagation();showPhotoViewer(url.href,img.alt)};
+  // Insert before assigning src. A detached lazy image can wait forever in Safari.
+  e.classList.add('smb-photo-pending');b.append(img);e.replaceChildren(b);
+  let triedOriginal=thumb===url.href;
+  img.onload=()=>e.classList.remove('smb-photo-pending');
+  img.onerror=()=>{if(!triedOriginal){triedOriginal=true;img.src=url.href;return}e.classList.remove('smb-photo-pending');e.replaceChildren(icon('equipment'));e.title='Фото недоступно'};
+  img.src=thumb;
+ }catch{}
  return e;
 }
 function wrap(list=false){closeEditor();closePhotoViewer();host.classList.toggle('eq-listing',list);const w=node('div',list?'eq-wrap eq-list-wrap':'eq-wrap');host.replaceChildren(w);return w}
