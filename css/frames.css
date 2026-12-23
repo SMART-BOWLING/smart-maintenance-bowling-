@@ -38,3 +38,5 @@ body.frames-loading::after{opacity:1!important;background:var(--smb-loading-tint
 .frames-month-year{display:flex;gap:8px;align-items:center}.frames-month-info{flex:1;text-align:right;display:grid;gap:3px}.frames-month-info strong{font-size:15px;font-variant-numeric:tabular-nums}.frames-month-info small{font-size:11px;color:#78828d}.frames-month-info small.frames-partial{color:#a46625}.frames-month-arrow{font-size:21px;color:#82909c;min-width:10px}
 .frames-drill{display:flex;align-items:center;gap:8px;margin-bottom:8px;flex:none;color:#52616f;font-size:13px}.frames-drill strong{flex:1;text-align:center;text-transform:capitalize}.frames-drill-back{padding:0 10px;font-size:12px}.frames-drill-clear{font-size:20px}
 @media(min-width:651px){.frames-chart-card{padding:16px}.frames-month-details{max-width:900px}.frames-chart-note{font-size:12px}}
+
+@media(min-width:768px){.frames-chart-container>.frames-chart-card:not(.frames-month-details){max-width:none}.frames-chart-svg{max-height:none;height:auto}}
