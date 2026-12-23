@@ -20,9 +20,10 @@ function card(row){
  const card=node('details','balls-card'),head=node('summary','balls-head'),left=node('div','balls-number');
  const number=String(row.inventory_number??'').trim()||'—';
  const weight=String(row.weight??'').trim();
- left.append(node('strong','',number),node('span','balls-weight',weight?( /^\d+(?:[.,]\d+)?$/.test(weight)?weight+' lbs':weight):'—'));
- const meta=node('div','balls-meta'),time=node('time','balls-status-date',date(value));if(value)time.dateTime=value;
- meta.append(node('span','balls-badge balls-'+status[2],status[1]),time);head.append(left,meta);
+ left.append(node('strong','',number),node('span','balls-weight',weight&&Number(weight)!==0?(/^\d+(?:[.,]\d+)?$/.test(weight)?weight+' lbs':weight):'Вес не указан'));
+ const right=node('div','balls-right'),meta=node('div','balls-meta'),time=node('time','balls-status-date',date(value));if(value)time.dateTime=value;
+ const chevron=node('span','balls-chevron');chevron.setAttribute('aria-hidden','true');chevron.innerHTML='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>';
+ meta.append(node('span','balls-badge balls-'+status[2],status[1]),time);right.append(meta,chevron);head.append(left,right);
  const timeline=node('div','balls-dates');
  for(const [label,value] of [['Поступление',row.received_date],['Ввод в игру',row.in_play_date],['Списание',row.written_off_date]]){
   const group=node('div','balls-date');group.append(node('span','balls-label',label));const time=node('time','',date(value));if(value)time.dateTime=value;group.append(time);timeline.append(group);
@@ -36,8 +37,8 @@ function draw(){if(!grid||!chips)return;for(const button of chips.children){cons
 function toggleSearch(on){searchOpen=on;search.setAttribute('aria-expanded',String(on));if(!field)return;field.hidden=!on;if(on)input.focus();else{query='';input.value='';draw()}}
 function render(){const wrap=node('div','balls-wrap');field=node('div','balls-search');field.hidden=!searchOpen;input=node('input');input.type='search';input.placeholder='Инвентарный номер';input.setAttribute('aria-label','Поиск по инвентарному номеру');input.value=query;input.oninput=()=>{query=input.value;draw()};input.onkeydown=e=>{if(e.key==='Escape')toggleSearch(false)};field.append(input);
  chips=node('div','balls-filters');chips.setAttribute('aria-label','Статус шаров');
- for(const [id,name,tone] of stages){const count=id==='all'?items.length:items.filter(x=>ballStatus(x)[0]).length;const b=node('button','balls-filter balls-filter-'+tone);b.type='button';b.dataset.status=id;b.append(node('span','',name),node('strong','',count));b.onclick=()=>{filter=id;draw()};chips.append(b)}
- grid=node('div','balls-grid');wrap.append(field,chips,grid);host.replaceChildren(wrap);draw();
+ for(const [id,name,tone] of stages){const count=id==='all'?items.length:items.filter(x=>ballStatus(x)[0]===id).length;const b=node('button','balls-filter balls-filter-'+tone);b.type='button';b.dataset.status=id;b.append(node('span','',name),node('strong','',count));b.onclick=()=>{filter=id;draw()};chips.append(b)}
+ grid=node('div','balls-grid');wrap.append(field,chips);const unknown=items.filter(x=>!ballStatus(x)[0]).length;if(unknown)wrap.append(node('div','balls-unknown','Без статуса: '+unknown));wrap.append(grid);host.replaceChildren(wrap);draw();
 }
 function matte(on){document.body.classList.toggle('balls-loading',!!on);host.setAttribute('aria-busy',String(!!on))}
 function cancel(){request++;controller?.abort();controller=null;matte(false)}

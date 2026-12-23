@@ -8,8 +8,8 @@
 .balls-filter-stock.selected{background:#e9edf2;border-color:#d1d9e3}.balls-filter-play.selected{background:#e1f0e8;border-color:#b9d7c8;color:#387a5f}.balls-filter-off.selected{background:#f4e7e9;border-color:#e3c5c9;color:#a45b60}
 .balls-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:10px;align-items:start}
 .balls-card{min-width:0;background:white;border:1px solid var(--line);border-radius:10px;padding:12px}
-.balls-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;cursor:pointer;list-style:none}.balls-head::-webkit-details-marker{display:none}.balls-head::marker{content:''}
-.balls-number{display:grid;gap:3px;min-width:0}.balls-number strong{font-size:18px;color:var(--text);overflow-wrap:anywhere}
+.balls-head{display:flex;justify-content:space-between;align-items:center;gap:10px;cursor:pointer;list-style:none;min-height:46px}.balls-head::-webkit-details-marker{display:none}.balls-head::marker{content:''}
+ .balls-number{display:grid;gap:5px;min-width:0;flex:1}.balls-number strong{font-size:18px;color:var(--text);overflow-wrap:anywhere}
 .balls-label{font-size:11px;color:#75808d}
 .balls-meta{display:flex;flex-direction:column;align-items:flex-end;gap:5px;flex-shrink:0}.balls-status-date{font-size:12px;color:#75808d;font-variant-numeric:tabular-nums}
 .balls-weight{color:#52616f;font-size:13px;font-weight:600}.balls-badge{font-size:12px;padding:5px 8px;border-radius:6px;font-weight:600;white-space:nowrap}
@@ -24,4 +24,6 @@ body.balls-loading::after{opacity:1!important;background:var(--smb-loading-tint)
 @media(max-width:340px){.balls-filter{font-size:11px}.balls-date time{font-size:12px}}
 
 .balls-card:not([open]) .balls-dates{display:none}
-.balls-head:focus-visible{outline:2px solid #75808d;outline-offset:4px;border-radius:4px}
+ .balls-head:focus-visible{outline:none;box-shadow:none}
+.balls-right{display:flex;align-items:center;gap:8px;flex-shrink:0}.balls-chevron{color:#8b96a3;display:grid;place-items:center;transition:transform .15s ease}.balls-card[open] .balls-chevron{transform:rotate(180deg)}.balls-unknown{font-size:12px;color:#75808d;margin:-4px 0 10px 2px}
+@media(prefers-reduced-motion:reduce){.balls-chevron{transition:none}}
