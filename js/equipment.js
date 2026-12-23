@@ -60,7 +60,7 @@ function showPhotoViewer(url,name){
  image.onclick=()=>setNatural(!natural);image.onerror=()=>{area.replaceChildren(stateCard('Не удалось загрузить фотографию',''));zoom.disabled=true};image.src=url;d.showModal()
 }
 function photo(item,large=false){const e=node('div','eq-photo'+(large?' eq-photo-large':''));e.append(icon('equipment'));
- try{const url=new URL(String(item.photo_path||''));if(url.protocol==='https:'){const img=node('img');img.alt=item.name||'Оборудование';img.referrerPolicy='no-referrer';img.loading='lazy';const b=node('button','eq-photo-open');b.type='button';b.setAttribute('aria-label','Открыть фото: '+img.alt);b.title='Открыть фото';b.onclick=event=>{event.stopPropagation();showPhotoViewer(url.href,img.alt)};e.classList.add('smb-photo-pending');img.onload=()=>{e.classList.remove('smb-photo-pending');b.append(img);e.replaceChildren(b)};img.onerror=()=>e.classList.remove('smb-photo-pending');img.src=url.href}}catch{}
+ try{const mapped=item.image_source_path===item.photo_path&&item.image_url;const url=new URL(String(mapped||item.photo_path||''));if(url.protocol==='https:'){const thumb=new URL(url.href);if(thumb.hostname==='drive.google.com'&&thumb.pathname==='/thumbnail')thumb.searchParams.set('sz','w640');const img=node('img');img.alt=item.name||'Оборудование';img.referrerPolicy='no-referrer';img.loading='lazy';const b=node('button','eq-photo-open');b.type='button';b.setAttribute('aria-label','Открыть фото: '+img.alt);b.title='Открыть фото';b.onclick=event=>{event.stopPropagation();showPhotoViewer(url.href,img.alt)};e.classList.add('smb-photo-pending');img.onload=()=>{e.classList.remove('smb-photo-pending');b.append(img);e.replaceChildren(b)};img.onerror=()=>e.classList.remove('smb-photo-pending');img.src=thumb.href}}catch{}
  return e;
 }
 function wrap(list=false){closeEditor();closePhotoViewer();host.classList.toggle('eq-listing',list);const w=node('div',list?'eq-wrap eq-list-wrap':'eq-wrap');host.replaceChildren(w);return w}
@@ -98,7 +98,7 @@ function renderList(){
 }
 async function loadList(){
  if(!visible||!club)return;selected=null;listLoading=true;drawSearch=null;const req=beginLoad();setTopBar(null,true);
- try{const data=await readRows('equipment',{select:'equipment_id,bowling_center,name,photo_path',bowling_center:'eq.'+club.name,order:'name.asc,equipment_id.asc'},req.signal);if(!current(req))return;listLoading=false;items=data;renderList();host.scrollTop=0}
+ try{const data=await readRows('equipment',{select:'equipment_id,bowling_center,name,photo_path,image_url,image_source_path',bowling_center:'eq.'+club.name,order:'name.asc,equipment_id.asc'},req.signal);if(!current(req))return;listLoading=false;items=data;renderList();host.scrollTop=0}
  catch(e){if(current(req)){listLoading=false;const w=wrap(true);setTopBar();w.append(stateCard('Не удалось загрузить оборудование',e.message))}}
  finally{if(current(req))matte(false)}
 }
@@ -129,7 +129,7 @@ async function openDetail(item){
 }
 async function writeRow(table,method,id,values,clubName,equipmentId){
  if(!['equipment','equipment_works'].includes(table)||!['POST','PATCH'].includes(method)||!clubName)throw Error('Недопустимая операция');
- const isWork=table==='equipment_works',key=isWork?'work_id':'equipment_id',cols=isWork?'work_id,equipment_id,bowling_center,description,phone,amount,work_date':'equipment_id,bowling_center,name,photo_path';
+ const isWork=table==='equipment_works',key=isWork?'work_id':'equipment_id',cols=isWork?'work_id,equipment_id,bowling_center,description,phone,amount,work_date':'equipment_id,bowling_center,name,photo_path,image_url,image_source_path';
  const q=new URLSearchParams({select:cols});
  let body={...values};
  if(method==='PATCH'){if(id==null||String(id)==='')throw Error('Запись не выбрана');q.set(key,'eq.'+id);q.set('bowling_center','eq.'+clubName);if(isWork)q.set('equipment_id','eq.'+equipmentId)}

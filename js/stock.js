@@ -69,7 +69,7 @@ function card(item,detail=false,eager=false){
   if(detail||eager||!('IntersectionObserver' in window))begin();else{if(!photoObserver)photoObserver=new IntersectionObserver(entries=>{for(const entry of entries)if(entry.isIntersecting){photoObserver.unobserve(entry.target);entry.target._stockPhoto?.()}},{root:host,rootMargin:'180px'});preview._stockPhoto=begin;photoObserver.observe(preview)}
  }else if(!url)missing();else{
   const img=node('img');img.alt='Запчасть '+item.part_number;img.loading='lazy';img.decoding='async';img.referrerPolicy='no-referrer';
-  const thumb=/^https:\/\/res\.cloudinary\.com\/[^/]+\/image\/upload\//.test(url)?url.replace('/image/upload/','/image/upload/c_limit,w_640,q_auto,f_auto/'):url;
+  const thumb=/^https:\/\/res\.cloudinary\.com\/[^/]+\/image\/upload\//.test(url)?url.replace('/image/upload/','/image/upload/c_limit,w_640,q_auto,f_auto/'):(()=>{const u=new URL(url);if(u.hostname==='drive.google.com'&&u.pathname==='/thumbnail'){u.searchParams.set('sz','w640');return u.href}return url})();
   let triedOriginal=thumb===url;preview.classList.add('smb-photo-pending');img.onload=()=>preview.classList.remove('smb-photo-pending');
   img.onerror=()=>{if(!triedOriginal){triedOriginal=true;img.src=url;return}missing()};preview.append(img);img.src=thumb;if(detail)preview.onclick=()=>showViewer(item,url);
  }
