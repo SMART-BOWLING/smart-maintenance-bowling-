@@ -185,3 +185,11 @@ body.lane-settings-loading::after{opacity:1!important;background:var(--smb-loadi
 .topbar #stockCrumbs.order-origin-crumbs .order-origin-number{flex-shrink:1}
 .topbar #stockCrumbs.order-origin-crumbs .order-origin-part{flex:0 1 auto;min-width:0}
 @media(max-width:600px){.topbar #stockCrumbs.order-origin-crumbs{gap:3px;font-size:12px}.topbar #stockCrumbs.order-origin-crumbs .order-origin-root{max-width:45%}.topbar #stockCrumbs.order-origin-crumbs .order-origin-number{max-width:45%}}
+
+/* Store sale: searchable buyer suggestions, including remembered names and phones. */
+.store-customer-suggestions{display:grid;gap:0;max-height:220px;overflow:auto;border:1px solid var(--line);border-radius:9px;background:#fff;overscroll-behavior:contain;min-width:0}
+.store-customer-suggestions[hidden]{display:none!important}
+.store-customer-option{display:block;width:100%;min-height:44px;padding:10px 12px;text-align:left;border:0;background:transparent;font:inherit;color:var(--text);overflow-wrap:anywhere;cursor:pointer}
+.store-customer-option+.store-customer-option{border-top:1px solid #e8edf1}
+.store-customer-option:active{background:#eef3f5}
+.store-customer-new{font-size:12px;color:#687580;padding:10px 12px;border-top:1px solid #e8edf1}

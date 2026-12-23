@@ -11,6 +11,7 @@ const query=p=>new URLSearchParams(p).toString(),stamp=()=>String(Math.floor(Dat
 const endpoint=()=> "https://api.cloudinary.com/v1_1/"+encodeURIComponent(CLOUD)+"/image/";
 const serviceHeaders={apikey:SERVICE,Authorization:"Bearer "+SERVICE,"Content-Type":"application/json",Prefer:"return=representation"};
 const normalize=s=>String(s||"").toLowerCase().replace(/[^\p{L}\p{N}]/gu,"");
+function canStore(role){return ["ceo","bb","sm"].includes(role)}
 function canClub(role,center){return ["BLOCKBUSTER","SKYMALL","LS KH"].includes(center)&&(role==="ceo"||role==="bb"&&center==="BLOCKBUSTER"||role==="sm"&&center==="SKYMALL")}
 async function request(path,method="GET",body){
  const r=await fetch(BASE+"/rest/v1/"+path,{method,headers:serviceHeaders,body:body===undefined?undefined:JSON.stringify(body)});
@@ -18,10 +19,10 @@ async function request(path,method="GET",body){
  if(!r.ok){const e=new Error(String(data?.message||"Ошибка базы данных"));e.httpStatus=r.status;throw e}return data;
 }
 async function lookupRequest(id,user,center){
- const rows=await request("club_parts?"+query({select:"part_id,bowling_center,created_by",create_request_id:"eq."+id,limit:"1"}));
+ const rows=await request((center==="STORE"?"store_parts":"club_parts")+"?"+query({select:"part_id,bowling_center,created_by",create_request_id:"eq."+id,limit:"1"}));
  if(!rows?.length)return null;
  const row=rows[0];if(row.created_by!==user||row.bowling_center!==center)throw Error("Недопустимый идентификатор запроса.");
- const result=await request("club_parts_stock?"+query({part_id:"eq."+row.part_id,bowling_center:"eq."+center,limit:"1"}));
+ const result=await request((center==="STORE"?"store_parts_stock":"club_parts_stock")+"?"+query({part_id:"eq."+row.part_id,bowling_center:"eq."+center,limit:"1"}));
  return result?.[0]||null;
 }
 async function signature(fields){
@@ -57,10 +58,10 @@ async function upload(user,id,file){
 }
 async function removeUnused(photo){
  if(!photo)return true;
- if(!KEY||!SECRET||!/^BOWLING\/smb-stock-[a-f0-9-]{36}-[a-f0-9-]{36}$/i.test(photo.id))return false;
+ if(!KEY||!SECRET||!/^BOWLING\/smb-(?:stock-[a-f0-9-]{36}-[a-f0-9-]{36}|store-legacy-[a-f0-9]{32})$/i.test(photo.id))return false;
  try{
-  const rows=await request("club_parts?"+query({select:"part_id",photo_public_id:"eq."+photo.id,limit:"1"}));
-  if(rows?.length)return true; // Never destroy a photo still referenced by another row.
+  const [clubRows,storeRows]=await Promise.all(["club_parts","store_parts"].map(table=>request(table+"?"+query({select:"part_id",photo_public_id:"eq."+photo.id,limit:"1"}))));
+  if(clubRows?.length||storeRows?.length)return true; // Never destroy a photo still referenced by another row.
   const response=await cloudForm("destroy",{public_id:photo.id,type:"authenticated",invalidate:"true"});
   const data=await response.json().catch(()=>null);
   return response.ok&&["ok","not found"].includes(data?.result);
@@ -77,13 +78,14 @@ async function cdnPhoto(id,format,thumb){
 function imageResponse(r){return r?.ok&&r.body&&/^image\/(jpeg|png|webp)(?:;|$)/i.test(r.headers.get("content-type")||"")}
 async function readPhoto(req,headers){
  const start=Date.now(),url=new URL(req.url),center=url.searchParams.get("club")||"",partId=url.searchParams.get("part_id")||"",thumb=url.searchParams.get("size")==="thumb";
- if(!["BLOCKBUSTER","SKYMALL","LS KH"].includes(center)||!partId||partId.length>160||!partId.startsWith(center+"|"))return json({message:"Некорректная запчасть."},400);
+ if(!["BLOCKBUSTER","SKYMALL","LS KH","STORE"].includes(center)||!partId||partId.length>160||!partId.startsWith(center+"|"))return json({message:"Некорректная запчасть."},400);
  // Both calls use the caller's JWT: user verification and RLS authorization happen
  // in parallel. The table policy already checks active membership for this club.
- const [u,r]=await Promise.all([fetch(BASE+"/auth/v1/user",{headers}),fetch(BASE+"/rest/v1/club_parts?"+query({select:"photo_public_id,photo_format,created_by",part_id:"eq."+partId,bowling_center:"eq."+center,limit:"1"}),{headers})]);
+ const [u,r]=await Promise.all([fetch(BASE+"/auth/v1/user",{headers}),fetch(BASE+"/rest/v1/"+(center==="STORE"?"store_parts":"club_parts")+"?"+query({select:"photo_public_id,photo_format,created_by",part_id:"eq."+partId,bowling_center:"eq."+center,limit:"1"}),{headers})]);
  const [user,rows]=await Promise.all([u.json().catch(()=>null),r.json().catch(()=>null)]),row=rows?.[0];
  if(!u.ok||!uuid(user?.id))return json({message:"Войдите в аккаунт заново."},401);
- if(!r.ok||!row||!uuid(row.created_by)||!String(row.photo_public_id||"").startsWith("BOWLING/smb-stock-"+row.created_by+"-")||!/^BOWLING\/smb-stock-[a-f0-9-]{36}-[a-f0-9-]{36}$/i.test(row.photo_public_id)||!formats.includes(row.photo_format))return json({message:"Фото не найдено."},404);
+ const photoId=String(row?.photo_public_id||"");const owned=uuid(row?.created_by)&&photoId.startsWith("BOWLING/smb-stock-"+row.created_by+"-")&&/^BOWLING\/smb-stock-[a-f0-9-]{36}-[a-f0-9-]{36}$/i.test(photoId),legacy=center==="STORE"&&/^BOWLING\/smb-store-legacy-[a-f0-9]{32}$/i.test(photoId);
+ if(!r.ok||!row||(!owned&&!legacy)||!formats.includes(row.photo_format))return json({message:"Фото не найдено."},404);
  if(!KEY||!SECRET)return json({message:"Cloudinary не настроен."},503);
  const verified=Date.now();let media=null;
  try{media=await cdnPhoto(row.photo_public_id,row.photo_format,thumb)}catch{}
@@ -135,9 +137,9 @@ Deno.serve(async req=>{
   if(!access.ok||!rows?.[0]?.access_role)return json({message:"Нет доступа к складу."},403);role=rows[0].access_role;
   if(req.method==="DELETE"){
    const url=new URL(req.url),center=url.searchParams.get("club")||"",partId=url.searchParams.get("part_id")||"";
-   if(!canClub(role,center))return json({message:"Нет доступа к клубу."},403);
+   if(center==="STORE"?!canStore(role):!canClub(role,center))return json({message:"Нет доступа к складу."},403);
    if(!partId||partId.length>160||!partId.startsWith(center+"|"))return json({message:"Некорректная запчасть."},400);
-   const result=await request("rpc/stock_delete_part","POST",{p_user:user,p_center:center,p_part_id:partId});
+   const result=await request(center==="STORE"?"rpc/store_delete_part":"rpc/stock_delete_part","POST",{p_user:user,...(center==="STORE"?{}:{p_center:center}),p_part_id:partId});
    if(!result?.ok)throw Error("База не подтвердила удаление.");
    // Database removal is atomic; remove only the previously linked, now unused
    // protected Cloudinary photo. Photos from the shared library are untouched.
@@ -160,6 +162,13 @@ Deno.serve(async req=>{
    try{const args=orderEditArgs(data,user,role,center);return json(await orderEdit(args))}
    catch(e){return json({message:e instanceof Error?e.message:"Не удалось исправить заказ."},e.httpStatus>=500?502:400)}
   }
+  if(req.method==="POST"&&(action==="store-take"||action==="store-receive")){
+   if(!canStore(role))return json({message:"Нет доступа к магазину."},403);
+   if(Number(req.headers.get("content-length")||0)>16384)return json({message:"Некорректный запрос."},413);
+   const data=await req.json().catch(()=>null),partId=String(data?.part_id||""),qty=data?.quantity,requestId=data?.request_id,buyer=String(data?.buyer||"").trim(),sale=action==="store-take";
+   if(data?.club!=="STORE"||!partId.startsWith("STORE|")||partId.length>160||!uuid(requestId)||!Number.isSafeInteger(qty)||qty<1||qty>1000000||(sale&&(!buyer||buyer.length>160)))return json({message:"Проверьте количество и покупателя."},400);
+   try{const part=await request("rpc/store_move_part","POST",{p_user:user,p_part_id:partId,p_quantity:qty,p_request:requestId,p_action:sale?"take":"receive",p_buyer:sale?buyer:null});if(!part?.part_id)return json({message:"База не подтвердила операцию."},502);return json({ok:true,part})}catch(e){return json({message:e.message||"Не удалось сохранить операцию."},e.httpStatus>=400&&e.httpStatus<500?400:502)}
+  }
   if(req.method==="POST"&&(action==="take"||action==="receive")){
    const receipt=action==="receive";
    if(Number(req.headers.get("content-length")||0)>16384)return json({message:"Некорректный запрос."},413);
@@ -174,7 +183,7 @@ Deno.serve(async req=>{
   }
   const length=Number(req.headers.get("content-length")||0);if(length>9*1024*1024)return json({message:"Фото не должно превышать 8 МБ."},413);
   const form=await req.formData(),center=String(form.get("club")||""),number=String(form.get("part_number")||"").trim(),quantityText=String(form.get("quantity")??""),requestId=String(form.get("request_id")||""),file=form.get("file");
-  if(!canClub(role,center))return json({message:"Нет доступа к клубу."},403);
+  const isStore=action==="store-create";if(isStore?(center!=="STORE"||!canStore(role)):!canClub(role,center))return json({message:"Нет доступа к складу."},403);
   if(action==="order-receive-create"||action==="order-edit-create"){
    const correction=action==="order-edit-create",runner=correction?orderEdit:orderReceipt;
    let args;try{const context={order_id:form.get("order_id"),revision:form.get("revision"),quantity:quantityText,request_id:requestId,received_at:form.get("received_at"),patch:correction?JSON.parse(String(form.get("patch")||"null")):null};args=correction?orderEditArgs(context,user,role,center):receiptArgs(context,user,role,center)}
@@ -200,12 +209,12 @@ Deno.serve(async req=>{
   if(file!==null&&(!(file instanceof File)||!file.size||file.size>8*1024*1024||!supported.includes(file.type.toLowerCase())))return json({message:"Выберите фото JPG, PNG, WEBP или HEIC до 8 МБ."},400);
   const done=await lookupRequest(requestId,user,center);if(done)return json({ok:true,part:done});
   // Avoid uploading an image for a duplicate. The database repeats this check under a lock.
-  const list=await request("club_parts_stock?"+query({select:"part_number",bowling_center:"eq."+center,limit:"1000"}));
+  const list=await request((isStore?"store_parts_stock":"club_parts_stock")+"?"+query({select:"part_number",bowling_center:"eq."+center,limit:"1000"}));
   if(list?.some(x=>normalize(x.part_number)===normalize(number)))return json({message:"Такая запчасть уже есть в клубе. Откройте её карточку."},409);
   let photo=null;
   if(file){if(!KEY||!SECRET)return json({message:"Cloudinary не настроен."},503);photo=await upload(user,requestId,file)}
   try{
-   const saved=await request("rpc/stock_create_part","POST",{p_user:user,p_center:center,p_number:number,p_quantity:Number(quantityText),p_request:requestId,p_photo_id:photo?.id||null,p_photo_format:photo?.format||null});
+   const saved=await request(isStore?"rpc/store_create_part":"rpc/stock_create_part","POST",{p_user:user,...(isStore?{}:{p_center:center}),p_number:number,p_quantity:Number(quantityText),p_request:requestId,p_photo_id:photo?.id||null,p_photo_format:photo?.format||null});
    if(!saved?.part_id)throw Error("База не подтвердила запись.");
    return json({ok:true,part:saved},201);
   }catch(e){
