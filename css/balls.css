@@ -56,3 +56,35 @@ body.balls-loading::after{opacity:1!important;background:var(--smb-loading-tint)
 .balls-action-bar>.balls-transition{flex:1;min-width:0}
 .balls-delete-icon{display:grid;place-items:center;flex:0 0 44px;width:44px;height:44px;padding:0;border:0;border-radius:8px;background:#f4e7e9;color:#a45b60;cursor:pointer;touch-action:manipulation}
 .balls-delete-confirm{display:grid;gap:10px}.balls-delete-text{color:var(--text);font-size:14px;line-height:1.45;overflow-wrap:anywhere}
+
+/* Interactive weight distribution, shared with the inventory's status tabs. */
+.balls-content{min-width:0}
+.balls-chart-card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px 10px 10px;min-width:0}
+.balls-chart-header{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:0 4px 12px}
+.balls-chart-title{font-size:14px;font-weight:600;color:#65717d}.balls-chart-total{font-size:20px;color:var(--text);font-variant-numeric:tabular-nums}
+.balls-chart-scroll{overflow-x:auto;overflow-y:hidden;padding:20px 0 30px;overscroll-behavior-x:contain}
+.balls-chart-frame{height:clamp(230px,50vh,480px);display:grid;grid-template-columns:29px minmax(0,1fr);gap:4px}
+.balls-chart-axis,.balls-chart-plot{position:relative;min-width:0;height:100%}
+.balls-chart-tick{position:absolute;right:3px;transform:translateY(50%);font-size:11px;color:#778391;font-variant-numeric:tabular-nums}
+.balls-chart-plot{display:grid;align-items:stretch;border-bottom:1px solid #b9c3cc}
+.balls-chart-lines{position:absolute;inset:0;pointer-events:none}
+.balls-chart-line{position:absolute;left:0;right:0;height:1px;background:#e0e5ea}
+.balls-chart-column{position:relative;display:block;border:0;padding:0;background:transparent;min-width:0;height:100%;cursor:pointer;touch-action:manipulation;font:inherit;color:var(--text)}
+.balls-chart-bar{position:absolute;bottom:0;left:15%;right:15%;border-radius:5px 5px 0 0;background:#81b9a1}
+.balls-chart-stock .balls-chart-bar{background:#69b89a}.balls-chart-play .balls-chart-bar{background:#7ea3c4}.balls-chart-off .balls-chart-bar{background:#c98b91}
+.balls-chart-count{position:absolute;top:-19px;left:50%;transform:translateX(-50%);font-size:12px;font-weight:600;color:#465461;font-variant-numeric:tabular-nums}
+.balls-chart-weight{position:absolute;top:100%;left:50%;transform:translateX(-50%);margin-top:8px;font-size:11px;color:#65717d;font-variant-numeric:tabular-nums;white-space:nowrap}
+.balls-chart-caption{text-align:center;font-size:12px;color:#76828e}.balls-chart-note{font-size:12px;color:#76828e;padding:8px 4px 2px}
+.balls-table-hint{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 3px 12px;color:#65717d;font-size:13px}.balls-table-hint strong{color:var(--text)}
+.balls-table-shell{background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.balls-table{border-collapse:collapse;table-layout:fixed;width:100%;font-size:14px;color:var(--text)}
+.balls-table th{padding:12px 6px;background:#f1f3f5;font-size:12px;color:#65717d;text-align:center;font-weight:600}
+.balls-table th:first-child{width:47%}.balls-table th:nth-child(2){width:16%}.balls-table th:nth-child(3){width:37%}
+.balls-table td{padding:9px 6px;border-top:1px solid var(--line);vertical-align:middle;text-align:center;overflow-wrap:anywhere}
+.balls-table th+th,.balls-table td+td{border-left:1px solid var(--line)}
+.balls-table-row{cursor:pointer;touch-action:manipulation}.balls-table-row:active{background:#f5f6f8}
+.balls-table-number{font-weight:600}.balls-table-weight{font-variant-numeric:tabular-nums}
+.balls-table-status .balls-badge{display:inline-block;font-size:11px;padding:4px 6px;max-width:100%;white-space:normal}
+.balls-table-date{display:block;margin-top:4px;font-size:11px;color:#75808d;white-space:nowrap;font-variant-numeric:tabular-nums}
+.balls-detail-grid{max-width:700px;display:block;margin:auto}
+@media(min-width:768px){.balls-chart-card{padding:18px 24px 14px}.balls-chart-frame{grid-template-columns:36px minmax(0,1fr)}.balls-table th,.balls-table td{padding:14px}.balls-table-status .balls-badge{font-size:12px}}
