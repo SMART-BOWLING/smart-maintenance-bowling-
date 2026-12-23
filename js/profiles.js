@@ -79,14 +79,14 @@ function install(host,gameFrame,sync){frame=gameFrame;resync=sync;$("profileFirs
  if(recovery){const old=savedPersonal();persistPersonal(null);if(old?.access_token)request("/auth/v1/logout?scope=local",{},old.access_token).catch(()=>{})}else restorePersonal();
  setInterval(refreshPersonal,15000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshPersonal()});}
 function allowed(a,key){return !a?.profile||a.profile.enabled&&(a.profile.owner||a.profile.permissions.includes(key))}
-function pageAllowed(a,page){if(page==="settings")return true;if(!a?.login)return true;if(page==="game"&&a.active==="ls_kh")return false;if(!a.profile)return true;return allowed(a,page+".read")&&(a.clubs.length>0||["parts","videos","notebook"].includes(page))}
+function pageAllowed(a,page){if(page==="settings")return true;if(!a?.login)return false;if(page==="game"&&a.active==="ls_kh")return false;if(!a.profile)return true;return allowed(a,page+".read")&&(a.clubs.length>0||["parts","videos","notebook"].includes(page))}
 function guardRoute(a,route,origin){if(!a?.login||!a.profile)return false;if(route==="instructions"&&origin&&((origin.source==="tasks"&&allowed(a,"tasks.read"))||(origin.source==="all-tasks"&&allowed(a,"all-tasks.read"))))return false;if(!pageAllowed(a,route)){location.hash="settings";return true}return false}
 function sync(a,auth,active){const wasLogged=!!account?.login;account=a;if(!$("profileManage"))return;if(wasLogged&&!a?.login&&!setup&&!recovery&&!busy){$("siteLoginName").value="";setMode("identifier");}
  $("profileAdminSettings").hidden=!a?.profile?.owner||!a.profile.enabled;$("profileOwnerSetup").hidden=!setup||!a?.login||a.profile?.owner;
  if(recovery&&a?.login&&!autoLogout){autoLogout=true;if(personalSession)logoutPersonal();else frame.contentWindow.gameLogout();setMode("reset");return}
  if(!a?.login&&auth&&!auth.busy&&!auth.checking&&location.hash!=="#settings"){location.hash="settings";return}
  if(dialog&&(!a?.profile?.owner||!a.profile.enabled)){dialog.close();dialog.remove();dialog=null}
- for(const [page,id] of Object.entries(menu))$(id)?.classList.toggle("profile-hidden",!!a?.profile&&!pageAllowed(a,page));
+ for(const [page,id] of Object.entries(menu))$(id)?.classList.toggle("profile-hidden",!a?.login||!!a?.profile&&!pageAllowed(a,page));
  const s=JSON.stringify([a?.login,a?.profile,a?.active,location.hash]);if(s!==signature){signature=s;document.body.classList.toggle("profile-restricted",!!a?.profile&&!a.profile.owner);document.body.dataset.profilePermissions=(a?.profile?.permissions||[]).join(" ");document.body.dataset.profilePage=location.hash.slice(1);scheduleControlUpdate();}
 }
 function makeStatus(text){return text?node("p","profile-status",text):node("p","profile-status")}

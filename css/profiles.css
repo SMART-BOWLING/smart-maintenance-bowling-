@@ -2,3 +2,5 @@
 .profile-square{display:grid;place-items:center;flex:none}.profile-square svg{width:24px;height:24px;display:block;flex:none}
 
 #siteLogin [hidden]{display:none!important}#siteLoginButton{background:#deede4;color:#3d7b61;font-weight:650}#siteLogin #siteLoginName[readonly]{background:#f1f3f5;color:#56636f;border-color:#e1e4e8}.profile-login-links{margin-top:9px}#siteLogin .profile-login-links button{background:#e9edf5;color:#5e6d88}#siteLogin .profile-login-links button:only-child{width:100%}
+
+body.profile-signed-out #menuButton,body.profile-signed-out #settingsCrumbs,body.profile-signed-out .app>.topbar .smb-header-action,body.profile-signed-out .app>.topbar .eq-top-actions{display:none!important}body.profile-signed-out .app>.topbar{justify-content:flex-start;padding-left:18px}body.profile-signed-out .app>.topbar #pageTitle{display:block!important}
