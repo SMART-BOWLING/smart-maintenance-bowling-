@@ -72,21 +72,3 @@ body.lanes-loading::after{opacity:1!important;background:var(--smb-loading-tint)
 .fpe-summary-status{font-weight:600}.fpe-summary-status.fpe-good{color:#427d67}.fpe-summary-status.fpe-bad{color:#aa5860}.fpe-summary-pending{color:#a46625;text-align:center}.fpe-summary-coverage{text-align:right;white-space:nowrap}
 @media(min-width:768px){.fpe-summary-metric{padding:14px 10px}.fpe-summary-metric strong{font-size:23px}.fpe-summary-metric small,.fpe-summary-footer{font-size:13px}.fpe-summary-footer{padding:8px 14px}}
 @media(max-width:340px){.fpe-summary-metric strong{font-size:14px}.fpe-summary-footer{font-size:10px;padding-inline:5px}}
-
-/* Overall FPE and individual-lane charts share the selected month and year. */
-.fpe-mode-switch{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;background:#e9edf1;border-radius:9px;margin:0 0 12px}
-.fpe-mode{min-height:36px;padding:7px 10px;border:0;border-radius:7px;background:transparent;color:#637181;font:inherit;font-size:14px;font-weight:600;cursor:pointer;touch-action:manipulation}
-.fpe-mode.selected{background:#fff;color:#30343b;box-shadow:0 1px 3px #27384a14}
-@media(min-width:850px){.fpe-mode-switch{max-width:400px}}
-
-.fpe-comparison-legend{margin:5px 0 10px}
-.fpe-legend-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
-.fpe-legend-head strong{font-size:13px;color:var(--text,#30343b)}
-.fpe-legend-all{border:0;background:transparent;color:#586a7d;font:inherit;font-size:12px;font-weight:600;padding:7px 3px;cursor:pointer}
-.fpe-legend-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
-.fpe-legend-chip{display:flex;align-items:center;justify-content:center;gap:4px;min-width:0;min-height:34px;border:1px solid #e1e5e9;background:#f3f5f7;border-radius:7px;font:inherit;font-size:10.5px;font-weight:650;color:#394650;padding:5px 3px;cursor:pointer;touch-action:manipulation;white-space:nowrap}
-.fpe-legend-chip svg{flex:none;width:17px;height:10px}.fpe-legend-chip.muted{opacity:.42;background:#fff}.fpe-legend-chip.muted span{text-decoration:line-through}
-.fpe-archive-note{margin:8px 0;font-size:12px;line-height:1.4;color:#78828d}
-.fpe-comparison-caption{font-size:12px;color:#78828d;margin:10px 0 5px}
-@media(min-width:768px){.fpe-legend-grid{grid-template-columns:repeat(7,minmax(0,1fr))}.fpe-legend-chip{font-size:12px}.fpe-legend-chip svg{width:22px}}
-@media(max-width:350px){.fpe-legend-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
