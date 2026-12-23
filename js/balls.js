@@ -66,14 +66,33 @@ function openEntry(){
  };
 }
 function actionPanel(row,state){
- if(state!=='На складі'&&state!=='В грі')return null;
- const play=state==='На складі',label=play?'Ввести в игру':'Списать',action=play?'play':'write_off';
- const panel=node('div','balls-action-panel'),button=node('button','balls-transition '+(play?'balls-transition-play':'balls-transition-off'),label);button.type='button';panel.append(button);
+ const canMove=state==='На складі'||state==='В грі',play=state==='На складі',label=play?'Ввести в игру':'Списать',action=play?'play':'write_off';
+ const panel=node('div','balls-action-panel'),bar=node('div','balls-action-bar'),button=node('button','balls-transition '+(play?'balls-transition-play':'balls-transition-off'),label),trash=node('button','balls-delete-icon');
+ button.type=trash.type='button';trash.title='Удалить шар';trash.setAttribute('aria-label','Удалить шар '+row.inventory_number);trash.innerHTML='<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2m3 0-1 15H6L5 6m5 4v7m4-7v7"/></svg>';
+ if(canMove)bar.append(button);bar.append(trash);panel.append(bar);
+ trash.onclick=()=>{
+  if(mutation)return;
+  const confirm=node('div','balls-delete-confirm'),text=node('div','balls-delete-text','Удалить шар «'+row.inventory_number+'»? Все даты будут удалены.'),actions=node('div','balls-transition-buttons'),cancelButton=node('button','balls-transition-cancel','Отмена'),remove=node('button','balls-transition balls-transition-off','Удалить'),error=node('div','balls-transition-error');
+  cancelButton.type=remove.type='button';error.setAttribute('role','alert');actions.append(cancelButton,remove);confirm.append(text,actions,error);panel.replaceChildren(confirm);
+  cancelButton.onclick=()=>{if(!mutation)panel.replaceChildren(bar)};
+  remove.onclick=async()=>{
+   if(mutation)return;const op={identity,center,request,rowId:row.ball_id};mutation=op;setControls(true);remove.disabled=cancelButton.disabled=true;error.textContent='';confirm.setAttribute('aria-busy','true');
+   const current=()=>visible&&identity===op.identity&&center===op.center&&request===op.request&&mutation===op;
+   try{
+    const token=await document.getElementById('gameFrame').contentWindow.gameManualToken();if(!token)throw Error('Войдите повторно');if(!current())return;
+    const response=await fetch(BASE+'/rest/v1/rpc/delete_bowling_ball',{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+token,'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({p_ball_id:row.ball_id,p_center:op.center})});
+    const result=await response.json().catch(()=>null);if(!response.ok)throw Error(result?.message||'Не удалось удалить. Можно повторить.');if(result!==true)throw Error('Не удалось подтвердить удаление. Обновите страницу.');if(!current())return;
+    items=items.filter(x=>x.ball_id!==row.ball_id);const pos=host.scrollTop;mutation=null;render();host.scrollTop=pos;setControls(false);
+   }catch(err){if(current())error.textContent=err.message||'Не удалось удалить. Можно повторить.'}
+   finally{if(mutation===op){mutation=null;if(visible&&identity===op.identity&&request===op.request){remove.disabled=cancelButton.disabled=false;confirm.setAttribute('aria-busy','false');setControls(false)}}}
+  };
+ };
+ if(!canMove)return panel;
  button.onclick=()=>{
   if(mutation)return;const form=node('form','balls-transition-form'),field=node('label','balls-transition-field',play?'Дата ввода в игру':'Дата списания'),day=node('input');day.type='date';day.required=true;day.max=todayKyiv();day.min=play?row.received_date:row.in_play_date;day.value=day.max;field.append(dateControl(day,play?'Дата ввода в игру':'Дата списания'));
   const actions=node('div','balls-transition-buttons'),cancelButton=node('button','balls-transition-cancel','Отмена'),save=node('button','balls-transition '+(play?'balls-transition-play':'balls-transition-off'),label);
   cancelButton.type='button';save.type='submit';actions.append(cancelButton,save);const error=node('div','balls-transition-error');error.setAttribute('role','alert');form.append(field,actions,error);panel.replaceChildren(form);
-  cancelButton.onclick=()=>{if(!mutation)panel.replaceChildren(button)};
+  cancelButton.onclick=()=>{if(!mutation)panel.replaceChildren(bar)};
   form.onsubmit=async e=>{
    e.preventDefault();if(mutation||!day.value||!day.checkValidity())return;
    const op={identity,center,request,rowId:row.ball_id};mutation=op;setControls(true);day.disabled=save.disabled=cancelButton.disabled=true;error.textContent='';form.setAttribute('aria-busy','true');

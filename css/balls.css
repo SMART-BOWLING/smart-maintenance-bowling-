@@ -51,3 +51,8 @@ body.balls-loading::after{opacity:1!important;background:var(--smb-loading-tint)
 .balls-calendar:has(input:disabled){opacity:.6}
 
 #ballsCrumbs .eq-top-search{flex:1 1 0}#ballsCrumbs .eq-top-search input::-webkit-search-cancel-button{-webkit-appearance:none;display:none}
+
+.balls-action-bar{display:flex;align-items:center;justify-content:flex-end;gap:8px}
+.balls-action-bar>.balls-transition{flex:1;min-width:0}
+.balls-delete-icon{display:grid;place-items:center;flex:0 0 44px;width:44px;height:44px;padding:0;border:0;border-radius:8px;background:#f4e7e9;color:#a45b60;cursor:pointer;touch-action:manipulation}
+.balls-delete-confirm{display:grid;gap:10px}.balls-delete-text{color:var(--text);font-size:14px;line-height:1.45;overflow-wrap:anywhere}
