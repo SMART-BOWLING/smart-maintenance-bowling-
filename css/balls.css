@@ -37,3 +37,8 @@ body.balls-loading::after{opacity:1!important;background:var(--smb-loading-tint)
 .balls-transition-field input{box-sizing:border-box;width:100%;min-width:0;max-width:100%;min-height:44px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:#f5f6f8;color:var(--text);font-size:16px;display:block;-webkit-appearance:none;appearance:none}
 .balls-transition-buttons{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:8px}
 .balls-transition-error{color:#a45b60;font-size:13px;line-height:1.4}.balls-transition-error:empty{display:none}
+
+#ballsAddButton[hidden],#ballsCrumbs[hidden]{display:none!important}
+.balls-erased-label{font-size:14px;font-weight:600;color:var(--text)}
+.balls-host .stock-entry-field input[type=date]{display:block;-webkit-appearance:none;appearance:none;max-width:100%;min-width:0}
+.balls-host .stock-entry-field input[readonly]{color:#65717d}
