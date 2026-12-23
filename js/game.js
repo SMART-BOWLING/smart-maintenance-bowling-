@@ -115,9 +115,9 @@ async function authenticatedFetch(path,options={}){
   return response;
 }
 async function checkMonitoringAccess(signal){
-  const pr=await authenticatedFetch('/rest/v1/rpc/smb_my_profile',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}',signal});
+  const pr=await authenticatedFetch('/rest/v1/rpc/smb_my_profile_row',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}',signal});
   if(!pr.ok)throw new ApiError('Не удалось проверить профиль.',pr.status);
-  const personal=await pr.json();
+  const raw=await pr.json(),personal=Array.isArray(raw)?raw[0]||null:raw;
   if(personal?.personal){if(!personal.enabled)throw new ApiError('Доступ заблокирован.',403);return personal;}
 
   const response=await authenticatedFetch('/rest/v1/monitoring_users?select=access_role&active=eq.true&limit=1',{signal});
