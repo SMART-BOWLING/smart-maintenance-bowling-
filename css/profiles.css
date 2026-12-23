@@ -81,3 +81,15 @@ body.auth-checking .app{visibility:hidden;pointer-events:none}body.auth-checking
 .smb-center-staff-row .profile-user-comment{font-size:13px;line-height:1.35}
 .smb-center-staff-row .profile-badge{font-size:12px;align-self:start}
 .smb-center-staff-empty{border-top:1px solid #e5e7eb;padding:12px 13px;color:#75808d;font-size:14px}
+
+.smb-center-summary-right{gap:0}
+.smb-center-summary .smb-center-summary-right{justify-self:end;align-self:start}
+.smb-center-disabled-card{background:#f8f9fa;color:#727982}
+.smb-center-disabled-card .profile-user-centers{color:#a45c68}
+.smb-vector-pin-disabled{background:#9da4ae!important}
+.smb-center-action-head{gap:8px!important}.smb-center-action-head strong{min-width:0;overflow-wrap:anywhere}
+.smb-power-off{background:#f6e5e7!important;color:#a65560!important}
+.smb-center-location-text .smb-center-off-badge{justify-self:start;font-size:12px;color:#a64b57;padding:5px 8px;margin-top:3px}
+.smb-center-staff-control-row{border-top:1px solid #e5e7eb;display:flex;align-items:center;gap:8px;padding-right:12px}
+.smb-center-staff .smb-center-staff-control-row .smb-center-staff-row{border:0;flex:1;min-width:0;padding-right:4px}
+.smb-center-action-status:empty{display:none}
