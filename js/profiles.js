@@ -5,6 +5,33 @@ const menu={game:"gameButton",manuals:"manualButton",parts:"partsButton",stock:"
 const $=id=>document.getElementById(id),node=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=txt;return n},button=(txt,fn,cls="profile-secondary")=>{const b=node("button",cls,txt);b.type="button";b.onclick=fn;return b};
 let setup="",recovery="",recoveryError="",fragment=new URLSearchParams(location.hash.slice(1));if(fragment.get("setup"))setup=fragment.get("setup");if(fragment.get("type")==="recovery")recovery=fragment.get("access_token")||"";if(fragment.get("error"))recoveryError="Ссылка восстановления недействительна или истекла.";
 if(setup||recovery||recoveryError)history.replaceState(null,"",location.pathname+location.search+"#settings");
+let personalSession=null,personalData=null,personalPending=false,personalError="",personalRefresh=null,personalLoading=false,personalEpoch=0;
+const SESSION_KEY="smb_personal_session_v1";
+function savedPersonal(){try{return JSON.parse(localStorage.getItem(SESSION_KEY)||"null")}catch{return null}}
+function persistPersonal(session){personalSession=session;try{if(session)localStorage.setItem(SESSION_KEY,JSON.stringify(session));else localStorage.removeItem(SESSION_KEY)}catch{}}
+function asSession(d,email){return {access_token:d.access_token,refresh_token:d.refresh_token,expires_at:Number(d.expires_at)||Math.floor(Date.now()/1000)+Number(d.expires_in||3600),login:email,local_id:crypto.randomUUID()}}
+async function personalToken(){if(!personalSession)throw Error("Войдите в аккаунт");
+ if(personalSession.expires_at*1000>Date.now()+60000)return personalSession.access_token;
+ if(personalRefresh)return personalRefresh;const epoch=personalEpoch;
+ const work=async()=>{const latest=savedPersonal();if(latest?.login===personalSession.login&&latest.expires_at*1000>Date.now()+60000){personalSession=latest;return latest.access_token}
+ const d=await request("/auth/v1/token?grant_type=refresh_token",{refresh_token:(latest||personalSession).refresh_token},null);if(epoch!==personalEpoch)throw Error("Сеанс завершён");const refreshed=asSession(d,personalSession.login);persistPersonal(refreshed);return refreshed.access_token};
+ personalRefresh=(navigator.locks?.request?navigator.locks.request("smb-personal-refresh",work):work()).finally(()=>personalRefresh=null);return personalRefresh;
+}
+async function readPersonal(token){const r=await fetch(BASE+"/rest/v1/monitoring_users?select=access_role,profile_payload&active=eq.true&limit=1",{headers:{apikey:KEY,Authorization:"Bearer "+token}});if(!r.ok)throw Error("Сервер не подтвердил права доступа.");
+ const result=await r.json(),row=Array.isArray(result)?result[0]:result;let p=row?.profile_payload;if(typeof p==="string")try{p=JSON.parse(p)}catch{}
+ if(!p?.personal){const q=await request("/rest/v1/rpc/smb_my_profile_row",{},token);p=Array.isArray(q)?q[0]:q}
+ if(!p?.personal||!p.enabled)throw Error("Администратор не предоставил доступ или доступ заблокирован.");
+ return p;
+}
+function personalAccount(){if(!personalData||!personalSession)return null;const clubs=personalData.clubs.map(name=>({id:{SKYMALL:"skymall",BLOCKBUSTER:"blockbuster","LS KH":"ls_kh"}[name],name})).filter(c=>c.id);return {login:personalSession.login,active:clubs[0]?.id||null,clubs,profile:personalData}}
+function personalAuthState(){return personalSession||personalPending?{ready:!!personalData,checking:personalPending,busy:personalPending,message:personalError,error:!!personalError}:null}
+function adopt(){if(personalData&&personalSession){try{frame?.contentWindow?.gameAdoptPersonal?.(personalSession,personalData)}catch{}}resync?.()}
+async function loginPersonal(email,password){const epoch=++personalEpoch;personalPending=true;personalError="";resync?.();try{
+ const d=await request("/auth/v1/token?grant_type=password",{email,password},null);const s=asSession(d,email),profile=await readPersonal(s.access_token);if(epoch!==personalEpoch)return;personalData=profile;persistPersonal(s);adopt();
+ }catch(e){if(epoch===personalEpoch){personalData=null;persistPersonal(null);personalError=e.message;throw e}}finally{if(epoch===personalEpoch){personalPending=false;resync?.()}}}
+async function restorePersonal(){const s=savedPersonal();if(!s?.access_token||!s.refresh_token||!s.login)return;const epoch=++personalEpoch;personalPending=true;personalSession=s;try{const data=await readPersonal(await personalToken());if(epoch!==personalEpoch)return;personalData=data;adopt()}catch(e){if(epoch===personalEpoch){personalData=null;persistPersonal(null);personalError=e.message}}finally{if(epoch===personalEpoch){personalPending=false;resync?.()}}}
+async function logoutPersonal(){const old=personalSession;personalEpoch++;personalPending=false;personalData=null;persistPersonal(null);personalError="";try{frame?.contentWindow?.gameClearPersonal?.()}catch{}resync?.();if(old?.access_token)try{await request("/auth/v1/logout?scope=local",{},old.access_token)}catch{}}
+async function refreshPersonal(){if(!personalSession||!personalData||personalPending||personalLoading)return;personalLoading=true;const epoch=personalEpoch;try{const p=await readPersonal(await personalToken());if(epoch===personalEpoch&&JSON.stringify(p)!==JSON.stringify(personalData)){personalData=p;adopt()}}catch(e){if(epoch===personalEpoch){if(/доступ|права/i.test(e.message))await logoutPersonal()}}finally{personalLoading=false}}
 let frame=null,resync=null,mode=setup?"register":recovery?"reset":"login",busy=false,dialog=null,account=null,signature="",autoLogout=false;
 const emailOK=v=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)&&v.length<=254;
 function message(text,error=false){const el=$("profileMessage");if(!el)return;el.hidden=!text;el.textContent=text;el.classList.toggle("profile-error",error)}
@@ -16,24 +43,28 @@ function setMode(next){mode=next;const email=$("siteLoginName"),pw=$("sitePasswo
  if(setup&&next==="register")email.value=OWNER; message("");
 }
 async function request(path,body,token,method="POST"){const headers={apikey:KEY,"Content-Type":"application/json"};if(token)headers.Authorization="Bearer "+token;const r=await fetch(BASE+path,{method,headers,body:JSON.stringify(body)}),data=await r.json().catch(()=>null);if(!r.ok)throw Error(data?.message||data?.msg||data?.error_description||"Не удалось выполнить запрос.");return data;}
-async function rpc(name,data={}){const token=await frame.contentWindow.gameManualToken();return request("/rest/v1/rpc/"+name,data,token);}
-function handleSubmit(){if(mode==="login")return false;if(busy)return true;const email=$("siteLoginName").value.trim().toLowerCase(),pw=$("sitePassword").value,btn=$("siteLoginButton"),current=mode;
- if(current!=="reset"&&!emailOK(email)){message("Введите действующий email.",true);return true}if(current!=="forgot"&&(pw.length<10||new TextEncoder().encode(pw).length>72)){message("Пароль должен содержать не менее 10 символов (максимум 72 байта).",true);return true}
+async function rpc(name,data={}){const token=personalData?await personalToken():await frame.contentWindow.gameManualToken();return request("/rest/v1/rpc/"+name,data,token);}
+function handleSubmit(){if(mode==="login"&&(!($("siteLoginName")?.value||"").includes("@")||/@pinspotter\.example\.com$/i.test($("siteLoginName")?.value||"")))return false;if(busy)return true;const email=$("siteLoginName").value.trim().toLowerCase(),pw=$("sitePassword").value,btn=$("siteLoginButton"),current=mode;
+ if(current!=="reset"&&!emailOK(email)){message("Введите действующий email.",true);return true}if(current!=="forgot"&&current!=="login"&&(pw.length<10||new TextEncoder().encode(pw).length>72)){message("Пароль должен содержать не менее 10 символов (максимум 72 байта).",true);return true}
  busy=true;btn.classList.add("profile-busy");message("");
  (async()=>{try{
- if(current==="register"){await request("/functions/v1/smb-register",{email,password:pw,owner_code:email===OWNER?setup:null},null);setup="";setMode("login");await frame.contentWindow.gameSignIn(email,pw);if(!frame.contentWindow.gameAccount()?.login)message("Пароль создан. Войдите с новым паролем.");}
+ if(current==="register"){await request("/functions/v1/smb-register",{email,password:pw,owner_code:email===OWNER?setup:null},null);setup="";setMode("login");await loginPersonal(email,pw);}
+ else if(current==="login"){await loginPersonal(email,pw);}
  else if(current==="forgot"){const target=location.origin+location.pathname;await request("/auth/v1/recover?redirect_to="+encodeURIComponent(target),{email},null);message("Если аккаунт зарегистрирован, на его почту будет отправлена ссылка.");}
  else if(current==="reset"){await request("/auth/v1/user",{password:pw},recovery,"PUT");try{await request("/auth/v1/logout?scope=global",{},recovery)}catch{}recovery="";setMode("login");message("Пароль изменён. Войдите заново.");}
  }catch(e){message(e.message||"Не удалось выполнить запрос.",true)}finally{busy=false;btn.classList.remove("profile-busy");$("sitePassword").value="";resync?.()}})();return true
 }
 function install(host,gameFrame,sync){frame=gameFrame;resync=sync;$("profileFirst").onclick=()=>setMode(mode==="login"?"register":"login");$("profileForgot").onclick=()=>setMode("forgot");$("profileManage").onclick=openAdmin;
- $("profileOwnerSetupButton").onclick=()=>{frame.contentWindow.gameLogout();setMode("register");resync?.()};setMode(mode);if(recoveryError)message(recoveryError,true);}
+ $("profileOwnerSetupButton").onclick=()=>{if(personalSession)logoutPersonal();else frame.contentWindow.gameLogout();setMode("register");resync?.()};setMode(mode);if(recoveryError)message(recoveryError,true);
+ frame.addEventListener("load",()=>{if(personalData)adopt()});
+ if(recovery){const old=savedPersonal();persistPersonal(null);if(old?.access_token)request("/auth/v1/logout?scope=local",{},old.access_token).catch(()=>{})}else restorePersonal();
+ setInterval(refreshPersonal,15000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshPersonal()});}
 function allowed(a,key){return !a?.profile||a.profile.enabled&&(a.profile.owner||a.profile.permissions.includes(key))}
 function pageAllowed(a,page){if(page==="settings")return true;if(!a?.login)return true;if(page==="game"&&a.active==="ls_kh")return false;if(!a.profile)return true;return allowed(a,page+".read")&&(a.clubs.length>0||["parts","videos","notebook"].includes(page))}
 function guardRoute(a,route,origin){if(!a?.login||!a.profile)return false;if(route==="instructions"&&origin&&((origin.source==="tasks"&&allowed(a,"tasks.read"))||(origin.source==="all-tasks"&&allowed(a,"all-tasks.read"))))return false;if(!pageAllowed(a,route)){location.hash="settings";return true}return false}
 function sync(a,auth,active){account=a;if(!$("profileManage"))return;
  $("profileAdminSettings").hidden=!a?.profile?.owner||!a.profile.enabled;$("profileOwnerSetup").hidden=!setup||!a?.login||a.profile?.owner;
- if(recovery&&a?.login&&!autoLogout){autoLogout=true;frame.contentWindow.gameLogout();setMode("reset");return}
+ if(recovery&&a?.login&&!autoLogout){autoLogout=true;if(personalSession)logoutPersonal();else frame.contentWindow.gameLogout();setMode("reset");return}
  if(!a?.login&&auth&&!auth.busy&&!auth.checking&&location.hash!=="#settings"){location.hash="settings";return}
  if(dialog&&(!a?.profile?.owner||!a.profile.enabled)){dialog.close();dialog.remove();dialog=null}
  for(const [page,id] of Object.entries(menu))$(id)?.classList.toggle("profile-hidden",!!a?.profile&&!pageAllowed(a,page));
@@ -71,5 +102,5 @@ function updateControls(){if(!account?.profile||account.profile.owner){for(const
  let hidden=p&&!allowed(account,p);if(b.id==="framesAddButton")hidden=!allowed(account,"frames.create")&&!allowed(account,"frames.edit");b.classList.toggle("profile-action-hidden",!!hidden);}
 }
 new MutationObserver(records=>{if(records.some(r=>r.type==="childList"))scheduleControlUpdate()}).observe(document.body,{subtree:true,childList:true});
-window.smbProfiles={install,sync,guardRoute,pageAllowed,handleSubmit};
+window.smbProfiles={install,sync,guardRoute,pageAllowed,handleSubmit,personalAccount,personalAuthState,personalToken,logoutPersonal,isPersonal:()=>!!personalData};
 })();
