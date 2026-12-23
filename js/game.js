@@ -6,15 +6,15 @@ const LOGIN_DOMAIN='pinspotter.example.com';
 const AUTH_STORAGE='pinspotter_monitor_session_v2',CLUB_STORAGE='pinspotter_monitor_club_v1';
 const CLUBS=Object.freeze({
   skymall:{name:'SKYMALL',table:'skymall_daily',lanes:16},
-  blockbuster:{name:'BLOCKBUSTER',table:'blockbuster_daily',lanes:14}
+  blockbuster:{name:'BLOCKBUSTER',table:'blockbuster_daily',lanes:14},ls_kh:{name:'LS KH',table:null,lanes:14}
 });
 let activeClub='skymall';
 try{const saved=localStorage.getItem(CLUB_STORAGE);if(Object.hasOwn(CLUBS,saved))activeClub=saved}catch(e){}
 const ROLE_CLUBS=Object.freeze({ceo:Object.freeze(['skymall','blockbuster']),bb:Object.freeze(['blockbuster']),sm:Object.freeze(['skymall'])});
-let allowedClubs=[],accessRole=null;
+let allowedClubs=[],accessRole=null,personalProfile=null;const canGame=()=>Boolean(CLUBS[activeClub]?.table)&&(!personalProfile||personalProfile.enabled&&(personalProfile.owner||personalProfile.permissions?.includes('game.read')));
 let authSession=null,authEpoch=0,refreshPromise=null,authReady=false;
 class ApiError extends Error{constructor(message,status){super(message);this.status=status}}
-const loginEmail=login=>login.trim().toLowerCase()+'@'+LOGIN_DOMAIN;
+const loginEmail=login=>login.includes('@')?login.trim().toLowerCase():login.trim().toLowerCase()+'@'+LOGIN_DOMAIN;
 // Remember the session across browser restarts, without storing passwords.
 let persistentStorage=true;
 function savedSession(){
@@ -57,7 +57,7 @@ function setLoginBusy(busy){
 function clearSession(message='',removeStored=true){
   const previous=authSession;
   const saved=savedSession();
-  authEpoch++;authSession=null;authReady=false;refreshPromise=null;allowedClubs=[];accessRole=null;
+  authEpoch++;authSession=null;authReady=false;refreshPromise=null;allowedClubs=[];accessRole=null;personalProfile=null;
   if(removeStored&&(!saved||!previous||saved.local_id===previous.local_id)){
     try{localStorage.removeItem(AUTH_STORAGE)}catch(e){}
     try{sessionStorage.removeItem(AUTH_STORAGE);sessionStorage.removeItem('pinspotter_monitor_session_v1')}catch(e){}
@@ -115,6 +115,11 @@ async function authenticatedFetch(path,options={}){
   return response;
 }
 async function checkMonitoringAccess(signal){
+  const pr=await authenticatedFetch('/rest/v1/rpc/smb_my_profile',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}',signal});
+  if(!pr.ok)throw new ApiError('Не удалось проверить профиль.',pr.status);
+  const personal=await pr.json();
+  if(personal?.personal){if(!personal.enabled)throw new ApiError('Доступ заблокирован.',403);return personal;}
+
   const response=await authenticatedFetch('/rest/v1/monitoring_users?select=access_role&active=eq.true&limit=1',{signal});
   if(!response.ok)throw new ApiError('Доступ к мониторингу не настроен.',response.status);
   const data=await response.json();
@@ -123,19 +128,19 @@ async function checkMonitoringAccess(signal){
   return role;
 }
 function applyMonitoringAccess(role){
-  if(!Object.hasOwn(ROLE_CLUBS,role))throw new ApiError('Доступ к мониторингу не предоставлен.',403);
-  accessRole=role;allowedClubs=[...ROLE_CLUBS[role]];
+  if(role?.personal){personalProfile=role;accessRole='personal';allowedClubs=Object.keys(CLUBS).filter(id=>role.clubs.includes(CLUBS[id].name));}
+  else{if(!Object.hasOwn(ROLE_CLUBS,role))throw new ApiError('Доступ к мониторингу не предоставлен.',403);personalProfile=null;accessRole=role;allowedClubs=[...ROLE_CLUBS[role]];}
   const changed=!allowedClubs.includes(activeClub);
   if(changed){
-    activeClub=allowedClubs[0];rows=[];deviceIds=[];expanded.clear();table.innerHTML='';
+    activeClub=allowedClubs[0]||null;rows=[];deviceIds=[];expanded.clear();table.innerHTML='';
     $('detail').textContent='';initialJumpPending=true;
-    if(authReady)render();
+    if(authReady&&canGame())render();
   }
   syncClubDisplay();
   return changed;
 }
 function syncClubDisplay(){
-  $('clubName').textContent=CLUBS[activeClub].name;
+  $('clubName').textContent=CLUBS[activeClub]?.name||'Боулинг-центр не выбран';
   $('clubSwitch').hidden=allowedClubs.length<2;
   document.querySelectorAll('[data-club]').forEach(b=>{
     b.hidden=!allowedClubs.includes(b.dataset.club);
@@ -146,7 +151,7 @@ function syncClubDisplay(){
 function showMonitor(){
   authReady=true;$('authGate').hidden=true;$('stage').hidden=false;
   $('accountName').textContent=authSession.login;
-  syncClubDisplay();initialJumpPending=true;orientStage();render();load();
+  syncClubDisplay();initialJumpPending=true;if(canGame()){orientStage();render();load();}else{$('stage').hidden=true;}
 }
 async function restoreLogin(){
   authSession=savedSession();
@@ -166,7 +171,7 @@ async function restoreLogin(){
 async function signIn(e){
   e.preventDefault();
   const login=$('loginName').value.trim().toLowerCase(),password=$('loginPassword').value;
-  if(!/^[a-z0-9][a-z0-9_-]{0,39}$/.test(login)||!password){loginStatus('Введите логин и пароль.',true);return}
+  if(!( /^[a-z0-9][a-z0-9_-]{0,39}$/.test(login)||/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(login)&&login.length<=254)||!password){loginStatus('Введите логин и пароль.',true);return}
   setLoginBusy(true);loginStatus();
   let signedIn=false;const epoch=++authEpoch;
   try{
@@ -204,7 +209,7 @@ async function selectClub(club){
   try{localStorage.setItem(CLUB_STORAGE,club)}catch(e){}
   syncClubDisplay();
   rows=[];deviceIds=[];expanded.clear();table.innerHTML='';$('detail').textContent='';
-  render();initialJumpPending=true;await load();
+  $('stage').hidden=!canGame();if(canGame()){render();initialJumpPending=true;await load();}
 }
 
 const TIME_SCALE_KEY='skymall_pinspotter_time_scale';
@@ -458,6 +463,7 @@ function setDataLoading(on){
   else document.body.classList.toggle('standalone-loading',on);
 }
 async function load(){
+ if(!canGame())return;
   if(!authReady||!authSession)return;
   syncDateDisplay();
   const id=++seq;
@@ -475,7 +481,7 @@ async function load(){
     const role=await checkMonitoringAccess(signal);
     if(id!==seq||!authReady)return;
     applyMonitoringAccess(role);
-    const club=CLUBS[activeClub];
+    if(!canGame()){$('stage').hidden=true;return;}const club=CLUBS[activeClub];
     const q=new URLSearchParams({select:'device_id,event_date,heartbeat_times,sensor_times,sensor_count,updated_at',event_date:'eq.'+selectedDate,order:'device_id.asc'});
     const response=await authenticatedFetch('/rest/v1/'+club.table+'?'+q,{signal});
     if(!response.ok)throw new ApiError('HTTP '+response.status,response.status);
@@ -531,8 +537,11 @@ let initialAuthPending=true;
 restoreLogin().finally(()=>{initialAuthPending=false;$('authGate').hidden=authReady;});
 setInterval(()=>{if(authReady&&date.value===kyiv(new Date()).slice(0,10))load();},300000);
 
-window.gameAccount=()=>({login:authReady?authSession?.login:null,active:authReady?activeClub:null,clubs:authReady?allowedClubs.map(id=>({id,name:CLUBS[id].name})):[]});window.gameSelectClub=selectClub;window.gameLogout=signOut;
+window.gameAccount=()=>({login:authReady?authSession?.login:null,active:authReady?activeClub:null,clubs:authReady?allowedClubs.map(id=>({id,name:CLUBS[id].name})):[],profile:authReady?personalProfile:null});window.gameSelectClub=selectClub;window.gameLogout=signOut;
 window.gameAuthState=()=>({ready:authReady,checking:initialAuthPending,busy:$('loginButton').disabled,message:$('loginStatus').textContent,error:$('loginStatus').classList.contains('error')});
 window.gameSignIn=async(login,password)=>{if($('loginButton').disabled||authReady)return; $('loginName').value=login;$('loginPassword').value=password;try{await signIn({preventDefault(){}});}finally{$('loginPassword').value='';}};
 
 window.gameManualToken=async()=>{if(!authReady)throw Error("Войдите в аккаунт");return getAccessToken();};
+
+let checkingProfile=false;async function refreshPersonalProfile(){if(!authReady||!personalProfile||checkingProfile)return;checkingProfile=true;const epoch=authEpoch;try{const p=await checkMonitoringAccess();if(epoch!==authEpoch)return;if(!p?.personal)throw new ApiError('Доступ заблокирован.',403);const was=canGame();if(JSON.stringify(p)!==JSON.stringify(personalProfile)){applyMonitoringAccess(p);if(!canGame()){$('stage').hidden=true;seq++;controller?.abort();rows=[];table.innerHTML='';}else if(!was){$('stage').hidden=false;render();load();}}}catch(e){if(epoch===authEpoch&&[400,401,403].includes(e.status))clearSession('Доступ заблокирован.')}finally{checkingProfile=false}}
+setInterval(refreshPersonalProfile,15000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshPersonalProfile()});

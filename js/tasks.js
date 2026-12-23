@@ -31,7 +31,7 @@ function draw(){if(!grid||!loaded)return;grid.replaceChildren();const day=today(
 function render(){header();const wrap=node('div','tasks-wrap');grid=node('div','tasks-grid');wrap.append(grid);host.replaceChildren(wrap);draw()}
 function openInstruction(row){if(!visible||!loaded||pending.has(row.task_id)||!instructionIDs.has(row.instruction_id))return;window.siteOpenInstructionFromTask?.({identity,taskId:row.task_id,instructionId:row.instruction_id,query,searchOpen,scroll:host.scrollTop})}
 function closeConfirmation(restoreFocus=true){const m=confirmation;if(!m)return;confirmation=null;clearTimeout(m.timer);if(m.d.open)m.d.close();m.d.remove();if(restoreFocus&&m.opener?.isConnected)m.opener.focus({preventScroll:true})}
-function confirmCompletion(row){
+function confirmCompletion(row){if(window.siteCan&&!window.siteCan('tasks.complete'))return;
  if(!visible||!loaded||loading||confirmation||pending.has(row.task_id)||row.next_due_date>today())return;
  const d=node('dialog','tasks-confirm-dialog'),m={d,identity,epoch,opener:document.activeElement,timer:null};confirmation=m;d.setAttribute('aria-labelledby','tasksConfirmTitle');d.setAttribute('aria-describedby','tasksConfirmSummary');
  const title=node('h2','','Подтвердить выполнение?');title.id='tasksConfirmTitle';

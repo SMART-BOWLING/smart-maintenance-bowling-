@@ -46,7 +46,7 @@ function renderChart(){chartPeriod??=today().slice(0,7);const month=window.smbFp
 function draw(){if(!bodyArea||!loaded)return;bodyArea.replaceChildren();if(view==='history')renderHistory();else if(view==='chart')renderChart();else renderLanes()}
 function render(){header();bodyArea=node('div','lanes-wrap');host.replaceChildren(bodyArea);draw()}
 function closePicker(force=false){if(!modal||modal.busy&&!force)return;const m=modal;modal=null;if(m.d.open)m.d.close();m.d.remove()}
-function openPicker(lane){if(!loaded||loading||lane>laneCount||modal)return;
+function openPicker(lane){if(window.siteCan&&!window.siteCan('lanes.create'))return;if(!loaded||loading||lane>laneCount||modal)return;
  const d=node('dialog','lanes-error-dialog'),m={d,center,lane,identity,request:crypto.randomUUID(),selected:null,busy:false,isNew:false};modal=m;d.setAttribute('aria-label','Ошибка LANE '+lane);
  const head=node('div','lanes-dialog-head');head.append(node('strong','','Ошибка · LANE '+lane),button('lanes-icon','Закрыть',()=>closePicker(),closeIcon));const list=node('div','lanes-error-list'),newButton=button('lanes-error-option lanes-new-type','',()=>chooseNew());newButton.append(node('span','lanes-radio'),node('span','','Новый тип ошибки'));list.append(newButton);
  const options=[];for(const t of types){const b=button('lanes-error-option','',()=>{if(m.busy)return;m.selected=t.type_id;m.isNew=false;input.hidden=true;update()});b.append(node('span','lanes-radio'),node('span','',t.name));options.push({button:b,type:t});list.append(b)}

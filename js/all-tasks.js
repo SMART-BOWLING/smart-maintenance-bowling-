@@ -50,7 +50,7 @@ function equipmentChoices(original){
  if(original)add(original);
  return [['','Не указано'],...map.values(),['__custom__','Другое оборудование…']];
 }
-function openEntry(original){if(!visible||!loaded||loading||entry)return;if(tableScroll)scroll={x:tableScroll.scrollLeft,y:tableScroll.scrollTop};searchOpen=false;const st={original,id:original?.task_id||crypto.randomUUID(),identity,epoch,busy:false};entry=st;header();const wrap=node('div','stock-entry-wrap'),form=node('form','stock-entry-form all-tasks-form');
+function openEntry(original){if(window.siteCan&&!window.siteCan(original?'all-tasks.edit':'all-tasks.create'))return;if(!visible||!loaded||loading||entry)return;if(tableScroll)scroll={x:tableScroll.scrollLeft,y:tableScroll.scrollTop};searchOpen=false;const st={original,id:original?.task_id||crypto.randomUUID(),identity,epoch,busy:false};entry=st;header();const wrap=node('div','stock-entry-wrap'),form=node('form','stock-entry-form all-tasks-form');
  const title=node('input');title.type='text';title.required=true;title.maxLength=500;title.value=original?.title||'';title.placeholder='Название задачи';
  const existingRoles=[...new Set(['МЕХАНІК','ІНСТРУКТОР',...rows.map(r=>r.assignee).filter(Boolean),...(original?.assignee?[original.assignee]:[])])],assignee=choice([['','Не указан'],...existingRoles.map(r=>[r,roleName(r)])],original?.assignee??'МЕХАНІК');
  const eq=choice(equipmentChoices(original?.equipment),original?.equipment||'');const custom=node('input');custom.type='text';custom.maxLength=200;custom.placeholder='Название оборудования';const customField=field('Оборудование',custom);customField.hidden=true;custom.disabled=true;

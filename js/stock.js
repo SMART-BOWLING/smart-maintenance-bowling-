@@ -156,7 +156,7 @@ async function preparePhoto(original){
   const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.85));if(!blob||blob.size>maxPhoto)throw Error();file=new File([blob],'photo.jpg',{type:'image/jpeg'});return file;
  }catch{throw Error('Фото слишком большое. Выберите снимок до 8 МБ.')}finally{URL.revokeObjectURL(local)}
 }
-function openNewPart(context=null){
+function openNewPart(context=null){if(window.siteCan&&!window.siteCan((storeMode?'store':'stock')+'.create'))return;
  if(!visible||!selectedCenter||selected||clubHistory||newPart)return;
  if(!context?.orderId||context.identity!==identity||context.club!==selectedCenter)context=null;
  cancel();listScroll=host.scrollTop;listSearchOpen=searchOpen;searchOpen=false;grid=null;
@@ -222,7 +222,7 @@ function closeTake(toList=false){
  const part=takeForm.item;disposeTake();cancel();selected=part;
  if(toList)backToList(true);else{loadDetail(part);host.scrollTop=0}
 }
-function openTake(item,receipt=false){
+function openTake(item,receipt=false){if(window.siteCan&&!window.siteCan((item.bowling_center==='STORE'?'store':'stock')+(receipt?'.receive':'.take')))return;
  if(!visible||clubHistory||newPart||takeForm||stockDeleting||!item||item.bowling_center!==selectedCenter||(!receipt&&!(Number(item.stock_quantity)>0)))return;
  if(!selected){listScroll=host.scrollTop;listSearchOpen=searchOpen;returnToClub=null}
  cancel();closeViewer();closeHistoryMenu();selected=item;searchOpen=false;grid=null;
@@ -401,7 +401,7 @@ function backToList(skipClub=false){
  selected=null;clubHistory=false;returnToClub=null;searchOpen=listSearchOpen;
  const wrap=node('div','stock-wrap');grid=node('div','stock-grid');wrap.append(grid);host.replaceChildren(wrap);header();draw();host.scrollTop=listScroll;
 }
-async function deleteSelected(item){
+async function deleteSelected(item){if(window.siteCan&&!window.siteCan((item.bowling_center==='STORE'?'store':'stock')+'.delete'))return;
  if(stockDeleting||!visible||!item||selected?.part_id!==item.part_id||item.bowling_center!==selectedCenter)return;
  if(!window.confirm('Удалить запчасть '+item.part_number+' из '+item.bowling_center+'?\n\nВсе её операции также будут удалены. Отменить это действие нельзя.'))return;
  cancel();closeViewer();closeHistoryMenu();const id=requestId,center=selectedCenter,partId=item.part_id;aborter=new AbortController();const signal=aborter.signal;

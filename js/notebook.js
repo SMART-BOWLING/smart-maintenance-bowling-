@@ -239,7 +239,7 @@ async function load(){
  }catch(e){if(epoch===current&&id===requestId&&!signal.aborted){clearCache();host.replaceChildren(message('Не удалось открыть блокнот',e.message))}}
  finally{if(epoch===current&&id===requestId){listLoading=false;refresh.disabled=add.disabled=false;matte(false)}}
 }
-function openEditor(row){
+function openEditor(row){const editable=!window.siteCan||window.siteCan(row?'notebook.edit':'notebook.create');if(!row&&!editable)return;
  if(!active()||editor)return;
  const d=node('dialog','note-dialog'),form=node('form','note-form'),bar=node('div','note-dialog-head note-editor-header'),label=node('strong','note-editor-title',row?'Запись':'Новая запись');
  form.id='smb-note-editor-form';
@@ -247,11 +247,11 @@ function openEditor(row){
  const trash='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>';
  function control(aria,style,svg,fn){const b=button(aria,'note-editor-action '+style,fn);b.innerHTML=svg;b.title=aria;b.setAttribute('aria-label',aria);return b}
  const group=node('div','note-editor-actions');
- const del=control('Удалить запись','note-tone-danger',trash,deleteNote);del.hidden=!row;
+ const del=control('Удалить запись','note-tone-danger',trash,deleteNote);del.hidden=!row||!!window.siteCan&&!window.siteCan('notebook.delete');
  const save=node('button','note-save-button');save.type='submit';save.setAttribute('form',form.id);save.append(node('span','note-save-icon'));save.firstChild.innerHTML=check;save.append(node('span','','Сохранить'));
  const close=control('Закрыть','note-tone-neutral',icons.close,()=>closeEditor());
  group.append(del,close);bar.append(label,group);
- const area=node('textarea','note-textarea');area.placeholder='Текст записи';area.setAttribute('aria-label','Текст записи');area.maxLength=20000;area.value=row?.body||'';
+ const area=node('textarea','note-textarea');area.placeholder='Текст записи';area.setAttribute('aria-label','Текст записи');area.maxLength=20000;area.value=row?.body||'';area.readOnly=!editable;
  const gallery=node('div','note-edit-gallery'),input=node('input');input.type='file';input.accept='image/jpeg,image/png,image/webp,image/heic,image/heif';input.multiple=true;input.hidden=true;
  const fileButton=control('Добавить фото','note-tone-save',icons.plus,()=>input.click());
  const counter=node('span','note-photo-count'),photoHeader=node('div','note-image-actions'),photoGroup=node('div','note-editor-actions');
@@ -263,12 +263,12 @@ function openEditor(row){
  const state={dialog:d,row:row||null,epoch,controller:new AbortController(),pending:[],photos:[...(row?.notebook_photos||[])],queued:row?pendingFor(row):[],removed:new Set(),busy:false,id:row?.note_id||crypto.randomUUID(),created:Boolean(row),changed:false};state.hasUnsaved=()=>area.value.trim()!==String(state.row?.body||'').trim()||state.pending.length>0||state.removed.size>0;editor=state;
  const still=()=>editor===state&&state.epoch===epoch;
  const total=()=>state.photos.filter(x=>!state.removed.has(x.photo_id)).length+state.queued.length+state.pending.length;
- function removeBtn(fn){const b=button('Убрать фото','note-photo-remove',fn);b.innerHTML=icons.close;b.setAttribute('aria-label','Убрать фото');b.disabled=state.busy;return b}
+ function removeBtn(fn){const b=button('Убрать фото','note-photo-remove',fn);b.innerHTML=icons.close;b.setAttribute('aria-label','Убрать фото');b.disabled=!editable||state.busy;b.hidden=!editable;return b}
  function renderPhotos(){
   gallery.replaceChildren();for(const item of state.photos){if(state.removed.has(item.photo_id))continue;const box=node('div','note-edit-photo');box.append(photoTile(state.id,item,true),removeBtn(()=>{state.removed.add(item.photo_id);renderPhotos()}));gallery.append(box)}
   for(const job of state.queued){const box=node('div','note-edit-photo');box.append(pendingTile(state.id,job));gallery.append(box)}
   for(const item of state.pending){const box=node('div','note-edit-photo'),b=button('Открыть фото','note-photo-tile ready',()=>fullPhoto(item.url));const img=node('img');img.src=item.url;img.alt='Новое фото';b.replaceChildren(img);box.append(b,removeBtn(()=>{state.pending=state.pending.filter(x=>x!==item);revoke(item.url);renderPhotos()}));gallery.append(box)}
-  counter.textContent=total()+'/10';fileButton.disabled=state.busy||total()>=10;gallery.hidden=total()===0;
+  counter.textContent=total()+'/10';fileButton.disabled=!editable||state.busy||total()>=10;fileButton.hidden=!editable;footer.hidden=!editable;gallery.hidden=total()===0;
  }
  function busy(on){state.busy=on;d.classList.toggle('note-dialog-busy',on);d.setAttribute('aria-busy',String(on));area.disabled=save.disabled=del.disabled=close.disabled=on;fileButton.disabled=on||total()>=10;for(const b of gallery.querySelectorAll('.note-photo-remove'))b.disabled=on}
  input.onchange=()=>{
