@@ -1,8 +1,9 @@
 /* User-specific menu sorting mode, using a dedicated touch-friendly grip. */
 #menuOrderSettings[hidden],#menuOrderStart[hidden],#menuOrderCancel[hidden],#menuOrderOkay[hidden],#menuOrderStatus[hidden]{display:none!important}
-.menu-order-setting-row{gap:10px}
+.menu-order-setting-row{gap:8px;padding:8px 12px;min-height:56px}
 .menu-order-setting-actions{display:flex;align-items:center;justify-content:flex-end;gap:7px;flex-wrap:wrap}
 .menu-order-setting-actions button{min-height:42px;border:0;border-radius:8px;padding:8px 12px;font:inherit;font-size:13px;font-weight:650;cursor:pointer;background:var(--smb-history-bg,#ebeff5);color:var(--smb-history-color,#5b7090);touch-action:manipulation}
+.menu-order-setting-actions #menuOrderStart{min-width:145px}.menu-order-setting-actions #menuOrderStart.menu-order-saved{background:var(--smb-add-bg,#e1efe7);color:var(--smb-add-color,#3d8062)}
 .menu-order-setting-actions #menuOrderOkay{min-width:65px;background:var(--smb-add-bg,#e1efe7);color:var(--smb-add-color,#3d8062)}
 .menu-order-setting-actions #menuOrderCancel{background:#edf0f4;color:#657382}
 .menu-order-setting-actions button:disabled{opacity:.45;cursor:default}
