@@ -87,3 +87,14 @@
 .reserve-bottom-bar{flex:none;position:relative;z-index:6;padding:8px max(10px,env(safe-area-inset-right,0px)) 8px max(10px,env(safe-area-inset-left,0px));border-top:1px solid #dfe3e8;background:var(--background,#f7f8fa)}
 .reserve-bottom-bar .reserve-primary{display:block;max-width:1060px;margin:0 auto}
 @media(max-width:350px){.reserve-time-width{width:43px}.reserve-grid th.reserve-time-col,.reserve-time-btn{font-size:9.5px}.reserve-table-head{font-size:10px}}
+
+/* Compact booking board: no permanent explanatory copy or unused cards. */
+.reserve-wrap{gap:7px;padding-top:7px;padding-bottom:8px}
+.reserve-toolbar{padding:6px 8px}
+.reserve-grid-scroll{border-top:0}
+.reserve-grid thead th:first-child{border-top-left-radius:9px}
+.reserve-grid thead th:last-child{border-top-right-radius:9px}
+.reserve-selection{padding:7px;gap:6px}
+.reserve-bottom-bar{display:flex;align-items:center;gap:8px}
+.reserve-bottom-bar .reserve-clear{flex:0 0 44px;width:44px;height:44px;border-radius:9px}
+.reserve-bottom-bar .reserve-primary{flex:1 1 auto;min-width:0;margin:0 auto}
