@@ -9,11 +9,20 @@ const node=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.classNam
 let visible=false,identity='',center='',request=0,controller=null,items=[],query='',filter='all',searchOpen=false,grid=null,field=null,input=null,chips=null;
 function message(title,detail){const box=node('div','parts-state');box.append(node('strong','',title));if(detail)box.append(node('p','',detail));return box}
 const date=v=>/^\d{4}-\d{2}-\d{2}$/.test(v||'')?v.split('-').reverse().join('.'):'—';
+function ballStatus(row){
+ if(row.written_off_date)return ['Списано',row.written_off_date];
+ if(row.in_play_date)return ['В грі',row.in_play_date];
+ if(row.received_date)return ['На складі',row.received_date];
+ return ['',null];
+}
 function card(row){
- const status=stages.find(s=>s[0]===row.status)||['','Не указан','all'];
- const card=node('article','balls-card'),head=node('div','balls-head'),left=node('div','balls-number');
- left.append(node('span','balls-label','Инв. номер'),node('strong','',row.inventory_number||'—'));
- const meta=node('div','balls-meta');meta.append(node('span','balls-weight','Вес: '+row.weight),node('span','balls-badge balls-'+status[2],status[1]));head.append(left,meta);
+ const [state,value]=ballStatus(row),status=stages.find(s=>s[0]===state)||['','Не указан','all'];
+ const card=node('details','balls-card'),head=node('summary','balls-head'),left=node('div','balls-number');
+ const number=String(row.inventory_number??'').trim()||'—';
+ const weight=String(row.weight??'').trim();
+ left.append(node('strong','',number),node('span','balls-weight',weight?( /^\d+(?:[.,]\d+)?$/.test(weight)?weight+' lbs':weight):'—'));
+ const meta=node('div','balls-meta'),time=node('time','balls-status-date',date(value));if(value)time.dateTime=value;
+ meta.append(node('span','balls-badge balls-'+status[2],status[1]),time);head.append(left,meta);
  const timeline=node('div','balls-dates');
  for(const [label,value] of [['Поступление',row.received_date],['Ввод в игру',row.in_play_date],['Списание',row.written_off_date]]){
   const group=node('div','balls-date');group.append(node('span','balls-label',label));const time=node('time','',date(value));if(value)time.dateTime=value;group.append(time);timeline.append(group);
@@ -21,13 +30,13 @@ function card(row){
  card.append(head,timeline);return card;
 }
 function draw(){if(!grid||!chips)return;for(const button of chips.children){const status=button.dataset.status;button.setAttribute('aria-pressed',String(status===filter));button.classList.toggle('selected',status===filter)}
- const q=query.trim().toLocaleLowerCase();const rows=items.filter(r=>(filter==='all'||filter===r.status)&&(!q||String(r.inventory_number).toLocaleLowerCase().includes(q)));
+ const q=query.trim().toLocaleLowerCase();const rows=items.filter(r=>(filter==='all'||filter===ballStatus(r)[0])&&(!q||String(r.inventory_number).toLocaleLowerCase().includes(q)));
  grid.replaceChildren();if(!rows.length){grid.append(message(items.length?'Ничего не найдено':'Шаров пока нет'));return}const frag=document.createDocumentFragment();rows.forEach(row=>frag.append(card(row)));grid.append(frag);
 }
 function toggleSearch(on){searchOpen=on;search.setAttribute('aria-expanded',String(on));if(!field)return;field.hidden=!on;if(on)input.focus();else{query='';input.value='';draw()}}
 function render(){const wrap=node('div','balls-wrap');field=node('div','balls-search');field.hidden=!searchOpen;input=node('input');input.type='search';input.placeholder='Инвентарный номер';input.setAttribute('aria-label','Поиск по инвентарному номеру');input.value=query;input.oninput=()=>{query=input.value;draw()};input.onkeydown=e=>{if(e.key==='Escape')toggleSearch(false)};field.append(input);
  chips=node('div','balls-filters');chips.setAttribute('aria-label','Статус шаров');
- for(const [id,name,tone] of stages){const count=id==='all'?items.length:items.filter(x=>x.status===id).length;const b=node('button','balls-filter balls-filter-'+tone);b.type='button';b.dataset.status=id;b.append(node('span','',name),node('strong','',count));b.onclick=()=>{filter=id;draw()};chips.append(b)}
+ for(const [id,name,tone] of stages){const count=id==='all'?items.length:items.filter(x=>ballStatus(x)[0]).length;const b=node('button','balls-filter balls-filter-'+tone);b.type='button';b.dataset.status=id;b.append(node('span','',name),node('strong','',count));b.onclick=()=>{filter=id;draw()};chips.append(b)}
  grid=node('div','balls-grid');wrap.append(field,chips,grid);host.replaceChildren(wrap);draw();
 }
 function matte(on){document.body.classList.toggle('balls-loading',!!on);host.setAttribute('aria-busy',String(!!on))}
