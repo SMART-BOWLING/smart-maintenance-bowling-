@@ -49,3 +49,5 @@ body.balls-loading::after{opacity:1!important;background:var(--smb-loading-tint)
 .balls-calendar-icon{display:grid;place-items:center;flex:none;color:#75808d}
 .balls-host .balls-calendar input[type=date]{position:absolute;inset:0;display:block;width:100%;height:100%;min-height:0;min-width:0;max-width:100%;margin:0;padding:0;border:0;border-radius:inherit;box-sizing:border-box;opacity:0.01;background:transparent;color:transparent;cursor:pointer;z-index:1}
 .balls-calendar:has(input:disabled){opacity:.6}
+
+#ballsCrumbs .eq-top-search{flex:1 1 0}#ballsCrumbs .eq-top-search input::-webkit-search-cancel-button{-webkit-appearance:none;display:none}
