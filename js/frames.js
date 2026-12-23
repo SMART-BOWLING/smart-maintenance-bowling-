@@ -11,7 +11,7 @@ const fmtDate=d=>String(d||'').split('-').reverse().join('.');
 const fmtNum=n=>n==null?'—':Number(n).toLocaleString('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2});
 const sum=xs=>xs.reduce((s,v)=>s+Math.round(Number(v)*100),0)/100;
 // The form takes games; historical storage and tables use frames. Work in integer hundredths to avoid rounding drift.
-const gamesToFrames=v=>{const s=String(v).trim().replace(',','.');if(!/^\d{1,11}(\.\d{1,4})?$/.test(s))return null;const [whole,frac='']=s.split('.'),scaled=BigInt(whole)*10000n+BigInt(frac.padEnd(4,'0')),cents=(scaled*11n+50n)/100n;return cents<=99999999999999n?Number(cents)/100:null};
+const gamesToFrames=v=>{const s=String(v).trim().replace(',','.');if(!s)return 0;if(!/^\d{1,11}(\.\d{1,4})?$/.test(s))return null;const [whole,frac='']=s.split('.'),scaled=BigInt(whole)*10000n+BigInt(frac.padEnd(4,'0')),cents=(scaled*11n+50n)/100n;return cents<=99999999999999n?Number(cents)/100:null};
 const framesToGames=v=>String(Number((Number(v)/11).toFixed(4))).replace('.',',');
 const button=(cls,label,fn)=>{const b=node('button',cls,label);b.type='button';b.onclick=fn;return b};
 function state(text,detail){const b=node('div','parts-state');b.append(node('strong','',text));if(detail)b.append(node('p','',detail));return b}
