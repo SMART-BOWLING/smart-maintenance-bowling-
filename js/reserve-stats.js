@@ -26,7 +26,7 @@ function draw(keepScroll=false){if(!active||!host)return;const old=host.querySel
  const summary=section('Основные показатели');summary.append(cardGrid([metric('Брони',fmt(s.bookings)),metric('Часы брони',hours(s.hours)),metric('Средняя бронь',s.average==null?'—':hours(s.average)),metric('Загрузка',pct(s.utilization),'прошедшие дни')]));
  wrap.append(summary);
  let keys=period.startsWith('season:')?monthsOfSeason(Number(period.slice(7))):period.startsWith('month:')?[period.slice(6)]:Object.keys(data.monthly).sort();if(keys.length>1)wrap.append(chart(keys));wrap.append(report(),heatmap(s),ranking(s),attendance(s));
- const guests=section('Гости');guests.append(cardGrid([metric('Гости по номеру',fmt(s.uniqueGuests)),metric('Вернулись',fmt(s.repeatGuests)),metric('С телефоном',fmt(s.phoneBookings)),metric('Повторные',pct(s.uniqueGuests?s.repeatGuests/s.uniqueGuests*100:null))]),node('p','billiard-stat-muted','Повторный гость — один нормализованный номер телефона в разные дни.'));wrap.append(guests);
+ const guests=section('Гости');guests.append(cardGrid([metric('Уникальные гости',fmt(s.uniqueGuests)),metric('Повторные гости',fmt(s.repeatGuests)),metric('Брони с телефоном',fmt(s.phoneBookings)),metric('Доля повторных гостей',pct(s.uniqueGuests?s.repeatGuests/s.uniqueGuests*100:null))]),node('p','billiard-stat-muted','Гостей считаем по уникальным номерам телефонов. Повторные — бронировали в разные дни.'));wrap.append(guests);
  scroll.scrollTop=keepScroll?top:0
 }
 window.smbReserveStats={open,close,refresh:load};
