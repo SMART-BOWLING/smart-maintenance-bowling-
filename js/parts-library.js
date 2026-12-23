@@ -4,6 +4,9 @@
 const BASE="https://gntmfiuqvjyfhgjrqxim.supabase.co",KEY="sb_publishable_KQoT4zIA2JnrmUBaCJ15Qw_teZx82cd";
 const host=document.getElementById('partsHost'),crumbs=document.getElementById('partsCrumbs'),actions=document.getElementById('partsActions');
 const icons={
+ copy:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
+ check:'<path d="m5 12 4 4L19 6"/>',
+ scheme:'<rect x="3" y="3" width="7" height="6" rx="1"/><rect x="14" y="3" width="7" height="6" rx="1"/><rect x="8.5" y="15" width="7" height="6" rx="1"/><path d="M6.5 9v3h11V9M12 12v3"/>',
  search:'<circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/>',
  refresh:'<path d="M20 11a8 8 0 1 0-2.3 6M20 4v7h-7"/>',
  close:'<path d="m6 6 12 12M18 6 6 18"/>',
@@ -14,7 +17,7 @@ const node=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.classNa
 function icon(name){const e=node('span','eq-icon');e.setAttribute('aria-hidden','true');e.innerHTML='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">'+icons[name]+'</svg>';return e}
 function button(label,kind,fn,cls='smb-header-action eq-tone-search'){const b=node('button',cls);b.type='button';b.setAttribute('aria-label',label);b.title=label;b.append(icon(kind));b.onclick=fn;return b}
 function message(title,description){const e=node('div','parts-state');e.append(node('strong','',title));if(description)e.append(node('p','',description));return e}
-let visible=false,identity='',searchOpen=false,query='',items=[],requestId=0,aborter=null,viewer=null,grid=null;
+let visible=false,identity='',searchOpen=false,query='',items=[],requestId=0,aborter=null,viewer=null,grid=null,returnState=null;
 function safeImage(value){try{const u=new URL(String(value));return u.protocol==='https:'?u.href:null}catch{return null}}
 function closeViewer(){const d=viewer;if(!d)return;viewer=null;if(d.open)d.close();d.remove()}
 function showViewer(item,url){
@@ -28,13 +31,14 @@ function showViewer(item,url){
  d.addEventListener('click',e=>{if(e.target!==d)return;const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeViewer()});d.showModal();
 }
 function normalize(value){return String(value??'').toLowerCase().replace(/[^a-zа-яё0-9]/gi,'')}
+async function copyNumber(item,control){const value=String(item.part_number);try{try{await navigator.clipboard.writeText(value)}catch{const t=node('textarea');t.value=value;t.readOnly=true;t.style.cssText='position:fixed;left:0;top:0;opacity:0;font-size:16px';document.body.append(t);try{t.select();t.setSelectionRange(0,t.value.length);if(!document.execCommand('copy'))throw Error('copy')}finally{t.remove()}}control.replaceChildren(icon('check'));control.classList.add('parts-copy-done');control.title='Скопировано';control.setAttribute('aria-label','Скопировано');setTimeout(()=>{if(control.isConnected){control.replaceChildren(icon('copy'));control.classList.remove('parts-copy-done');control.title='Копировать номер';control.setAttribute('aria-label','Копировать номер '+value)}},1400)}catch{window.alert('Не удалось скопировать номер запчасти')}}
+function openScheme(item){if(!visible||!identity)return;const origin={identity,partNumber:String(item.part_number),query,searchOpen,scroll:host.scrollTop};if(!window.siteOpenManualFromLibrary?.(origin))window.alert('Выберите боулинг-центр в настройках')}
 function card(item){
- const b=node('button','parts-card');b.type='button';b.setAttribute('aria-label','Открыть фото запчасти '+item.part_number);
- const label=node('strong','parts-number',item.part_number),preview=node('span','parts-preview'),url=safeImage(item.image_url);
- b.append(label,preview);
- if(!url){preview.append(node('span','parts-image-missing','Фото недоступно'));b.disabled=true;return b}
- const img=node('img');img.alt='Запчасть '+item.part_number;img.loading='lazy';img.decoding='async';img.referrerPolicy='no-referrer';const thumbnail=/^https:\/\/res\.cloudinary\.com\/[^/]+\/image\/upload\//.test(url)?url.replace('/image/upload/','/image/upload/c_limit,w_480,q_auto,f_auto/'):url;let triedOriginal=thumbnail===url;preview.classList.add('smb-photo-pending');img.onload=()=>preview.classList.remove('smb-photo-pending');img.onerror=()=>{if(!triedOriginal){triedOriginal=true;img.src=url;return}preview.classList.remove('smb-photo-pending');preview.replaceChildren(node('span','parts-image-missing','Фото недоступно'));b.disabled=true};img.src=thumbnail;preview.append(img);
- b.onclick=()=>showViewer(item,url);return b;
+ const card=node('article','parts-card'),head=node('div','parts-card-header'),left=node('div','parts-number-line'),label=node('strong','parts-number',item.part_number);
+ const copy=button('Копировать номер '+item.part_number,'copy',()=>copyNumber(item,copy),'parts-card-action parts-copy-button'),scheme=button('Найти запчасть в схемах','scheme',()=>openScheme(item),'parts-card-action');
+ left.append(label,copy);head.append(left,scheme);const preview=node('button','parts-preview'),url=safeImage(item.image_url);preview.type='button';preview.setAttribute('aria-label','Открыть фото запчасти '+item.part_number);card.append(head,preview);
+ if(!url){preview.append(node('span','parts-image-missing','Фото недоступно'));preview.disabled=true;return card}
+ const img=node('img');img.alt='Запчасть '+item.part_number;img.loading='lazy';img.decoding='async';img.referrerPolicy='no-referrer';const thumbnail=/^https:\/\/res\.cloudinary\.com\/[^/]+\/image\/upload\//.test(url)?url.replace('/image/upload/','/image/upload/c_limit,w_720,q_auto,f_auto/'):url;let triedOriginal=thumbnail===url;preview.classList.add('smb-photo-pending');img.onload=()=>preview.classList.remove('smb-photo-pending');img.onerror=()=>{if(!triedOriginal){triedOriginal=true;img.src=url;return}preview.classList.remove('smb-photo-pending');preview.replaceChildren(node('span','parts-image-missing','Фото недоступно'));preview.disabled=true};img.src=thumbnail;preview.append(img);preview.onclick=()=>showViewer(item,url);return card;
 }
 function draw(){
  if(!grid)return;grid.replaceChildren();const text=normalize(query),filtered=items.filter(x=>!text||normalize(x.part_number).includes(text));if(!filtered.length){grid.append(message(text?'Ничего не найдено':'Библиотека пуста',text?'Проверьте номер запчасти.':''));return}
@@ -56,7 +60,7 @@ async function load(){
  cancel();const id=requestId;aborter=new AbortController();const signal=aborter.signal;grid=null;header(true);matte(true);
  try{const token=await document.getElementById('gameFrame').contentWindow.gameManualToken();const rows=[];
  for(let offset=0;;offset+=500){if(signal.aborted)return;const params=new URLSearchParams({select:'part_number,image_url',order:'part_number.asc',limit:'500',offset:String(offset)});const r=await fetch(BASE+'/rest/v1/parts_library?'+params,{headers:{apikey:KEY,Authorization:'Bearer '+token,Accept:'application/json'},cache:'no-store',signal});const data=await r.json().catch(()=>null);if(!r.ok)throw Error(data?.message||'HTTP '+r.status);if(!Array.isArray(data))throw Error('База вернула некорректный ответ');rows.push(...data);if(data.length<500)break}
- if(!visible||id!==requestId)return;items=rows.filter(x=>x?.part_number);const wrap=node('div','parts-wrap');grid=node('div','parts-grid');wrap.append(grid);host.replaceChildren(wrap);header();draw();host.scrollTop=0;
+ if(!visible||id!==requestId)return;items=rows.filter(x=>x?.part_number);const wrap=node('div','parts-wrap');grid=node('div','parts-grid');wrap.append(grid);host.replaceChildren(wrap);const restore=returnState?.identity===identity?returnState:null;returnState=null;if(restore){query=String(restore.query||'');searchOpen=!!restore.searchOpen}header();draw();host.scrollTop=restore?Math.max(0,Number(restore.scroll)||0):0;
  }catch(e){if(!visible||id!==requestId||signal.aborted)return;header();host.replaceChildren(message('Не удалось загрузить библиотеку',e.message))}
  finally{if(visible&&id===requestId)matte(false)}
 }
@@ -68,6 +72,6 @@ function sync(account,auth,isVisible){
  if(!account?.login){if(identity!=='signed-out'){identity='signed-out';reset();header(false,false);const box=message('Войдите в аккаунт','Для просмотра библиотеки требуется вход.');const b=node('button','eq-button','Перейти в настройки');b.type='button';b.onclick=()=>{location.hash='settings'};box.append(b);host.replaceChildren(box)}return}
  const next=String(account.login);if(identity===next)return;identity=next;reset();host.replaceChildren();load();
 }
-document.addEventListener('click',event=>{if(!visible||!searchOpen||crumbs.querySelector('.eq-top-search')?.contains(event.target)||actions.contains(event.target))return;setTimeout(()=>{if(visible&&searchOpen)toggleSearch(false)},0)},true);
-window.smbParts={sync};
+document.addEventListener('click',event=>{if(!visible||!searchOpen||crumbs.querySelector('.eq-top-search')?.contains(event.target)||actions.contains(event.target)||event.target.closest?.('.parts-card,.eq-image-dialog'))return;setTimeout(()=>{if(visible&&searchOpen)toggleSearch(false)},0)},true);
+window.smbParts={sync,restore:origin=>{returnState=origin},clearNavigation:()=>{returnState=null}};
 })();
