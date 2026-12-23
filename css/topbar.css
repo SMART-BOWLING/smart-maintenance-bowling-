@@ -41,9 +41,25 @@
 .topbar .crumbs .current,.topbar .eq-crumb-current{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;font-weight:600}
 .topbar .crumbs .current:only-child{font-weight:500}
 .topbar .eq-top-actions{display:flex;flex:0 0 auto;align-items:center;gap:var(--smb-action-gap)}
-.smb-tone-neutral,.eq-tone-refresh,.eq-tone-search{--smb-action-bg:#edf0f4;--smb-action-color:#5f6d7c}
-.eq-tone-edit{--smb-action-bg:#f8efdf;--smb-action-color:#8b6c40}
-.eq-tone-add{--smb-action-bg:#e5f2eb;--smb-action-color:#3d8062}
+/* One semantic palette for all SMB action buttons. */
+:root{
+ --smb-neutral-bg:#edf0f4;--smb-neutral-color:#5f6d7c;
+ --smb-add-bg:#e1efe7;--smb-add-color:#3d8062;
+ --smb-refresh-bg:#e7eff9;--smb-refresh-color:#4e729b;
+ --smb-history-bg:#ebeff5;--smb-history-color:#5b7090;
+ --smb-graph-bg:#eee8f6;--smb-graph-color:#7b619a;
+ --smb-edit-bg:#f8efdf;--smb-edit-color:#967643;
+ --smb-delete-bg:#f8e7e9;--smb-delete-color:#a95d65;
+ --smb-download-bg:#e2f1ee;--smb-download-color:#3e8175;
+}
+.smb-tone-neutral,.eq-tone-search,.eq-tone-settings,.eq-tone-zoom{--smb-action-bg:var(--smb-neutral-bg);--smb-action-color:var(--smb-neutral-color)}
+.eq-tone-add{--smb-action-bg:var(--smb-add-bg);--smb-action-color:var(--smb-add-color)}
+.eq-tone-refresh{--smb-action-bg:var(--smb-refresh-bg);--smb-action-color:var(--smb-refresh-color)}
+.eq-tone-history,.eq-tone-view{--smb-action-bg:var(--smb-history-bg);--smb-action-color:var(--smb-history-color)}
+.eq-tone-graph,.eq-tone-select{--smb-action-bg:var(--smb-graph-bg);--smb-action-color:var(--smb-graph-color)}
+.eq-tone-edit{--smb-action-bg:var(--smb-edit-bg);--smb-action-color:var(--smb-edit-color)}
+.eq-tone-delete,.eq-tone-close{--smb-action-bg:var(--smb-delete-bg);--smb-action-color:var(--smb-delete-color)}
+.eq-tone-download{--smb-action-bg:var(--smb-download-bg);--smb-action-color:var(--smb-download-color)}
 .topbar .smb-header-action,.topbar .eq-top-action{
  box-sizing:border-box;display:grid;place-items:center;flex:0 0 var(--smb-action-size);width:var(--smb-action-size);height:var(--smb-action-size);
  min-width:var(--smb-action-size);min-height:var(--smb-action-size);padding:0;border:0;border-radius:var(--smb-action-radius);
@@ -86,3 +102,23 @@ body.manual-page .app>.topbar{display:none}
  .topbar .eq-search-title{display:none}
  .topbar .eq-top-search{flex:1 1 0;max-width:none}
 }
+
+/* Repeated icon actions inside details use the same semantic colors. */
+.map-controls button.smb-header-action{width:var(--smb-action-size);height:var(--smb-action-size);min-width:var(--smb-action-size);min-height:var(--smb-action-size);border:0;border-radius:var(--smb-action-radius);background:var(--smb-action-bg);color:var(--smb-action-color);box-shadow:0 1px 5px #0002;padding:0}
+.map-controls button.smb-header-action svg{width:var(--smb-action-icon);height:var(--smb-action-icon)}
+.marker-panel .action-icon.edit-icon,.eq-work-actions .eq-work-edit-link{background:var(--smb-edit-bg);color:var(--smb-edit-color)}
+.marker-panel .action-icon.close-icon,.eq-work-delete-link,.balls-delete-icon,.stock-entry-clear-photo{background:var(--smb-delete-bg);color:var(--smb-delete-color)}
+.lanes-card .lanes-history-action{background:var(--smb-history-bg);color:var(--smb-history-color)}
+#orderDeleteButton.smb-header-action{background:var(--smb-delete-bg);color:var(--smb-delete-color)}
+#orderSelectButton.smb-header-action[aria-pressed=true]{background:var(--smb-delete-bg);color:var(--smb-delete-color)}
+
+/* The same add/remove/save colors follow their corresponding form actions. */
+#stockHost .stock-qty-plus,#shoppingHost .shopping-qty-plus,#ordersHost .order-plus,
+.marker-panel button.marker-order-plus{background:var(--smb-add-bg);color:var(--smb-add-color)}
+#stockHost .stock-qty-minus,#shoppingHost .shopping-qty-minus,#ordersHost .order-minus,
+.marker-panel button.marker-order-minus{background:var(--smb-delete-bg);color:var(--smb-delete-color)}
+#stockHost .stock-operation.stock-add,.stock-entry-form .stock-entry-save,.note-editor-actions .note-tone-save,
+.marker-panel button.marker-order-submit{background:var(--smb-add-bg);color:var(--smb-add-color)}
+#stockHost .stock-operation.stock-take,.note-editor-actions .note-tone-danger{background:var(--smb-delete-bg);color:var(--smb-delete-color)}
+.marker-panel .action-icon.copy-icon,.eq-copy-button{background:var(--smb-neutral-bg);color:var(--smb-neutral-color)}
+.marker-panel .action-icon.copy-icon.copied,.eq-copy-button.copied{background:var(--smb-add-bg);color:var(--smb-add-color)}
