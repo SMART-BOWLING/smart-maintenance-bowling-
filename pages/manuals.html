@@ -437,7 +437,7 @@ async function openPartSearchResult(match,query){
 /* Order-origin manual search reuses the same club-filtered marker lookup and focus. */
 function returnToSchemeOrder(mode){if(orderSchemeOrigin){try{parent.smbOrders?.returnFromStock(orderSchemeOrigin,mode)}catch{}}}
 function clearOrderManualContext(){if(!orderSchemeOrigin)return;orderSchemeOrigin=null;orderSchemeMatches=[];orderSchemeQuery='';back()}
-window.smbClearOrderManual=clearOrderManualContext;
+window.smbClearOrderManual=clearOrderManualContext;window.smbOpenStandaloneManual=()=>{clearOrderManualContext();if(selected||activeScheme)back();showPage(false)};
 function showOrderSchemeMatches(){if(!orderSchemeOrigin)return;generation++;activeScheme=null;searchFocus=null;selected=null;schemes=[];parts=[];closeSearch();busy(false);updateNav();if(orderSchemeMatches.length)renderPartSearchResults(orderSchemeMatches,orderSchemeQuery);else searchStatus('Запчасть '+orderSchemeQuery+' не найдена в схемах выбранного клуба.');$('workspace').scrollTop=0}
 async function openOrderSchemeTarget(target){
  if(!target||window.parent===window||!session)return;

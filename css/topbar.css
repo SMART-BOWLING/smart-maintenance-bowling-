@@ -122,3 +122,5 @@ body.manual-page .app>.topbar{display:none}
 #stockHost .stock-operation.stock-take,.note-editor-actions .note-tone-danger{background:var(--smb-delete-bg);color:var(--smb-delete-color)}
 .marker-panel .action-icon.copy-icon,.eq-copy-button{background:var(--smb-neutral-bg);color:var(--smb-neutral-color)}
 .marker-panel .action-icon.copy-icon.copied,.eq-copy-button.copied{background:var(--smb-add-bg);color:var(--smb-add-color)}
+
+#settingsCrumbs[hidden]{display:none!important}

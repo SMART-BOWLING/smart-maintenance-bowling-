@@ -509,5 +509,5 @@ function sync(account,auth,isVisible,isStore=false){
  const next=String(account.login)+'|'+center;if(identity===next)return;if(pendingOrderPart&&pendingOrderPart.identity!==next)pendingOrderPart=null;if(pendingOrderCreation&&pendingOrderCreation.identity!==next)pendingOrderCreation=null;identity=next;selectedCenter=center;reset();host.replaceChildren();if(pendingOrderCreation){const ctx=pendingOrderCreation;pendingOrderCreation=null;openNewPart(ctx);return}load();
 }
 document.addEventListener('click',event=>{if(!visible||selected||clubHistory||newPart||takeForm||!searchOpen||crumbs.querySelector('.eq-top-search')?.contains(event.target)||actions.contains(event.target))return;setTimeout(()=>{if(visible&&searchOpen)toggleSearch(false)},0)},true);
-window.smbStock={sync,openFromOrder,openOrderCreation};
+window.smbStock={sync,openFromOrder,openOrderCreation,clearNavigation:()=>{pendingOrderPart=null;pendingOrderCreation=null;stockOrderOrigin=null}};
 })();
