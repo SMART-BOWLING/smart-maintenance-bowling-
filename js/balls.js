@@ -9,6 +9,15 @@ const node=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.classNam
 let visible=false,identity='',center='',request=0,controller=null,items=[],query='',filter='all',searchOpen=false,grid=null,field=null,input=null,chips=null,mutation=null,entry=null;
 function message(title,detail){const box=node('div','parts-state');box.append(node('strong','',title));if(detail)box.append(node('p','',detail));return box}
 const date=v=>/^\d{4}-\d{2}-\d{2}$/.test(v||'')?v.split('-').reverse().join('.'):'—';
+// Keep the native calendar, but render its value independently of Safari's date-input alignment.
+function dateControl(input,label){
+ const box=node('div','balls-calendar'),value=node('span','balls-calendar-value'),icon=node('span','balls-calendar-icon');
+ value.setAttribute('aria-hidden','true');icon.setAttribute('aria-hidden','true');icon.innerHTML='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>';
+ input.setAttribute('aria-label',label);const update=()=>{value.textContent=input.value?date(input.value):'Выбрать дату'};
+ input.addEventListener('input',update);input.addEventListener('change',update);
+ input.addEventListener('click',()=>{if(typeof input.showPicker==='function'&&!input.disabled)try{input.showPicker()}catch{}});
+ box.append(value,icon,input);update();return box;
+}
 function ballStatus(row){
  if(row.written_off_date)return ['Списано',row.written_off_date];
  if(row.in_play_date)return ['В грі',row.in_play_date];
@@ -32,7 +41,7 @@ function openEntry(){
  const numberField=node('label','stock-entry-field','Инвентарный номер'),number=node('input');number.type='text';number.maxLength=160;number.required=true;number.autocomplete='off';number.autocapitalize='characters';numberField.append(number);
  const erasedLabel=node('label','stock-entry-own'),erased=node('input');erased.type='checkbox';erasedLabel.append(node('span','balls-erased-label','Номер стёрт'),erased);
  const weightField=node('label','stock-entry-field','Вес (lbs)'),weight=node('input');weight.type='number';weight.inputMode='decimal';weight.min='1';weight.max='16';weight.step='any';weight.required=true;weightField.append(weight);
- const dayField=node('label','stock-entry-field','Дата поступления'),day=node('input');day.type='date';day.max=todayKyiv();day.value=day.max;day.required=true;dayField.append(day);
+ const dayField=node('label','stock-entry-field','Дата поступления'),day=node('input');day.type='date';day.max=todayKyiv();day.value=day.max;day.required=true;dayField.append(dateControl(day,'Дата поступления'));
  const error=node('p','stock-entry-status');error.setAttribute('role','alert');const footer=node('div','stock-entry-footer'),save=node('button','stock-entry-save','Сохранить');save.type='submit';footer.append(save);form.append(numberField,erasedLabel,weightField,dayField,error,footer);wrap.append(form);host.replaceChildren(wrap);host.scrollTop=0;
  const valid=()=>Boolean((erased.checked||number.value.trim())&&weight.value&&Number(weight.value)>=1&&Number(weight.value)<=16&&day.value&&day.value<=day.max);
  const update=()=>{save.disabled=state.busy||!valid()};let manual='';
@@ -58,7 +67,7 @@ function actionPanel(row,state){
  const play=state==='На складі',label=play?'Ввести в игру':'Списать',action=play?'play':'write_off';
  const panel=node('div','balls-action-panel'),button=node('button','balls-transition '+(play?'balls-transition-play':'balls-transition-off'),label);button.type='button';panel.append(button);
  button.onclick=()=>{
-  if(mutation)return;const form=node('form','balls-transition-form'),field=node('label','balls-transition-field',play?'Дата ввода в игру':'Дата списания'),day=node('input');day.type='date';day.required=true;day.max=todayKyiv();day.min=play?row.received_date:row.in_play_date;day.value=day.max;field.append(day);
+  if(mutation)return;const form=node('form','balls-transition-form'),field=node('label','balls-transition-field',play?'Дата ввода в игру':'Дата списания'),day=node('input');day.type='date';day.required=true;day.max=todayKyiv();day.min=play?row.received_date:row.in_play_date;day.value=day.max;field.append(dateControl(day,play?'Дата ввода в игру':'Дата списания'));
   const actions=node('div','balls-transition-buttons'),cancelButton=node('button','balls-transition-cancel','Отмена'),save=node('button','balls-transition '+(play?'balls-transition-play':'balls-transition-off'),label);
   cancelButton.type='button';save.type='submit';actions.append(cancelButton,save);const error=node('div','balls-transition-error');error.setAttribute('role','alert');form.append(field,actions,error);panel.replaceChildren(form);
   cancelButton.onclick=()=>{if(!mutation)panel.replaceChildren(button)};
