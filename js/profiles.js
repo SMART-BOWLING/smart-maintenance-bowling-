@@ -32,29 +32,48 @@ async function loginPersonal(email,password){const epoch=++personalEpoch;persona
 async function restorePersonal(){const s=savedPersonal();if(!s?.access_token||!s.refresh_token||!s.login)return;const epoch=++personalEpoch;personalPending=true;personalSession=s;try{const data=await readPersonal(await personalToken());if(epoch!==personalEpoch)return;personalData=data;adopt()}catch(e){if(epoch===personalEpoch){personalData=null;persistPersonal(null);personalError=e.message}}finally{if(epoch===personalEpoch){personalPending=false;resync?.()}}}
 async function logoutPersonal(){const old=personalSession;personalEpoch++;personalPending=false;personalData=null;persistPersonal(null);personalError="";try{frame?.contentWindow?.gameClearPersonal?.()}catch{}resync?.();if(old?.access_token)try{await request("/auth/v1/logout?scope=local",{},old.access_token)}catch{}}
 async function refreshPersonal(){if(!personalSession||!personalData||personalPending||personalLoading)return;personalLoading=true;const epoch=personalEpoch;try{const p=await readPersonal(await personalToken());if(epoch===personalEpoch&&JSON.stringify(p)!==JSON.stringify(personalData)){personalData=p;adopt()}}catch(e){if(epoch===personalEpoch){if(/доступ|права/i.test(e.message))await logoutPersonal()}}finally{personalLoading=false}}
-let frame=null,resync=null,mode=setup?"register":recovery?"reset":"login",busy=false,dialog=null,account=null,signature="",autoLogout=false;
+let frame=null,resync=null,mode=setup?"register":recovery?"reset":"identifier",busy=false,dialog=null,account=null,signature="",autoLogout=false;
 const emailOK=v=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)&&v.length<=254;
+const legacyOK=v=>/^[a-z0-9][a-z0-9_-]{0,39}$/i.test(v)||/^[a-z0-9][a-z0-9_-]{0,39}@pinspotter\.example\.com$/i.test(v);
 function message(text,error=false){const el=$("profileMessage");if(!el)return;el.hidden=!text;el.textContent=text;el.classList.toggle("profile-error",error)}
-function setMode(next){mode=next;const email=$("siteLoginName"),pw=$("sitePassword"),form=$("siteLogin"),btn=$("siteLoginButton");if(!email||!pw||!form)return;
+function setMode(next,focus=false){mode=next;const email=$("siteLoginName"),pw=$("sitePassword"),form=$("siteLogin"),btn=$("siteLoginButton");if(!email||!pw||!form)return;
  const title=form.querySelector("h2");title.textContent=next==="register"?"Первый вход":next==="forgot"?"Восстановление пароля":next==="reset"?"Новый пароль":"Вход в аккаунт";
- btn.textContent=next==="register"?"Создать пароль":next==="forgot"?"Отправить ссылку":next==="reset"?"Сохранить пароль":"Войти";
- email.parentElement.hidden=next==="reset";email.required=next!=="reset";pw.parentElement.hidden=next==="forgot";pw.required=next!=="forgot";pw.autocomplete=next==="register"||next==="reset"?"new-password":"current-password";pw.value="";
- $("profileFirst").textContent=next==="login"?"Первый вход":"Вернуться ко входу";$("profileForgot").hidden=next!=="login";
- if(setup&&next==="register")email.value=OWNER; message("");
+ btn.textContent=next==="identifier"?"Далее":next==="register"?"Создать пароль":next==="forgot"?"Отправить ссылку":next==="reset"?"Сохранить пароль":"Войти";
+ const passwordVisible=["login","register","reset"].includes(next);email.parentElement.hidden=next==="reset";email.required=next!=="reset";email.readOnly=next!=="identifier";pw.parentElement.hidden=!passwordVisible;pw.required=passwordVisible;pw.autocomplete=next==="register"||next==="reset"?"new-password":"current-password";pw.value="";
+ $("profilePasswordLabel").textContent=next==="register"?"Придумайте пароль":next==="reset"?"Новый пароль":"Пароль";
+ $("profileFirst").hidden=next==="identifier"||next==="reset";$("profileFirst").textContent=next==="forgot"?"Вернуться ко входу":legacyOK(email.value)?"Изменить логин":"Изменить email";
+ $("profileForgot").hidden=next!=="login"||legacyOK(email.value);
+ $("profileLoginLinks").hidden=$("profileFirst").hidden&&$("profileForgot").hidden;
+ if(setup&&next==="register")email.value=OWNER;message("");
+ if(focus)requestAnimationFrame(()=>{if(mode===next)(passwordVisible?pw:email).focus()});
 }
 async function request(path,body,token,method="POST"){const headers={apikey:KEY,"Content-Type":"application/json"};if(token)headers.Authorization="Bearer "+token;const r=await fetch(BASE+path,{method,headers,body:JSON.stringify(body)}),data=await r.json().catch(()=>null);if(!r.ok)throw Error(data?.message||data?.msg||data?.error_description||"Не удалось выполнить запрос.");return data;}
 async function rpc(name,data={}){const token=personalData?await personalToken():await frame.contentWindow.gameManualToken();return request("/rest/v1/rpc/"+name,data,token);}
-function handleSubmit(){if(mode==="login"&&(!($("siteLoginName")?.value||"").includes("@")||/@pinspotter\.example\.com$/i.test($("siteLoginName")?.value||"")))return false;if(busy)return true;const email=$("siteLoginName").value.trim().toLowerCase(),pw=$("sitePassword").value,btn=$("siteLoginButton"),current=mode;
- if(current!=="reset"&&!emailOK(email)){message("Введите действующий email.",true);return true}if(current!=="forgot"&&current!=="login"&&(pw.length<10||new TextEncoder().encode(pw).length>72)){message("Пароль должен содержать не менее 10 символов (максимум 72 байта).",true);return true}
+function handleSubmit(){
+ if(busy)return true;const emailInput=$("siteLoginName"),email=emailInput.value.trim().toLowerCase(),pw=$("sitePassword").value,btn=$("siteLoginButton"),current=mode;
+ if(current==="login"&&legacyOK(email))return false;
+ if(current==="identifier"){
+  if(legacyOK(email)){emailInput.value=email;setMode("login",true);return true}
+  if(!emailOK(email)){message("Введите корректный email или старый логин.",true);return true}
+  emailInput.value=email;emailInput.readOnly=true;busy=true;btn.classList.add("profile-busy");message("");
+  (async()=>{try{const result=await request("/functions/v1/smb-register",{mode:"lookup",email,owner_code:email===OWNER?setup:null},null);
+   if(result?.mode!=="login"&&result?.mode!=="register")throw Error("Не удалось проверить доступ.");
+   if(mode==="identifier"&&emailInput.value===email)setMode(result.mode,true);
+  }catch(e){if(mode==="identifier")message(e.message||"Не удалось проверить email.",true)}
+  finally{busy=false;btn.classList.remove("profile-busy");emailInput.readOnly=mode!=="identifier";resync?.()}})();return true
+ }
+ if(current!=="reset"&&!emailOK(email)){message("Введите действующий email.",true);return true}
+ if((current==="register"||current==="reset")&&(pw.length<10||new TextEncoder().encode(pw).length>72)){message("Пароль должен содержать не менее 10 символов (максимум 72 байта).",true);return true}
+ if(current==="login"&&!pw){message("Введите пароль.",true);return true}
  busy=true;btn.classList.add("profile-busy");message("");
  (async()=>{try{
  if(current==="register"){await request("/functions/v1/smb-register",{email,password:pw,owner_code:email===OWNER?setup:null},null);setup="";setMode("login");await loginPersonal(email,pw);}
  else if(current==="login"){await loginPersonal(email,pw);}
  else if(current==="forgot"){const target=location.origin+location.pathname;await request("/auth/v1/recover?redirect_to="+encodeURIComponent(target),{email},null);message("Если аккаунт зарегистрирован, на его почту будет отправлена ссылка.");}
- else if(current==="reset"){await request("/auth/v1/user",{password:pw},recovery,"PUT");try{await request("/auth/v1/logout?scope=global",{},recovery)}catch{}recovery="";setMode("login");message("Пароль изменён. Войдите заново.");}
+ else if(current==="reset"){await request("/auth/v1/user",{password:pw},recovery,"PUT");try{await request("/auth/v1/logout?scope=global",{},recovery)}catch{}recovery="";setMode("identifier");message("Пароль изменён. Войдите заново.");}
  }catch(e){message(e.message||"Не удалось выполнить запрос.",true)}finally{busy=false;btn.classList.remove("profile-busy");$("sitePassword").value="";resync?.()}})();return true
 }
-function install(host,gameFrame,sync){frame=gameFrame;resync=sync;$("profileFirst").onclick=()=>setMode(mode==="login"?"register":"login");$("profileForgot").onclick=()=>setMode("forgot");$("profileManage").onclick=openAdmin;
+function install(host,gameFrame,sync){frame=gameFrame;resync=sync;$("profileFirst").onclick=()=>{if(!busy)setMode(mode==="forgot"?"login":"identifier",true)};$("profileForgot").onclick=()=>{if(!busy)setMode("forgot")};$("profileManage").onclick=openAdmin;
  $("profileOwnerSetupButton").onclick=()=>{if(personalSession)logoutPersonal();else frame.contentWindow.gameLogout();setMode("register");resync?.()};setMode(mode);if(recoveryError)message(recoveryError,true);
  frame.addEventListener("load",()=>{if(personalData)adopt()});
  if(recovery){const old=savedPersonal();persistPersonal(null);if(old?.access_token)request("/auth/v1/logout?scope=local",{},old.access_token).catch(()=>{})}else restorePersonal();
@@ -62,7 +81,7 @@ function install(host,gameFrame,sync){frame=gameFrame;resync=sync;$("profileFirs
 function allowed(a,key){return !a?.profile||a.profile.enabled&&(a.profile.owner||a.profile.permissions.includes(key))}
 function pageAllowed(a,page){if(page==="settings")return true;if(!a?.login)return true;if(page==="game"&&a.active==="ls_kh")return false;if(!a.profile)return true;return allowed(a,page+".read")&&(a.clubs.length>0||["parts","videos","notebook"].includes(page))}
 function guardRoute(a,route,origin){if(!a?.login||!a.profile)return false;if(route==="instructions"&&origin&&((origin.source==="tasks"&&allowed(a,"tasks.read"))||(origin.source==="all-tasks"&&allowed(a,"all-tasks.read"))))return false;if(!pageAllowed(a,route)){location.hash="settings";return true}return false}
-function sync(a,auth,active){account=a;if(!$("profileManage"))return;
+function sync(a,auth,active){const wasLogged=!!account?.login;account=a;if(!$("profileManage"))return;if(wasLogged&&!a?.login&&!setup&&!recovery&&!busy){$("siteLoginName").value="";setMode("identifier");}
  $("profileAdminSettings").hidden=!a?.profile?.owner||!a.profile.enabled;$("profileOwnerSetup").hidden=!setup||!a?.login||a.profile?.owner;
  if(recovery&&a?.login&&!autoLogout){autoLogout=true;if(personalSession)logoutPersonal();else frame.contentWindow.gameLogout();setMode("reset");return}
  if(!a?.login&&auth&&!auth.busy&&!auth.checking&&location.hash!=="#settings"){location.hash="settings";return}
