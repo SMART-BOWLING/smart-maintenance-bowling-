@@ -6,7 +6,7 @@ const host=document.getElementById('ballsHost'),refresh=document.getElementById(
 const clubs={blockbuster:'BLOCKBUSTER',skymall:'SKYMALL',ls_kh:'LS KH'};
 const stages=[['all','Все','all'],['На складі','На складе','stock'],['В грі','В игре','play'],['Списано','Списано','off']];
 const node=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=String(txt);return e};
-let visible=false,identity='',center='',request=0,controller=null,items=[],query='',filter='all',searchOpen=false,grid=null,field=null,input=null,chips=null;
+let visible=false,identity='',center='',request=0,controller=null,items=[],query='',filter='all',searchOpen=false,grid=null,field=null,input=null,chips=null,mutation=null;
 function message(title,detail){const box=node('div','parts-state');box.append(node('strong','',title));if(detail)box.append(node('p','',detail));return box}
 const date=v=>/^\d{4}-\d{2}-\d{2}$/.test(v||'')?v.split('-').reverse().join('.'):'—';
 function ballStatus(row){
@@ -14,6 +14,37 @@ function ballStatus(row){
  if(row.in_play_date)return ['В грі',row.in_play_date];
  if(row.received_date)return ['На складі',row.received_date];
  return ['',null];
+}
+function todayKyiv(){const a=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Kyiv',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());const p=Object.fromEntries(a.map(x=>[x.type,x.value]));return p.year+'-'+p.month+'-'+p.day}
+function setControls(busy){refresh.disabled=search.disabled=!!busy;if(input)input.disabled=!!busy;if(chips)for(const b of chips.children)b.disabled=!!busy;}
+function actionPanel(row,state){
+ if(state!=='На складі'&&state!=='В грі')return null;
+ const play=state==='На складі',label=play?'Ввести в игру':'Списать',action=play?'play':'write_off';
+ const panel=node('div','balls-action-panel'),button=node('button','balls-transition '+(play?'balls-transition-play':'balls-transition-off'),label);button.type='button';panel.append(button);
+ button.onclick=()=>{
+  if(mutation)return;const form=node('form','balls-transition-form'),field=node('label','balls-transition-field',play?'Дата ввода в игру':'Дата списания'),day=node('input');day.type='date';day.required=true;day.max=todayKyiv();day.min=play?row.received_date:row.in_play_date;day.value=day.max;field.append(day);
+  const actions=node('div','balls-transition-buttons'),cancelButton=node('button','balls-transition-cancel','Отмена'),save=node('button','balls-transition '+(play?'balls-transition-play':'balls-transition-off'),label);
+  cancelButton.type='button';save.type='submit';actions.append(cancelButton,save);const error=node('div','balls-transition-error');error.setAttribute('role','alert');form.append(field,actions,error);panel.replaceChildren(form);
+  cancelButton.onclick=()=>{if(!mutation)panel.replaceChildren(button)};
+  form.onsubmit=async e=>{
+   e.preventDefault();if(mutation||!day.value||!day.checkValidity())return;
+   const op={identity,center,request,rowId:row.ball_id};mutation=op;setControls(true);day.disabled=save.disabled=cancelButton.disabled=true;error.textContent='';form.setAttribute('aria-busy','true');
+   const current=()=>visible&&identity===op.identity&&center===op.center&&request===op.request&&mutation===op;
+   try{
+    const token=await document.getElementById('gameFrame').contentWindow.gameManualToken();
+    if(!token)throw Error('Войдите повторно');if(!current())return;
+    const response=await fetch(BASE+'/rest/v1/rpc/move_bowling_ball',{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+token,'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({p_ball_id:row.ball_id,p_center:op.center,p_action:action,p_date:day.value})});
+    const result=await response.json().catch(()=>null);if(!response.ok)throw Error(result?.message||'Не удалось сохранить. Можно повторить.');
+    const updated=Array.isArray(result)?result[0]:result;
+    if(!updated||updated.ball_id!==row.ball_id||updated.bowling_center!==op.center||ballStatus(updated)[0]!== (play?'В грі':'Списано'))throw Error('Не удалось подтвердить изменение. Обновите страницу.');
+    if(!current())return;
+    items=items.map(x=>x.ball_id===updated.ball_id?updated:x);const pos=host.scrollTop;
+    mutation=null;render(updated.ball_id);host.scrollTop=pos;setControls(false);
+   }catch(err){if(current())error.textContent=err.message||'Не удалось сохранить. Можно повторить.'}
+   finally{if(mutation===op){mutation=null;if(visible&&identity===op.identity&&request===op.request){day.disabled=save.disabled=cancelButton.disabled=false;form.setAttribute('aria-busy','false');setControls(false)}}}
+  };
+ };
+ return panel;
 }
 function card(row){
  const [state,value]=ballStatus(row),status=stages.find(s=>s[0]===state)||['','Не указан','all'];
@@ -28,22 +59,22 @@ function card(row){
  for(const [label,value] of [['Поступление',row.received_date],['Ввод в игру',row.in_play_date],['Списание',row.written_off_date]]){
   const group=node('div','balls-date');group.append(node('span','balls-label',label));const time=node('time','',date(value));if(value)time.dateTime=value;group.append(time);timeline.append(group);
  }
- card.append(head,timeline);return card;
+ card.append(head,timeline);const panel=actionPanel(row,state);if(panel)card.append(panel);return card;
 }
-function draw(){if(!grid||!chips)return;for(const button of chips.children){const status=button.dataset.status;button.setAttribute('aria-pressed',String(status===filter));button.classList.toggle('selected',status===filter)}
+function draw(openId){if(!grid||!chips||mutation)return;for(const button of chips.children){const status=button.dataset.status;button.setAttribute('aria-pressed',String(status===filter));button.classList.toggle('selected',status===filter)}
  const q=query.trim().toLocaleLowerCase();const rows=items.filter(r=>(filter==='all'||filter===ballStatus(r)[0])&&(!q||String(r.inventory_number).toLocaleLowerCase().includes(q)));
- grid.replaceChildren();if(!rows.length){grid.append(message(items.length?'Ничего не найдено':'Шаров пока нет'));return}const frag=document.createDocumentFragment();rows.forEach(row=>frag.append(card(row)));grid.append(frag);
+ grid.replaceChildren();if(!rows.length){grid.append(message(items.length?'Ничего не найдено':'Шаров пока нет'));return}const frag=document.createDocumentFragment();rows.forEach(row=>{const el=card(row);if(row.ball_id===openId)el.open=true;frag.append(el)});grid.append(frag);
 }
-function toggleSearch(on){searchOpen=on;search.setAttribute('aria-expanded',String(on));if(!field)return;field.hidden=!on;if(on)input.focus();else{query='';input.value='';draw()}}
-function render(){const wrap=node('div','balls-wrap');field=node('div','balls-search');field.hidden=!searchOpen;input=node('input');input.type='search';input.placeholder='Инвентарный номер';input.setAttribute('aria-label','Поиск по инвентарному номеру');input.value=query;input.oninput=()=>{query=input.value;draw()};input.onkeydown=e=>{if(e.key==='Escape')toggleSearch(false)};field.append(input);
+function toggleSearch(on){if(mutation)return;searchOpen=on;search.setAttribute('aria-expanded',String(on));if(!field)return;field.hidden=!on;if(on)input.focus();else{query='';input.value='';draw()}}
+function render(openId){const wrap=node('div','balls-wrap');field=node('div','balls-search');field.hidden=!searchOpen;input=node('input');input.type='search';input.placeholder='Инвентарный номер';input.setAttribute('aria-label','Поиск по инвентарному номеру');input.value=query;input.oninput=()=>{query=input.value;draw()};input.onkeydown=e=>{if(e.key==='Escape')toggleSearch(false)};field.append(input);
  chips=node('div','balls-filters');chips.setAttribute('aria-label','Статус шаров');
  for(const [id,name,tone] of stages){const count=id==='all'?items.length:items.filter(x=>ballStatus(x)[0]===id).length;const b=node('button','balls-filter balls-filter-'+tone);b.type='button';b.dataset.status=id;b.append(node('span','',name),node('strong','',count));b.onclick=()=>{filter=id;draw()};chips.append(b)}
- grid=node('div','balls-grid');wrap.append(field,chips);const unknown=items.filter(x=>!ballStatus(x)[0]).length;if(unknown)wrap.append(node('div','balls-unknown','Без статуса: '+unknown));wrap.append(grid);host.replaceChildren(wrap);draw();
+ grid=node('div','balls-grid');wrap.append(field,chips);const unknown=items.filter(x=>!ballStatus(x)[0]).length;if(unknown)wrap.append(node('div','balls-unknown','Без статуса: '+unknown));wrap.append(grid);host.replaceChildren(wrap);draw(openId);
 }
 function matte(on){document.body.classList.toggle('balls-loading',!!on);host.setAttribute('aria-busy',String(!!on))}
 function cancel(){request++;controller?.abort();controller=null;matte(false)}
-function reset(){cancel();items=[];query='';filter='all';searchOpen=false;grid=field=input=chips=null;refresh.disabled=search.disabled=true;search.setAttribute('aria-expanded','false');host.replaceChildren()}
-async function load(){if(!visible||!center)return;cancel();const current=request,club=center;controller=new AbortController();const signal=controller.signal;refresh.disabled=search.disabled=true;matte(true);
+function reset(){cancel();mutation=null;items=[];query='';filter='all';searchOpen=false;grid=field=input=chips=null;refresh.disabled=search.disabled=true;search.setAttribute('aria-expanded','false');host.replaceChildren()}
+async function load(){if(!visible||!center||mutation)return;cancel();const current=request,club=center;controller=new AbortController();const signal=controller.signal;refresh.disabled=search.disabled=true;matte(true);
  try{const token=await document.getElementById('gameFrame').contentWindow.gameManualToken();if(!token||signal.aborted)throw Error('Войдите повторно');const data=[];
   for(let offset=0;;offset+=500){const p=new URLSearchParams({select:'ball_id,bowling_center,inventory_number,weight,status,received_date,in_play_date,written_off_date',bowling_center:'eq.'+club,order:'received_date.desc.nullslast,ball_id.asc',limit:'500',offset:String(offset)});const res=await fetch(BASE+'/rest/v1/bowling_balls?'+p,{headers:{apikey:KEY,Authorization:'Bearer '+token,Accept:'application/json'},cache:'no-store',signal});const rows=await res.json().catch(()=>null);if(!res.ok||!Array.isArray(rows))throw Error('Не удалось получить записи');data.push(...rows.filter(r=>r.bowling_center===club));if(rows.length<500)break}
   if(!visible||current!==request||center!==club)return;items=data;render();host.scrollTop=0;
