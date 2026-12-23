@@ -50,7 +50,7 @@ function card(item,i){
   if(item.photo_public_id){photo.disabled=true;img.onerror=missing;privatePhoto(item).then(u=>{if(!photo.isConnected)return;img.src=u;photo.disabled=false;photo.onclick=()=>showPrivate(item,u)}).catch(()=>{if(photo.isConnected)missing()})}
   else{let tried=false;img.onerror=()=>{if(!tried&&img.src!==url){tried=true;img.src=url}else missing()};img.src=thumb(url);photo.onclick=()=>openPhoto(item.name,url)}
  }else missing();
- row.append(header,photo);a.append(row);const link=safeUrl(item.purchase_url);if(link){const footer=node('a','shopping-link','Открыть ссылку');footer.href=link;footer.target='_blank';footer.rel='noopener noreferrer';const icon=node('span','shopping-link-icon');icon.innerHTML=linkGlyph;footer.prepend(icon);a.append(footer)}return a
+ row.append(photo,header);a.append(row);const link=safeUrl(item.purchase_url);if(link){const footer=node('a','shopping-link','Открыть ссылку');footer.href=link;footer.target='_blank';footer.rel='noopener noreferrer';const icon=node('span','shopping-link-icon');icon.innerHTML=linkGlyph;footer.prepend(icon);a.append(footer)}return a
 }
 function draw(){if(!grid||entry)return;grid.replaceChildren();const q=query.trim().toLowerCase(),rows=items.filter(x=>!q||String(x.name).toLowerCase().includes(q));if(!rows.length){grid.append(message(q?'Ничего не найдено':'Покупок пока нет'));return}const frag=document.createDocumentFragment();rows.forEach((x,i)=>frag.append(card(x,i)));grid.append(frag)}
 function header(){
