@@ -34,3 +34,8 @@ body.orders-loading::after{opacity:1!important;background:var(--smb-loading-tint
 .order-form-info{padding:10px 12px;background:#f2f5f7;border-radius:8px;font-size:14px;color:#5e6e7c}.order-receive-info{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));text-align:center;border:1px solid var(--line);border-radius:8px;overflow:hidden}.order-receive-info>div{padding:10px 4px;display:grid;gap:6px}.order-receive-info>div+div{border-left:1px solid var(--line)}
 #orderEditButton{background:#f5edda;color:#967344}
 @media(max-width:650px){.order-detail{padding:12px;gap:13px}#ordersCrumbs .order-crumb{font-size:13px}#ordersCrumbs .order-crumb-current{font-size:13px}}
+
+.order-card-main{display:grid;gap:12px;padding:0;border:0;background:transparent;width:100%;min-width:0;text-align:left;color:inherit;font:inherit;cursor:pointer}
+.order-card-cost{min-width:0;display:grid;gap:4px}.order-card-bottom{min-height:42px}
+.order-related{display:flex;align-items:center;gap:7px;flex:none}.order-related-button{display:grid;place-items:center;width:38px;height:38px;border-radius:8px;border:0;background:#ebeff3;color:#607183;cursor:pointer;padding:0}.order-related-button svg{width:21px;height:21px}.order-detail-tools{justify-content:flex-end}
+.order-total-preview{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#f3f6f7;border-radius:8px;padding:11px 12px}.order-total-preview strong{font-size:17px;color:var(--text);overflow-wrap:anywhere;text-align:right}

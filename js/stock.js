@@ -19,6 +19,7 @@ function button(label,kind,fn,cls='smb-header-action eq-tone-search'){const b=no
 function message(title,description){const e=node('div','parts-state');e.append(node('strong','',title));if(description)e.append(node('p','',description));return e}
 const centers={skymall:'SKYMALL',blockbuster:'BLOCKBUSTER',ls_kh:'LS KH'};
 let selectedCenter='',visible=false,identity='',searchOpen=false,query='',items=[],requestId=0,aborter=null,viewer=null,grid=null,selected=null,clubHistory=false,returnToClub=null,listScroll=0,listSearchOpen=false,newPart=null,takeForm=null,stockDeleting=false;
+let pendingOrderPart=null;
 let protectedPhotos=new Map(),photoObserver=null,photoEpoch=0;
 let historySort={key:'date',dir:-1},machineFilter=null,dateFilter=null,historyRows=null,historySection=null,historyError=null,sortDialog=null;
 function safeImage(value){try{const u=new URL(String(value));return u.protocol==='https:'?u.href:null}catch{return null}}
@@ -454,18 +455,25 @@ async function load(){
   }
   if(!visible||id!==requestId||selectedCenter!==center)return;items=rows.filter(x=>x?.part_number&&x.bowling_center===center).sort(compareStock);
   const wrap=node('div','stock-wrap');grid=node('div','stock-grid');wrap.append(grid);host.replaceChildren(wrap);header();draw();host.scrollTop=0;
+  if(pendingOrderPart&&pendingOrderPart.identity===identity){const target=pendingOrderPart;pendingOrderPart=null;const match=items.find(p=>String(p.part_id)===target.partId&&p.bowling_center===center);if(match){openDetail(match);return}window.alert('Запчасть больше не доступна в выбранном клубе.');}
  }catch(e){if(!visible||id!==requestId||signal.aborted)return;header();host.replaceChildren(message('Не удалось загрузить запчасти',e.message))}
  finally{if(visible&&id===requestId)matte(false)}
 }
 function reset(){cancel();stockDeleting=false;disposeNewPart();disposeTake();resetPrivatePhotos();closeHistoryMenu();historySection=null;historyRows=null;historyError=null;machineFilter=null;dateFilter=null;historySort={key:'date',dir:-1};closeViewer();items=[];grid=null;selected=null;clubHistory=false;returnToClub=null;listScroll=0;listSearchOpen=false;searchOpen=false;query='';document.body.classList.remove('stock-search-open')}
+function openFromOrder(item){
+ const account=window.siteAccount?.(),center=centers[account?.active];if(!account?.login||!item?.part_id||item.bowling_center!==center)return false;
+ const target={partId:String(item.part_id),identity:String(account.login)+'|'+center};
+ if(visible&&identity===target.identity){const found=items.find(p=>String(p.part_id)===target.partId&&p.bowling_center===center);if(found){openDetail(found);return true}}
+ pendingOrderPart=target;location.hash='stock';return true
+}
 function sync(account,auth,isVisible){
  if(!isVisible){if(visible){visible=false;identity='';selectedCenter='';reset();host.replaceChildren();crumbs.replaceChildren();actions.replaceChildren()}return}
  visible=true;
  if(!auth||auth.checking){if(identity!=='checking'){identity='checking';selectedCenter='';reset();header(false,false);host.replaceChildren();matte(true)}return}
  if(!account?.login){if(identity!=='signed-out'){identity='signed-out';selectedCenter='';reset();header(false,false);const box=message('Войдите в аккаунт','Для просмотра запчастей требуется вход.');const b=node('button','eq-button','Перейти в настройки');b.type='button';b.onclick=()=>{location.hash='settings'};box.append(b);host.replaceChildren(box)}return}
  const center=centers[account.active];if(!center){if(identity!=='no-center'){identity='no-center';selectedCenter='';reset();header(false,false);host.replaceChildren(message('Клуб не выбран','Выберите клуб в настройках.'))}return}
- const next=String(account.login)+'|'+center;if(identity===next)return;identity=next;selectedCenter=center;reset();host.replaceChildren();load();
+ const next=String(account.login)+'|'+center;if(identity===next)return;if(pendingOrderPart&&pendingOrderPart.identity!==next)pendingOrderPart=null;identity=next;selectedCenter=center;reset();host.replaceChildren();load();
 }
 document.addEventListener('click',event=>{if(!visible||selected||clubHistory||newPart||takeForm||!searchOpen||crumbs.querySelector('.eq-top-search')?.contains(event.target)||actions.contains(event.target))return;setTimeout(()=>{if(visible&&searchOpen)toggleSearch(false)},0)},true);
-window.smbStock={sync};
+window.smbStock={sync,openFromOrder};
 })();
