@@ -214,7 +214,7 @@ function openNewPart(context=null){if(window.siteCan&&!window.siteCan((storeMode
  (async()=>{try{const t=await document.getElementById('gameFrame').contentWindow.gameManualToken();const rows=await fetchRows(t,'parts_library',{select:'part_number,image_url',order:'part_number.asc'},state.controller.signal);if(still()){state.library=rows;state.libraryReady=true;update()}}catch{if(still()){state.libraryError=true;state.libraryReady=true;update()}}})();
 }
 /* Take parts: quantities are totals for the selected equipment/range. */
-const equipmentGroups={pinspotter:'Pinspotter (P.S.)',lane_pair:'Пара дорожек',lane_machine:'Натирочная машина'};
+const equipmentGroups={pinspotter:'LANE',lane_pair:'Пара дорожек',lane_machine:'Натирочная машина'};
 function disposeTake(){if(!takeForm)return;const state=takeForm;takeForm=null;state.controller.abort()}
 function closeTake(toList=false){
  if(!takeForm||takeForm.busy)return;
@@ -275,7 +275,7 @@ function openTake(item,receipt=false){if(window.siteCan&&!window.siteCan((item.b
    fetchRows(t,stockTable(state.center),{select:'part_id,part_number,bowling_center,image_url,stock_quantity,has_own_photo,created_at',bowling_center:'eq.'+state.center,part_id:'eq.'+state.item.part_id},signal)
   ]);
   if(!still())return;const found=fresh.find(x=>x.part_id===state.item.part_id&&x.bowling_center===state.center);if(!found)throw Error('Запчасть больше недоступна.');
-  state.item={...state.item,...found};state.laneCount=settings[0]?.lane_count??null;state.options=inStore?options.filter(o=>o.label).map(o=>({...o,sort_order:0})):options.filter(o=>o.bowling_center===state.center&&equipmentGroups[o.group_code]&&!(o.group_code==='pinspotter'&&/^P\.S-\d+-\d+$/.test(o.equipment_id))).map(o=>o.group_code==='lane_pair'?{...o,label:'P.S-'+o.equipment_id,sort_order:o.equipment_id==='1-'+state.laneCount?1000:o.sort_order}:o);state.loaded=true;
+  state.item={...state.item,...found};state.laneCount=settings[0]?.lane_count??null;state.options=inStore?options.filter(o=>o.label).map(o=>({...o,sort_order:0})):options.filter(o=>o.bowling_center===state.center&&equipmentGroups[o.group_code]&&!(o.group_code==='pinspotter'&&/^LANE \d+-\d+$/.test(o.equipment_id))).map(o=>o.group_code==='lane_pair'?{...o,label:o.equipment_id,sort_order:o.equipment_id==='LANE 1-'+state.laneCount?1000:o.sort_order}:o);state.loaded=true;
   if(!inStore)state.options.sort((a,b)=>Number(a.sort_order)-Number(b.sort_order));setEquipment();if(!receipt&&Number(state.item.stock_quantity)<1)status.textContent='Нет в наличии.';
  }catch(e){if(still()){state.loaded=false;status.textContent=e.message||(receipt?'Не удалось загрузить запчасть.':'Не удалось загрузить оборудование.');update()}}
  finally{if(still())matte(false)}})();
@@ -289,7 +289,7 @@ const historyColumns=()=>{const list=storeMode?columns.map(c=>c.key==='equipment
 const partLabel=row=>String(row.part_number||String(row.part_id||'').split('|').slice(1).join('|')||'—');
 const compareText=new Intl.Collator('ru-RU',{numeric:true,sensitivity:'base'});
 function compareStock(a,b){const at=Date.parse(a.created_at)||0,bt=Date.parse(b.created_at)||0;return bt-at||compareText.compare(a.part_number,b.part_number)}
-const equip=row=>{if(row.bowling_center==='STORE')return String(row.buyer||row.equipment_id||'').trim();const value=String(row.equipment_id||'').trim();return /^\d+-\d+$/.test(value)?'P.S-'+value:value};
+const equip=row=>{if(row.bowling_center==='STORE')return String(row.buyer||row.equipment_id||'').trim();const value=String(row.equipment_id||'').trim();const m=value.match(/^(?:lane|pinspotter|p\s*\.?\s*s\s*\.?)\s*[-–]?\s*(\d{1,3})(?:\s*[-–]\s*(\d{1,3}))?$/i)||value.match(/^(\d{1,3})\s*[-–]\s*(\d{1,3})$/);return m?'LANE '+Number(m[1])+(m[2]?'-'+Number(m[2]):''):value};
 const operationLabel=row=>row.bowling_center==='STORE'&&row.operation_type==='Взято'?'Продажа':operationNames[row.operation_type]||row.operation_type||'—';
 const calendarFormat=new Intl.DateTimeFormat('en-CA',{year:'numeric',month:'2-digit',day:'2-digit',timeZone:'Europe/Kyiv'});
 function dayKey(row){const d=new Date(row.occurred_at);if(Number.isNaN(d.getTime()))return '';const parts=Object.fromEntries(calendarFormat.formatToParts(d).map(p=>[p.type,p.value]));return parts.year+'-'+parts.month+'-'+parts.day}

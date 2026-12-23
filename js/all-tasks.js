@@ -8,8 +8,8 @@ const button=(cls,label,fn,k)=>{const e=node('button',cls,k?undefined:label);e.t
 const today=()=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Kyiv',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(x=>[x.type,x.value]));return p.year+'-'+p.month+'-'+p.day};
 const date=d=>d?d.split('-').reverse().join('.'):'—',nextDate=(d,n)=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(d)||!Number.isInteger(n)||n<1||n>36500)return '';const t=new Date(d+'T12:00:00Z');if(!Number.isFinite(t.getTime()))return '';t.setUTCDate(t.getUTCDate()+n);return t.toISOString().slice(0,10)};
 const roleName=x=>x==='МЕХАНІК'?'Механик':x==='ІНСТРУКТОР'?'Инструктор':x||'—';
-function equipmentKey(v){const raw=String(v||'').trim(),key=raw.toLowerCase().replace(/\s+/g,' '),n=laneNumbers(raw);if(!raw)return '';if(['клуб','весь клуб','боулинг центр','боулинг-центр'].includes(key))return 'КЛУБ';if(key==='натирочная машина')return 'НАТИРОЧНАЯ МАШИНА';if(n)return 'P.S-'+n[0]+(n[1]!==n[0]?'-'+n[1]:'');return key}
-function eqName(v){const key=equipmentKey(v);return key==='КЛУБ'?'Боулинг-центр':key==='НАТИРОЧНАЯ МАШИНА'?'Натирочная машина':key.startsWith('P.S-')?key:String(v||'').trim()||'—'}
+function equipmentKey(v){const raw=String(v||'').trim(),key=raw.toLowerCase().replace(/\s+/g,' '),n=laneNumbers(raw);if(!raw)return '';if(['клуб','весь клуб','боулинг центр','боулинг-центр'].includes(key))return 'КЛУБ';if(key==='натирочная машина')return 'НАТИРОЧНАЯ МАШИНА';if(n)return 'LANE '+n[0]+(n[1]!==n[0]?'-'+n[1]:'');return key}
+function eqName(v){const key=equipmentKey(v);return key==='КЛУБ'?'Боулинг-центр':key==='НАТИРОЧНАЯ МАШИНА'?'Натирочная машина':key.startsWith('LANE ')?key:String(v||'').trim()||'—'}
 let visible=false,identity='',center='',epoch=0,controller=null,loading=false,loaded=false,rows=[],refs=[],groupStats=new Map(),laneCount=0,searchOpen=false,query='',searchField=null,searchInput=null,grid=null,tableScroll=null,sortKey='title',sortDir=1,entry=null,scroll={x:0,y:0},returnState=null;
 const can=permission=>!window.siteCan||window.siteCan(permission);
 const token=async()=>{const t=await $('gameFrame').contentWindow.gameManualToken();if(!t)throw Error('Войдите повторно.');return t},headers=t=>({apikey:KEY,Authorization:'Bearer '+t,Accept:'application/json'});
@@ -26,7 +26,7 @@ const statsFor=r=>groupStats.get(r.task_group||groupKey(r.title));
 const measure=(value)=>value==null?'—':Number(value).toLocaleString('ru-RU',{maximumFractionDigits:1});
 const statKeys=new Set(['avg_delay_days','avg_interval_days','suggested_period_days']);
 const compareText=(a,b)=>String(a||'').trim().localeCompare(String(b||'').trim(),'ru',{numeric:true,sensitivity:'base'});
-const laneNumbers=v=>{const m=String(v||'').trim().match(/^p\s*\.?\s*s\s*\.?\s*[-–]?\s*(\d+)(?:\s*[-–]\s*(\d+))?$/i);return m?[Number(m[1]),Number(m[2]||m[1])]:null};
+const laneNumbers=v=>{const raw=String(v||'').trim(),m=raw.match(/^(?:lane|pinspotter|p\s*\.?\s*s\s*\.?)\s*[-–]?\s*(\d{1,3})(?:\s*[-–]\s*(\d{1,3}))?$/i)||raw.match(/^(\d{1,3})\s*[-–]\s*(\d{1,3})$/);return m?[Number(m[1]),Number(m[2]||m[1])]:null};
 function compareEquipment(a,b){const x=laneNumbers(a),y=laneNumbers(b);if(x&&y)return x[0]-y[0]||x[1]-y[1];if(x)return -1;if(y)return 1;return compareText(a,b)}
 function ordered(){const q=query.trim().toLowerCase();const list=rows.filter(r=>!q||[r.title,r.equipment,eqName(r.equipment),r.assignee,roleName(r.assignee),r.period_days,date(r.last_completed_date),date(r.next_due_date)].some(x=>String(x??'').toLowerCase().includes(q)));return list.sort((a,b)=>{let x;if(statKeys.has(sortKey)){const av=statsFor(a)?.[sortKey],bv=statsFor(b)?.[sortKey];if(av==null&&bv!=null)return 1;if(bv==null&&av!=null)return -1;x=Number(av??0)-Number(bv??0)}else if(sortKey==='period_days'||sortKey==='source_order')x=(a[sortKey]??999999)-(b[sortKey]??999999);else if(sortKey==='equipment')x=compareEquipment(a.equipment,b.equipment);else x=compareText(a[sortKey],b[sortKey]);return x*sortDir||compareText(a.title,b.title)||compareEquipment(a.equipment,b.equipment)||compareText(a.task_id,b.task_id)})}
 function sort(k){if(sortKey===k)sortDir*=-1;else{sortKey=k;sortDir=1}drawTable(true)}
@@ -43,9 +43,9 @@ function equipmentChoices(original){
  const count=laneCount||Math.max(0,...rows.map(r=>laneNumbers(r.equipment)?.[1]||0)),map=new Map(),oldKey=equipmentKey(original);
  const add=v=>{const key=equipmentKey(v);if(!key||map.has(key))return;map.set(key,[key===oldKey?original:v,eqName(v)])};
  // Same order as the stock equipment picker: individual machines, all lanes, paired lanes, lane machine.
- for(let i=1;i<=count;i++)add('P.S-'+i);
- if(count>1)add('P.S-1-'+count);
- for(let i=1;i<count;i+=2)add('P.S-'+i+'-'+(i+1));
+ for(let i=1;i<=count;i++)add('LANE '+i);
+ if(count>1)add('LANE 1-'+count);
+ for(let i=1;i<count;i+=2)add('LANE '+i+'-'+(i+1));
  add('НАТИРОЧНАЯ МАШИНА');add('КЛУБ');
  for(const v of rows.map(r=>r.equipment).filter(Boolean).sort(compareText))if(!laneNumbers(v))add(v);
  if(original)add(original);
