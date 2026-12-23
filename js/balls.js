@@ -1,0 +1,50 @@
+/* Club-scoped bowling ball inventory. Inventory numbers are labels from physical balls, not generated IDs. */
+(()=>{
+'use strict';
+const BASE='https://gntmfiuqvjyfhgjrqxim.supabase.co',KEY='sb_publishable_KQoT4zIA2JnrmUBaCJ15Qw_teZx82cd';
+const host=document.getElementById('ballsHost'),refresh=document.getElementById('ballsRefreshButton'),search=document.getElementById('ballsSearchButton');
+const clubs={blockbuster:'BLOCKBUSTER',skymall:'SKYMALL',ls_kh:'LS KH'};
+const stages=[['all','Все','all'],['На складі','На складе','stock'],['В грі','В игре','play'],['Списано','Списано','off']];
+const node=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=String(txt);return e};
+let visible=false,identity='',center='',request=0,controller=null,items=[],query='',filter='all',searchOpen=false,grid=null,field=null,input=null,chips=null;
+function message(title,detail){const box=node('div','parts-state');box.append(node('strong','',title));if(detail)box.append(node('p','',detail));return box}
+const date=v=>/^\d{4}-\d{2}-\d{2}$/.test(v||'')?v.split('-').reverse().join('.'):'—';
+function card(row){
+ const status=stages.find(s=>s[0]===row.status)||['','Не указан','all'];
+ const card=node('article','balls-card'),head=node('div','balls-head'),left=node('div','balls-number');
+ left.append(node('span','balls-label','Инв. номер'),node('strong','',row.inventory_number||'—'));
+ const meta=node('div','balls-meta');meta.append(node('span','balls-weight','Вес: '+row.weight),node('span','balls-badge balls-'+status[2],status[1]));head.append(left,meta);
+ const timeline=node('div','balls-dates');
+ for(const [label,value] of [['Поступление',row.received_date],['Ввод в игру',row.in_play_date],['Списание',row.written_off_date]]){
+  const group=node('div','balls-date');group.append(node('span','balls-label',label));const time=node('time','',date(value));if(value)time.dateTime=value;group.append(time);timeline.append(group);
+ }
+ card.append(head,timeline);return card;
+}
+function draw(){if(!grid||!chips)return;for(const button of chips.children){const status=button.dataset.status;button.setAttribute('aria-pressed',String(status===filter));button.classList.toggle('selected',status===filter)}
+ const q=query.trim().toLocaleLowerCase();const rows=items.filter(r=>(filter==='all'||filter===r.status)&&(!q||String(r.inventory_number).toLocaleLowerCase().includes(q)));
+ grid.replaceChildren();if(!rows.length){grid.append(message(items.length?'Ничего не найдено':'Шаров пока нет'));return}const frag=document.createDocumentFragment();rows.forEach(row=>frag.append(card(row)));grid.append(frag);
+}
+function toggleSearch(on){searchOpen=on;search.setAttribute('aria-expanded',String(on));if(!field)return;field.hidden=!on;if(on)input.focus();else{query='';input.value='';draw()}}
+function render(){const wrap=node('div','balls-wrap');field=node('div','balls-search');field.hidden=!searchOpen;input=node('input');input.type='search';input.placeholder='Инвентарный номер';input.setAttribute('aria-label','Поиск по инвентарному номеру');input.value=query;input.oninput=()=>{query=input.value;draw()};input.onkeydown=e=>{if(e.key==='Escape')toggleSearch(false)};field.append(input);
+ chips=node('div','balls-filters');chips.setAttribute('aria-label','Статус шаров');
+ for(const [id,name,tone] of stages){const count=id==='all'?items.length:items.filter(x=>x.status===id).length;const b=node('button','balls-filter balls-filter-'+tone);b.type='button';b.dataset.status=id;b.append(node('span','',name),node('strong','',count));b.onclick=()=>{filter=id;draw()};chips.append(b)}
+ grid=node('div','balls-grid');wrap.append(field,chips,grid);host.replaceChildren(wrap);draw();
+}
+function matte(on){document.body.classList.toggle('balls-loading',!!on);host.setAttribute('aria-busy',String(!!on))}
+function cancel(){request++;controller?.abort();controller=null;matte(false)}
+function reset(){cancel();items=[];query='';filter='all';searchOpen=false;grid=field=input=chips=null;refresh.disabled=search.disabled=true;search.setAttribute('aria-expanded','false');host.replaceChildren()}
+async function load(){if(!visible||!center)return;cancel();const current=request,club=center;controller=new AbortController();const signal=controller.signal;refresh.disabled=search.disabled=true;matte(true);
+ try{const token=await document.getElementById('gameFrame').contentWindow.gameManualToken();if(!token||signal.aborted)throw Error('Войдите повторно');const data=[];
+  for(let offset=0;;offset+=500){const p=new URLSearchParams({select:'ball_id,bowling_center,inventory_number,weight,status,received_date,in_play_date,written_off_date',bowling_center:'eq.'+club,order:'received_date.desc.nullslast,ball_id.asc',limit:'500',offset:String(offset)});const res=await fetch(BASE+'/rest/v1/bowling_balls?'+p,{headers:{apikey:KEY,Authorization:'Bearer '+token,Accept:'application/json'},cache:'no-store',signal});const rows=await res.json().catch(()=>null);if(!res.ok||!Array.isArray(rows))throw Error('Не удалось получить записи');data.push(...rows.filter(r=>r.bowling_center===club));if(rows.length<500)break}
+  if(!visible||current!==request||center!==club)return;items=data;render();host.scrollTop=0;
+ }catch(e){if(visible&&current===request&&!signal.aborted){grid=field=input=chips=null;host.replaceChildren(message('Не удалось загрузить учёт шаров',e.message))}}
+ finally{if(visible&&current===request){refresh.disabled=false;search.disabled=!grid;matte(false)}}
+}
+function sync(account,auth,show){if(!show){if(visible){visible=false;identity=center='';reset()}return}visible=true;
+ if(!auth||auth.checking){if(identity!=='checking'){identity='checking';center='';reset();matte(true)}return}
+ if(!account?.login){if(identity!=='signed-out'){identity='signed-out';center='';reset();const b=message('Войдите в аккаунт'),link=node('button','eq-button','Перейти в настройки');link.type='button';link.onclick=()=>location.hash='settings';b.append(link);host.replaceChildren(b)}return}
+ const club=clubs[account.active];if(!club){if(identity!=='no-center'){identity='no-center';center='';reset();host.replaceChildren(message('Клуб не выбран'))}return}
+ const next=String(account.login)+'|'+club;if(identity===next)return;identity=next;center=club;reset();load();
+}
+refresh.onclick=load;search.onclick=()=>toggleSearch(!searchOpen);window.smbBalls={sync};
+})();
