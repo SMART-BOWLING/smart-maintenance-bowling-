@@ -9,13 +9,12 @@ body.search-loading::after{pointer-events:none}
 .eq-dialog[aria-busy="true"]::after,.note-dialog-busy::after{content:"";position:absolute;inset:0;z-index:10;pointer-events:auto;background:var(--smb-loading-tint);backdrop-filter:blur(var(--smb-loading-blur));-webkit-backdrop-filter:blur(var(--smb-loading-blur))}
 @media(prefers-reduced-motion:reduce){body::after{transition:none}}
 
-/* AMF pinsetter loading illustration, rendered once into a cached animated WebP.
-   No WebGL canvases or animation scripts run on the client's phone. */
+/* Lightweight, text-free bowling strike for photo placeholders. */
 .smb-photo-pending{position:relative;overflow:hidden;isolation:isolate}
 .smb-photo-pending::before,.smb-photo-pending::after{content:"";position:absolute;inset:0;z-index:1;pointer-events:none}
 .smb-photo-pending::before{background:rgba(231,235,240,.94);backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px)}
-.smb-photo-pending::after{max-width:360px;margin:auto;background-image:url("../assets/amf-photo-loader.webp");background-repeat:no-repeat;background-position:center;background-size:contain;opacity:1;animation:none}
-@media(prefers-reduced-motion:reduce){.smb-photo-pending::after{background-image:url("../assets/amf-photo-loader-still.webp")}}
+.smb-photo-pending::after{max-width:180px;margin:auto;background-image:url("../assets/strike-loader.svg");background-repeat:no-repeat;background-position:center;background-size:contain;opacity:1;animation:none}
+@media(prefers-reduced-motion:reduce){.smb-photo-pending::after{background-image:url("../assets/strike-loader-still.svg")}}
 .manual-photo-preview{display:block;overflow:hidden}
 .note-photo-tile.smb-photo-pending:disabled{cursor:default}
 .note-upload-failed{background:#f9e9eb;color:#a94451;cursor:pointer}
