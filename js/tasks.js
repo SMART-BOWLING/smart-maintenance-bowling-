@@ -33,12 +33,11 @@ function openInstruction(row){if(!visible||!loaded||pending.has(row.task_id)||!i
 function closeConfirmation(restoreFocus=true){const m=confirmation;if(!m)return;confirmation=null;clearTimeout(m.timer);if(m.d.open)m.d.close();m.d.remove();if(restoreFocus&&m.opener?.isConnected)m.opener.focus({preventScroll:true})}
 function confirmCompletion(row){
  if(!visible||!loaded||loading||confirmation||pending.has(row.task_id)||row.next_due_date>today())return;
- const d=node('dialog','tasks-confirm-dialog'),m={d,identity,epoch,opener:document.activeElement,timer:null};confirmation=m;d.setAttribute('aria-labelledby','tasksConfirmTitle');d.setAttribute('aria-describedby','tasksConfirmDetail');
+ const d=node('dialog','tasks-confirm-dialog'),m={d,identity,epoch,opener:document.activeElement,timer:null};confirmation=m;d.setAttribute('aria-labelledby','tasksConfirmTitle');d.setAttribute('aria-describedby','tasksConfirmSummary');
  const title=node('h2','','Подтвердить выполнение?');title.id='tasksConfirmTitle';
- const summary=node('div','tasks-confirm-summary'),eq=equipmentName(row.equipment);if(eq)summary.append(node('span','tasks-equipment',eq));summary.append(node('strong','tasks-title',row.title));
- const note=node('p','tasks-confirm-note','Следующий срок будет рассчитан от сегодняшней даты.');note.id='tasksConfirmDetail';
+ const summary=node('div','tasks-confirm-summary'),eq=equipmentName(row.equipment);summary.id='tasksConfirmSummary';if(eq)summary.append(node('span','tasks-equipment',eq));summary.append(node('strong','tasks-title',row.title));
  const buttons=node('div','tasks-confirm-buttons'),cancel=button('tasks-action tasks-confirm-cancel','Отмена',()=>closeConfirmation()),approve=button('tasks-action tasks-complete','Подтвердить',()=>{if(confirmation!==m||approve.disabled)return;const valid=visible&&loaded&&!loading&&m.identity===identity&&m.epoch===epoch;closeConfirmation(false);if(valid)complete(row)},'check',true);
- cancel.autofocus=true;approve.disabled=true;buttons.append(cancel,approve);d.append(title,summary,note,buttons);document.body.append(d);
+ cancel.autofocus=true;approve.disabled=true;buttons.append(cancel,approve);d.append(title,summary,buttons);document.body.append(d);
  d.addEventListener('cancel',e=>{e.preventDefault();closeConfirmation()});d.addEventListener('close',()=>{if(confirmation===m)closeConfirmation()});d.addEventListener('click',e=>{if(e.target===d){const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeConfirmation()}});
  d.showModal();cancel.focus({preventScroll:true});m.timer=setTimeout(()=>{if(confirmation===m)approve.disabled=false},350);
 }
