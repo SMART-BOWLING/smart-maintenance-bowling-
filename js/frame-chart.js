@@ -17,7 +17,7 @@ function render(container,rows,settings,onDrill){
  if(!settings.years)settings.years=new Set(years.slice(-4));for(const y of [...settings.years])if(!years.includes(y))settings.years.delete(y);if(!settings.years.size)settings.years.add(years.at(-1));
  if(settings.month==null){const latest=rows.reduce((max,x)=>x.frame_date>max?x.frame_date:max,'');settings.month=Number(latest.slice(5,7))-1;if(settings.month<0||settings.month>11)settings.month=0}
  const selected=years.filter(y=>settings.years.has(y)),color=y=>palette[years.indexOf(y)%palette.length];
- const card=node('section','frames-chart-card'),heading=node('div','frames-chart-heading');heading.append(node('strong','','Фреймы по месяцам'),node('span','','Сравнение по годам'));card.append(heading);
+ const card=node('section','frames-chart-card');
  const legend=node('div','frames-chart-legend');for(const y of years){const b=node('button','frames-year'+(settings.years.has(y)?' active':''));b.type='button';b.style.setProperty('--year-color',color(y));b.setAttribute('aria-pressed',String(settings.years.has(y)));const dot=node('span','frames-year-dot');b.append(dot,node('span','',y));b.onclick=()=>{if(settings.years.has(y)){if(settings.years.size>1)settings.years.delete(y)}else settings.years.add(y);render(container,rows,settings,onDrill)};legend.append(b)}card.append(legend);
  const max=Math.max(1,...selected.flatMap(y=>data[y].filter(Boolean).map(v=>v.total))),raw=max/5,power=10**Math.floor(Math.log10(raw)),step=([1,2,2.5,5,10].find(x=>x>=raw/power)||10)*power,upper=Math.ceil(max/step)*step;
  const W=360,H=286,L=45,R=10,T=13,B=34,plotW=W-L-R,plotH=H-T-B,dx=plotW/12,x=m=>L+dx*(m+.5),y=v=>T+plotH*(1-v/upper);
