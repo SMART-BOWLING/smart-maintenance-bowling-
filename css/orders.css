@@ -39,3 +39,26 @@ body.orders-loading::after{opacity:1!important;background:var(--smb-loading-tint
 .order-card-cost{min-width:0;display:grid;gap:4px}.order-card-bottom{min-height:42px}
 .order-related{display:flex;align-items:center;gap:7px;flex:none}.order-related-button{display:grid;place-items:center;width:38px;height:38px;border-radius:8px;border:0;background:#ebeff3;color:#607183;cursor:pointer;padding:0}.order-related-button svg{width:21px;height:21px}.order-detail-tools{justify-content:flex-end}
 .order-total-preview{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#f3f6f7;border-radius:8px;padding:11px 12px}.order-total-preview strong{font-size:17px;color:var(--text);overflow-wrap:anywhere;text-align:right}
+
+/* Compact order cards: one soft timeline strip, one remaining-count indicator, one action row. */
+#orderDeleteButton[hidden]{display:none!important}
+#orderDeleteButton{background:#f8eaec;color:#ad5960}
+.order-card{gap:10px;padding:12px;border-radius:10px}.order-card-main{gap:10px}.order-card-link .order-title{gap:3px}.order-card-link .order-number{font-size:17px;font-weight:650}
+.order-status{font-size:11px;line-height:1.25;padding:6px 8px;max-width:48%;border-radius:7px}
+.order-stages{border:0;background:#f5f7f9;border-radius:8px;padding:7px 0;overflow:hidden;box-sizing:border-box}
+.order-stage{background:transparent;padding:3px 4px;text-align:center;gap:5px}.order-stage+.order-stage{border-left:1px solid #e0e5e9}
+.order-stage-caption{display:flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap}
+.order-stage-dot{display:block;width:6px;height:6px;flex:none;border-radius:50%;background:#cbd3db}
+.order-stage-done .order-stage-dot{background:#6b9e85}.order-stage-partial .order-stage-dot{background:#c3a15b}
+.order-stage .order-count{font-size:19px;font-variant-numeric:tabular-nums;color:var(--text)}.order-stage-empty .order-count{color:#a5b0bc}.order-stage-partial .order-count{color:#92763f}.order-stage-done .order-count{color:#3f7861}
+.order-progress{gap:5px;padding:0 1px}.order-progress-label{align-items:center;font-size:12px}.order-progress-label strong{font-weight:600}.order-progress-track{height:5px;background:#e8edf1}
+.order-card-bottom{padding-top:9px;min-height:38px;border-top:1px solid #eaedf0}.order-card-cost{gap:2px}.order-card-amount{font-size:16px;color:var(--text);font-weight:650}
+.order-card-hint{font-size:13px;color:#71808d}.order-card-chevron{display:grid;place-items:center;color:#8b97a4;width:26px;height:28px}.order-card-chevron svg{width:19px;height:19px}
+.order-related-button{width:36px;height:36px;border-radius:8px;background:#edf0f4;color:#637387}
+.order-detail{padding:14px;gap:14px}.order-detail .order-stage{padding:6px 4px}.order-detail .order-count{font-size:21px}.order-detail .order-number{font-size:19px}
+.order-detail-lower{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0;padding-top:10px;border-top:1px solid #eaedf0}
+.order-detail-lower .order-prices{flex:1;min-width:0;gap:6px;margin:0;padding:0;border:0}
+.order-detail-lower .order-price strong{font-size:14px;overflow-wrap:anywhere}
+.order-detail-lower .order-related{flex:none}.order-detail-lower .order-price .order-label{font-size:11px}
+.order-detail-tools{margin-left:auto}.order-delete-status:empty{display:none}
+@media(max-width:380px){.order-stage .order-label{font-size:11px}.order-stage-caption{gap:3px}.order-detail-lower{flex-wrap:wrap}.order-detail-lower .order-prices{flex-basis:100%}}
