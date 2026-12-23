@@ -6,7 +6,7 @@ const host=document.getElementById('ballsHost'),refresh=document.getElementById(
 const clubs={blockbuster:'BLOCKBUSTER',skymall:'SKYMALL',ls_kh:'LS KH'};
 const stages=[['all','Все','all'],['На складі','На складе','stock'],['В грі','В игре','play'],['Списано','Списано','off']];
 const node=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=String(txt);return e};
-let visible=false,identity='',center='',request=0,controller=null,items=[],query='',filter='all',searchOpen=false,grid=null,field=null,input=null,chips=null,mutation=null,entry=null,view='chart',chartStage='На складі',weightFilter=null,drillFrom=null,detailId=null,tableScroll=0,tableSearchOpen=false;
+let visible=false,identity='',center='',request=0,controller=null,items=[],query='',filter='all',searchOpen=false,grid=null,field=null,input=null,chips=null,mutation=null,entry=null,view='chart',chartStage='На складі',weightFilter=null,drillFrom=null,detailId=null,tableScroll=0,tableSearchOpen=false,tableSort=null,tableWeight=null,tableStatus=null,statusDate=null,sortDialog=null;
 function message(title,detail){const box=node('div','parts-state');box.append(node('strong','',title));if(detail)box.append(node('p','',detail));return box}
 const date=v=>/^\d{4}-\d{2}-\d{2}$/.test(v||'')?v.split('-').reverse().join('.'):'—';
 // Keep the native calendar, but render its value independently of Safari's date-input alignment.
@@ -60,7 +60,7 @@ function openEntry(){
    const response=await fetch(BASE+'/rest/v1/rpc/create_bowling_ball',{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+token,'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(payload)});
    const result=await response.json().catch(()=>null);if(!response.ok)throw Error(result?.message||'Не удалось сохранить. Можно повторить.');
    const added=Array.isArray(result)?result[0]:result;if(!added||added.ball_id!==state.requestId||added.bowling_center!==state.center||ballStatus(added)[0]!=='На складі')throw Error('Не удалось подтвердить сохранение. Обновите страницу.');
-   if(!current())return;entry=null;query='';filter='all';searchOpen=false;tableSearchOpen=false;weightFilter=null;drillFrom=null;view='detail';detailId=added.ball_id;tableScroll=0;search.setAttribute('aria-expanded','false');items=[added,...items.filter(x=>x.ball_id!==added.ball_id)];matte(false);render(added.ball_id);host.scrollTop=0;setControls(false);
+   if(!current())return;entry=null;resetSort();query='';filter='all';searchOpen=false;tableSearchOpen=false;weightFilter=null;drillFrom=null;view='detail';detailId=added.ball_id;tableScroll=0;search.setAttribute('aria-expanded','false');items=[added,...items.filter(x=>x.ball_id!==added.ball_id)];matte(false);render(added.ball_id);host.scrollTop=0;setControls(false);
   }catch(err){if(current())error.textContent=err.message||'Не удалось сохранить. Можно повторить.'}
   finally{if(current()){state.busy=false;for(const control of [number,erased,weight,day])control.disabled=false;matte(false);header();update()}}
  };
@@ -129,10 +129,10 @@ function card(row){
  card.append(head,timeline);const panel=actionPanel(row,state);if(panel)card.append(panel);return card;
 }
 function stageLabel(stage){return stages.find(s=>s[0]===stage)?.[1]||'Не указан'}
-function showChart(stage){if(mutation||entry)return;view='chart';chartStage=stage;drillFrom=null;weightFilter=null;detailId=null;query='';searchOpen=false;render();host.scrollTop=0}
-function showTable(){if(mutation||entry)return;view='table';drillFrom=null;weightFilter=null;filter='all';detailId=null;query='';searchOpen=false;render();host.scrollTop=0}
-function drill(stage,weight){if(mutation||entry)return;view='table';filter=stage;weightFilter=weight;drillFrom=stage;query='';searchOpen=false;render();host.scrollTop=0}
-function openDetail(row){if(mutation||entry)return;tableScroll=host.scrollTop;tableSearchOpen=searchOpen;searchOpen=false;view='detail';detailId=row.ball_id;render(row.ball_id);host.scrollTop=0}
+function showChart(stage){if(mutation||entry)return;resetSort();view='chart';chartStage=stage;drillFrom=null;weightFilter=null;detailId=null;query='';searchOpen=false;render();host.scrollTop=0}
+function showTable(){if(mutation||entry)return;resetSort();view='table';drillFrom=null;weightFilter=null;filter='all';detailId=null;query='';searchOpen=false;render();host.scrollTop=0}
+function drill(stage,weight){if(mutation||entry)return;resetSort();view='table';filter=stage;weightFilter=weight;drillFrom=stage;query='';searchOpen=false;render();host.scrollTop=0}
+function openDetail(row){if(mutation||entry)return;closeSort();tableScroll=host.scrollTop;tableSearchOpen=searchOpen;searchOpen=false;view='detail';detailId=row.ball_id;render(row.ball_id);host.scrollTop=0}
 function returnToTable(){if(mutation||entry)return;view='table';detailId=null;searchOpen=tableSearchOpen;render();host.scrollTop=tableScroll;setControls(false)}
 function chart(){
  const rows=items.filter(x=>ballStatus(x)[0]===chartStage),groups=new Map();let unknown=0;
@@ -148,11 +148,57 @@ function chart(){
  values.forEach(([w,n])=>{const col=node('button','balls-chart-column balls-chart-'+tone);col.type='button';col.setAttribute('aria-label',w+' lbs, '+n+' шаров; открыть таблицу');col.title=w+' lbs · '+n;const bar=node('span','balls-chart-bar'),count=node('span','balls-chart-count',n),weight=node('span','balls-chart-weight',w);bar.style.height=(100*n/max)+'%';bar.append(count);col.append(bar,weight);col.onclick=()=>drill(chartStage,w);plot.append(col)});
  frame.append(axis,plot);scroll.append(frame);box.append(scroll,node('div','balls-chart-caption','Вес (lbs)'));if(unknown)box.append(node('div','balls-chart-note','Вес не указан: '+unknown));grid.append(box);
 }
+const textCompare=new Intl.Collator('ru',{numeric:true,sensitivity:'base'});
+const icon=path=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">'+path+'</svg>';
+function closeSort(){if(!sortDialog)return;const d=sortDialog;sortDialog=null;if(d.open)d.close();d.remove()}
+function resetSort(){closeSort();tableSort=tableWeight=tableStatus=statusDate=null}
+function baseTableRows(){return items.filter(r=>(filter==='all'||filter===ballStatus(r)[0])&&(weightFilter===null||Number(r.weight)===weightFilter))}
+function statusDateISO(value){const v=String(value||'').trim();if(!v)return null;let a=v.match(/^(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{4})$/),iso;if(a)iso=a[3]+'-'+a[2].padStart(2,'0')+'-'+a[1].padStart(2,'0');else if(/^\d{4}-\d{2}-\d{2}$/.test(v))iso=v;else return false;const check=new Date(iso+'T00:00:00Z');return !Number.isNaN(check.valueOf())&&check.toISOString().slice(0,10)===iso?iso:false}
+function matchingTableRows(){
+ const q=query.trim().toLocaleLowerCase(),rows=baseTableRows().filter(r=>(tableWeight===null||Number(r.weight)===tableWeight)&&(tableStatus===null||ballStatus(r)[0]===tableStatus)&&(statusDate===null||ballStatus(r)[1]===statusDate)&&(!q||String(r.inventory_number).toLocaleLowerCase().includes(q)));
+ if(!tableSort)return rows;
+ const {key,dir}=tableSort;
+ return rows.sort((a,b)=>{
+  let v=0;
+  if(key==='number')v=textCompare.compare(a.inventory_number,b.inventory_number);
+  if(key==='weight')v=Number(a.weight)-Number(b.weight);
+  if(key==='status')v=textCompare.compare(stageLabel(ballStatus(a)[0]),stageLabel(ballStatus(b)[0]));
+  if(key==='statusDate'){const ad=ballStatus(a)[1],bd=ballStatus(b)[1];if(!ad||!bd)return !ad&&!bd?textCompare.compare(a.inventory_number,b.inventory_number):!ad?1:-1;v=ad.localeCompare(bd)}
+  return v*dir||textCompare.compare(a.inventory_number,b.inventory_number);
+ });
+}
+function openTableSort(key,anchor){
+ if(view!=='table'||mutation||entry)return;closeSort();
+ const title={number:'Инвентарный номер',weight:'Вес',status:'Статус и дата'}[key],d=node('dialog','stock-sort-dialog balls-sort-dialog');sortDialog=d;
+ d.setAttribute('aria-label',title+': сортировка и фильтр');d.append(node('div','stock-sort-title',title));
+ const options=key==='number'?[['number',1,'От А до Я'],['number',-1,'От Я до А']]:key==='weight'?[['weight',1,'От меньшего к большему'],['weight',-1,'От большего к меньшему']]:[['status',1,'Статус: от А до Я'],['status',-1,'Статус: от Я до А'],['statusDate',-1,'Сначала новые'],['statusDate',1,'Сначала старые']];
+ for(const [sortKey,dir,label] of options){const b=node('button','stock-sort-option');b.type='button';const selected=tableSort?.key===sortKey&&tableSort.dir===dir;b.setAttribute('aria-pressed',String(selected));b.classList.toggle('chosen',selected);b.innerHTML=icon(dir===1?'<path d="M12 19V5m-5 5 5-5 5 5"/>':'<path d="M12 5v14m-5-5 5 5 5-5"/>');b.append(node('span','',label));b.onclick=()=>{tableSort={key:sortKey,dir};closeSort();draw()};d.append(b)}
+ if(key==='weight'){const field=node('label','stock-sort-filter','Выбрать вес'),select=node('select');select.append(new Option('Любой вес','all'));for(const w of [...new Set(baseTableRows().map(r=>Number(r.weight)))].sort((a,b)=>a-b))select.append(new Option(w>0?w+' lbs':'Не указан',String(w)));select.value=tableWeight===null?'all':String(tableWeight);select.onchange=()=>{tableWeight=select.value==='all'?null:Number(select.value);closeSort();draw()};field.append(select);d.append(field)}
+ if(key==='status'){
+  const field=node('div','stock-sort-filter'),label=node('label','balls-sort-label','Выбрать статус'),select=node('select');select.append(new Option('Все статусы','all'));const allowed=drillFrom?[drillFrom]:['На складі','В грі','Списано',''];for(const s of allowed)select.append(new Option(stageLabel(s),'value:'+s));select.value=tableStatus===null?'all':'value:'+tableStatus;label.append(select);
+  const dateLabel=node('div','balls-sort-label','Дата статуса'),dateBox=node('div','balls-sort-date-box'),typed=node('input');typed.type='text';typed.inputMode='numeric';typed.maxLength=10;typed.placeholder='ДД.ММ.ГГГГ';typed.value=statusDate?date(statusDate):'';typed.setAttribute('aria-label','Дата статуса ДД.ММ.ГГГГ');
+  const calendar=node('span','balls-sort-calendar'),native=node('input');native.type='date';native.value=statusDate||'';native.setAttribute('aria-label','Выбрать дату статуса в календаре');calendar.innerHTML=icon('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>');calendar.append(native);
+  native.oninput=native.onchange=()=>{typed.value=native.value?date(native.value):'';update()};
+  native.onclick=()=>{if(typeof native.showPicker==='function')try{native.showPicker()}catch{}};
+  const controls=node('div','stock-date-actions'),clear=node('button','stock-date-clear','Сбросить'),apply=node('button','stock-date-apply','Применить'),error=node('div','balls-transition-error');clear.type=apply.type='button';error.setAttribute('role','alert');controls.append(clear,apply);
+  function update(){const iso=statusDateISO(typed.value);apply.disabled=iso===false;error.textContent=iso===false?'Введите дату в формате ДД.ММ.ГГГГ':'';if(iso!==false)native.value=iso||''}
+  typed.oninput=()=>{if(/^[0-9.]*$/.test(typed.value)){const digits=typed.value.replace(/\D/g,'').slice(0,8);typed.value=[digits.slice(0,2),digits.slice(2,4),digits.slice(4)].filter(Boolean).join('.')}update()};typed.onkeydown=e=>{if(e.key==='Enter'&&!apply.disabled){e.preventDefault();apply.onclick()}};
+  clear.onclick=()=>{tableStatus=statusDate=null;closeSort();draw()};apply.onclick=()=>{const iso=statusDateISO(typed.value);if(iso===false)return;tableStatus=select.value==='all'?null:select.value.slice(6);statusDate=iso;closeSort();draw()};
+  dateBox.append(typed,calendar);dateLabel.append(dateBox);field.append(label,dateLabel,error,controls);d.append(field);update();
+ }
+ document.body.append(d);d.addEventListener('cancel',e=>{e.preventDefault();closeSort()});d.addEventListener('close',()=>{if(sortDialog===d){sortDialog=null;d.remove()}});d.addEventListener('click',e=>{if(e.target!==d)return;const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeSort()});
+ d.showModal();const a=anchor.getBoundingClientRect(),r=d.getBoundingClientRect(),vw=document.documentElement.clientWidth,vh=window.innerHeight;d.style.left=Math.max(8,Math.min(vw-r.width-8,a.right-r.width))+'px';const below=a.bottom+5;d.style.top=Math.max(8,Math.min(vh-r.height-8,below+r.height<=vh-8?below:a.top-r.height-5))+'px';
+}
 function table(){
- const q=query.trim().toLocaleLowerCase(),rows=items.filter(r=>(filter==='all'||filter===ballStatus(r)[0])&&(weightFilter===null||Number(r.weight)===weightFilter)&&(!q||String(r.inventory_number).toLocaleLowerCase().includes(q)));
+ const rows=matchingTableRows();
  if(drillFrom){const hint=node('div','balls-table-hint');hint.append(node('strong','',stageLabel(drillFrom)+' · '+weightFilter+' lbs'),node('span','',rows.length+' шт.'));grid.append(hint)}
- if(!rows.length){grid.append(message(items.length?'Ничего не найдено':'Шаров пока нет'));return}
- const shell=node('div','balls-table-shell'),table=node('table','balls-table'),thead=node('thead'),heading=node('tr');['Инв. номер','Вес','Статус'].forEach(label=>{const h=node('th','',label);h.scope='col';heading.append(h)});thead.append(heading);const body=node('tbody');
+ if(tableWeight!==null||tableStatus!==null||statusDate!==null){const chips=node('div','stock-history-filters balls-active-filters');function chip(label,clear){const b=node('button','stock-history-filter-chip');b.type='button';b.append(node('span','',label));const x=node('span');x.innerHTML=icon('<path d="m6 6 12 12M18 6 6 18"/>');b.append(x);b.onclick=()=>{clear();draw()};chips.append(b)}if(tableWeight!==null)chip(tableWeight>0?tableWeight+' lbs':'Вес не указан',()=>tableWeight=null);if(tableStatus!==null)chip(stageLabel(tableStatus),()=>tableStatus=null);if(statusDate!==null)chip(date(statusDate),()=>statusDate=null);grid.append(chips)}
+ const shell=node('div','balls-table-shell'),table=node('table','balls-table'),thead=node('thead'),heading=node('tr');
+ for(const [key,label] of [['number','Инв. номер'],['weight','Вес'],['status','Статус']]){
+  const h=node('th'),b=node('button','stock-sort-heading');h.scope='col';b.type='button';b.setAttribute('aria-label',label+': сортировка и фильтр');b.setAttribute('aria-haspopup','dialog');const active=tableSort&&(tableSort.key===key||key==='status'&&tableSort.key==='statusDate'),filtered=key==='weight'&&tableWeight!==null||key==='status'&&(tableStatus!==null||statusDate!==null);h.setAttribute('aria-sort',active?tableSort.dir===1?'ascending':'descending':'none');b.classList.toggle('active-sort',Boolean(active||filtered));const glyph=node('span','stock-sort-glyph');glyph.innerHTML=icon(filtered?'<path d="M4 5h16l-6 7v5l-4 2v-7L4 5z"/>':active?tableSort.dir===1?'<path d="m7 14 5-5 5 5"/>':'<path d="m7 10 5 5 5-5"/>':'<path d="m8 9 4-4 4 4m-8 6 4 4 4-4"/>');b.append(node('span','',label),glyph);b.onclick=()=>openTableSort(key,b);h.append(b);heading.append(h)
+ }
+ thead.append(heading);const body=node('tbody');
+ if(!rows.length){const tr=node('tr'),td=node('td','balls-table-empty',items.length?'Ничего не найдено':'Шаров пока нет');td.colSpan=3;tr.append(td);body.append(tr)}
  for(const row of rows){const [state,value]=ballStatus(row),tone=stages.find(s=>s[0]===state)?.[2]||'all',tr=node('tr','balls-table-row');tr.tabIndex=0;tr.setAttribute('aria-label','Открыть шар '+row.inventory_number);const num=node('td','balls-table-number',row.inventory_number),w=node('td','balls-table-weight',Number(row.weight)>0?String(row.weight):'—'),status=node('td','balls-table-status'),badge=node('span','balls-badge balls-'+tone,stageLabel(state));status.append(badge);if(value)status.append(node('time','balls-table-date',date(value)));tr.append(num,w,status);tr.onclick=()=>openDetail(row);tr.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openDetail(row)}};body.append(tr)}
  table.append(thead,body);shell.append(table);grid.append(shell);
 }
@@ -171,7 +217,7 @@ function render(openId){
 }
 function matte(on){document.body.classList.toggle('balls-loading',!!on);host.setAttribute('aria-busy',String(!!on))}
 function cancel(){request++;controller?.abort();controller=null;matte(false)}
-function reset(){cancel();mutation=null;entry=null;items=[];query='';filter='all';searchOpen=false;view='chart';chartStage='На складі';weightFilter=null;drillFrom=null;detailId=null;tableScroll=0;tableSearchOpen=false;grid=field=input=chips=null;header();refresh.disabled=search.disabled=add.disabled=true;search.setAttribute('aria-expanded','false');host.replaceChildren()}
+function reset(){cancel();resetSort();mutation=null;entry=null;items=[];query='';filter='all';searchOpen=false;view='chart';chartStage='На складі';weightFilter=null;drillFrom=null;detailId=null;tableScroll=0;tableSearchOpen=false;grid=field=input=chips=null;header();refresh.disabled=search.disabled=add.disabled=true;search.setAttribute('aria-expanded','false');host.replaceChildren()}
 async function load(){if(!visible||!center||mutation||entry)return;cancel();const current=request,club=center;controller=new AbortController();const signal=controller.signal;refresh.disabled=search.disabled=add.disabled=true;matte(true);
  try{const token=await document.getElementById('gameFrame').contentWindow.gameManualToken();if(!token||signal.aborted)throw Error('Войдите повторно');const data=[];
   for(let offset=0;;offset+=500){const p=new URLSearchParams({select:'ball_id,bowling_center,inventory_number,weight,status,received_date,in_play_date,written_off_date',bowling_center:'eq.'+club,order:'received_date.desc.nullslast,created_at.desc,ball_id.asc',limit:'500',offset:String(offset)});const res=await fetch(BASE+'/rest/v1/bowling_balls?'+p,{headers:{apikey:KEY,Authorization:'Bearer '+token,Accept:'application/json'},cache:'no-store',signal});const rows=await res.json().catch(()=>null);if(!res.ok||!Array.isArray(rows))throw Error('Не удалось получить записи');data.push(...rows.filter(r=>r.bowling_center===club));if(rows.length<500)break}
@@ -186,8 +232,8 @@ function sync(account,auth,show){if(!show){if(visible){visible=false;identity=ce
  const next=String(account.login)+'|'+club;if(identity===next)return;identity=next;center=club;reset();load();
 }
 document.addEventListener('click',event=>{
- if(!visible||!searchOpen||entry||mutation||field?.contains(event.target)||search.contains(event.target))return;
- const card=event.target.closest?.('.balls-card');setTimeout(()=>{if(visible&&searchOpen&&!entry&&!mutation)toggleSearch(false,card?.open?card.dataset.ballId:undefined)},0);
+ if(!visible||!searchOpen||entry||mutation||sortDialog||field?.contains(event.target)||search.contains(event.target))return;
+ const card=event.target.closest?.('.balls-card');setTimeout(()=>{if(visible&&searchOpen&&!entry&&!mutation&&!sortDialog)toggleSearch(false,card?.open?card.dataset.ballId:undefined)},0);
 },true);
 refresh.onclick=load;search.onclick=()=>toggleSearch(!searchOpen);add.onclick=openEntry;window.smbBalls={sync,isEntry:()=>!!entry||view==='detail',isSearchOpen:()=>searchOpen&&!entry};
 })();
