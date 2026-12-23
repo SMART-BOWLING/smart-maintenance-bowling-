@@ -195,3 +195,6 @@ body.lane-settings-loading::after{opacity:1!important;background:var(--smb-loadi
 .store-customer-new{font-size:12px;color:#687580;padding:10px 12px;border-top:1px solid #e8edf1}
 
 .stock-card-head{gap:7px}.stock-card-head>.stock-card-details{flex:1 1 auto;min-width:0}.stock-card-head>button.stock-card-details{padding:0;border:0;background:transparent;text-align:left;color:inherit;font:inherit;cursor:pointer;touch-action:manipulation}.stock-card-head>.stock-quantity{flex:none;min-height:36px}.stock-card:not(.stock-card-detail) .stock-card-head{cursor:pointer}@media(max-width:360px){.stock-card-head{gap:5px}.stock-card-head>.stock-quantity{padding:4px 6px;gap:3px}.stock-card-head>.stock-quantity svg{width:17px;height:17px}.stock-card-head .stock-number{font-size:15px}}
+
+/* Scanner remains visible alongside close-search; only history is hidden. */
+.stock-page.stock-search-open #stockActions .stock-barcode-button{display:grid!important}
