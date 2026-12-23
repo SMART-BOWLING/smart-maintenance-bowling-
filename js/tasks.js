@@ -21,8 +21,7 @@ function header(){searchField=searchInput=null;crumbs.replaceChildren();actions.
 function toggleSearch(on){if(!loaded||loading)return;searchOpen=on;if(!on)query='';header();draw();if(on)searchInput?.focus()}
 function equipmentName(v){if(!v)return '';return v.toLowerCase()==='клуб'?'Весь клуб':v}
 function dueText(row,day){return row.next_due_date===day?'Сегодня':date(row.next_due_date)}
-function card(row,day){const c=node('article','tasks-card'),head=node('div','tasks-card-head'),name=node('strong','tasks-title',row.title),meta=node('div','tasks-meta'),eq=equipmentName(row.equipment);head.append(name);
- if(eq)meta.append(node('span','tasks-equipment',eq));const due=node('span','tasks-due'+(row.next_due_date<day?' overdue':' today'));due.innerHTML=icon('calendar');due.append(node('span','',dueText(row,day)));meta.append(due);head.append(meta);c.append(head);
+function card(row,day){const c=node('article','tasks-card'),head=node('div','tasks-card-head'),name=node('strong','tasks-title',row.title),meta=node('div','tasks-meta'),eq=equipmentName(row.equipment);if(eq)meta.append(node('span','tasks-equipment',eq));const due=node('span','tasks-due'+(row.next_due_date<day?' overdue':' today'));due.innerHTML=icon('calendar');due.append(node('span','',dueText(row,day)));meta.append(due);head.append(meta,name);c.append(head);
  const footer=node('div','tasks-card-actions'),linked=row.instruction_id&&instructionIDs.has(row.instruction_id),busy=pending.has(row.task_id);
  if(linked){const b=button('tasks-action tasks-instruction','Инструкция',()=>openInstruction(row),'book',true);b.disabled=busy;footer.append(b)}
  const done=button('tasks-action tasks-complete','Выполнено',()=>complete(row),'check',true);done.disabled=busy;footer.append(done);if(!linked)footer.classList.add('single');c.append(footer);
