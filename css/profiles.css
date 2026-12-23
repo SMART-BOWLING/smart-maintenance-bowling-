@@ -57,3 +57,10 @@ body.auth-checking .app{visibility:hidden;pointer-events:none}body.auth-checking
 .smb-centers-map .maplibregl-canvas{outline:none!important}
 .smb-centers-map .maplibregl-ctrl-attrib{font-size:10px}
 .smb-centers-map .maplibregl-ctrl-group button{min-width:29px!important;min-height:29px!important;padding:0!important;border-radius:0!important;background-color:#fff!important}
+
+/* The center's title and employee count share the top row; the address spans the card. */
+.smb-center-summary{grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;align-items:start;column-gap:10px;row-gap:6px}
+.smb-center-summary .smb-center-summary-text{display:contents}
+.smb-center-summary .smb-center-summary-text>strong{grid-column:1;grid-row:1;align-self:center;min-width:0}
+.smb-center-summary .smb-center-summary-right{grid-column:2;grid-row:1;align-self:start;justify-self:end}
+.smb-center-summary .smb-center-summary-text>small{grid-column:1/-1;grid-row:2;min-width:0}
