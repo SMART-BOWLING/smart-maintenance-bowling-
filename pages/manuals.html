@@ -149,6 +149,12 @@ body.embedded #back{display:none!important}body.embedded #embeddedCenter{max-wid
 .marker-order-submit svg{width:20px;height:20px;flex:none}
 .marker-order-result{font-size:13px;color:#43816a;margin:0;overflow-wrap:anywhere}.marker-order-result:empty{display:none}.marker-order-result.error{color:#a45559}
 
+
+#crumbs.order-manual-origin button{min-width:0;flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#crumbs.order-manual-origin button:first-child{flex-shrink:2;max-width:42%}
+#crumbs.order-manual-origin button:nth-of-type(2){max-width:36%}
+#crumbs.order-manual-origin .current{min-width:0;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:600px){#crumbs.order-manual-origin{gap:3px;font-size:12px}#crumbs.order-manual-origin button:first-child{max-width:39%}}
 </style>
 <link rel="stylesheet" href="../css/topbar.css?v=20261222-dark-breadcrumbs">
 <link rel="stylesheet" href="../css/cards.css?v=20261222-unified-cards">
@@ -166,7 +172,8 @@ body.embedded #back{display:none!important}body.embedded #embeddedCenter{max-wid
 </dialog><script src="../js/swipe.js?v=20261222-panel-gesture"></script>
 <script>
 const BASE='https://gntmfiuqvjyfhgjrqxim.supabase.co', KEY='sb_publishable_KQoT4zIA2JnrmUBaCJ15Qw_teZx82cd';
-const $=id=>document.getElementById(id);let activeScheme=null, parts=[];let session=null, manuals=[], schemes=[], selected=null, generation=0, refreshPromise=null;let pdfOnlyManuals=new Set();let partSearchTimer=null,partSearchEpoch=0,searchFocus=null;
+const $=id=>document.getElementById(id);let activeScheme=null, parts=[];let orderSchemeOrigin=null,orderSchemeMatches=[],orderSchemeQuery='';
+let session=null, manuals=[], schemes=[], selected=null, generation=0, refreshPromise=null;let pdfOnlyManuals=new Set();let partSearchTimer=null,partSearchEpoch=0,searchFocus=null;
 const headers=()=>({apikey:KEY,Authorization:'Bearer '+(session?.access_token||KEY),'Content-Type':'application/json'});
 async function request(path,opts={}){const r=await fetch(BASE+path,{...opts,headers:{...headers(),...opts.headers}});const data=await r.json().catch(()=>null);if(!r.ok)throw Error(data?.msg||data?.message||data?.error_description||'HTTP '+r.status);return data;}
 async function token(){if(window.parent!==window){const t=await parent.document.getElementById("gameFrame").contentWindow.gameManualToken();session={access_token:t};return;}if(!session)throw Error('Войдите повторно');if(Date.now()/1000 < session.expires_at-30)return;if(!refreshPromise){const old=session;refreshPromise=request('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:JSON.stringify({refresh_token:old.refresh_token})}).then(s=>{if(session===old)session={...s,expires_at:s.expires_at||Date.now()/1000+s.expires_in}}).finally(()=>refreshPromise=null)}await refreshPromise;}
@@ -338,7 +345,7 @@ drawer.addEventListener('click',e=>{const r=drawer.getBoundingClientRect();if(e.
 
 function cancelPartSearch(){clearTimeout(partSearchTimer);partSearchTimer=null;partSearchEpoch++;document.body.classList.remove('search-loading')}
 function closeSearch(){cancelPartSearch();$('searchPop').hidden=true;$('searchToggle').setAttribute('aria-expanded','false');$('search').value='';}
-function updateNav(){const bar=$('crumbs');bar.replaceChildren();$('searchWrap').hidden=settingsActive||!session||!!activeScheme;const add=(label,action)=>{if(bar.children.length)bar.append(node('span','sep','›'));const el=node(action?'button':'span',action?'':'current',label);if(action)el.onclick=action;else el.setAttribute('aria-current','page');bar.append(el)};if(settingsActive){add('Настройки');return}add('Мануалы',selected?back:null);if(selected){add(selected.name||selected.manual_id,activeScheme?backToSchemes:null);if(activeScheme)add(activeScheme.name||activeScheme.scheme_id);}}
+function updateNav(){const bar=$('crumbs');bar.replaceChildren();bar.classList.toggle('order-manual-origin',!!orderSchemeOrigin);$('searchWrap').hidden=settingsActive||!session||!!activeScheme||!!orderSchemeOrigin;const add=(label,action)=>{if(bar.children.length)bar.append(node('span','sep','›'));const el=node(action?'button':'span',action?'':'current',label);if(action)el.onclick=action;else el.setAttribute('aria-current','page');bar.append(el)};if(settingsActive){add('Настройки');return}if(orderSchemeOrigin){add('Заказ запчастей',()=>returnToSchemeOrder('list'));add(orderSchemeOrigin.partNumber,()=>returnToSchemeOrder('detail'));if(activeScheme){add('Схемы',showOrderSchemeMatches);add(activeScheme.name||activeScheme.scheme_id)}else add('Схемы');return}add('Мануалы',selected?back:null);if(selected){add(selected.name||selected.manual_id,activeScheme?backToSchemes:null);if(activeScheme)add(activeScheme.name||activeScheme.scheme_id);}}
 $('searchToggle').onclick=()=>{if(!$('searchPop').hidden){closeSearch();render();return}$('searchPop').hidden=false;$('searchToggle').setAttribute('aria-expanded','true');$('search').placeholder='Номер запчасти';$('search').setAttribute('aria-label','Поиск по номеру запчасти');$('search').focus()};$('searchClose').onclick=()=>{closeSearch();render();$('searchToggle').focus()};$('search').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();queuePartSearch(true)}};document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('searchPop').hidden){closeSearch();render();$('searchToggle').focus()}});
 document.addEventListener('click',e=>{if($('searchPop').hidden||$('searchWrap').contains(e.target))return;setTimeout(()=>{if(!$('searchPop').hidden){closeSearch();render()}},0)},true);
 
@@ -424,6 +431,28 @@ async function openPartSearchResult(match,query){
   await openScheme(target,{schemeId:String(target.scheme_id),part:match.hits[0]?.part_number||query,ids:unique(match.hits.map(p=>String(p.link_id)))});
  }catch(e){if(stillCurrent())message('Не удалось открыть схему: '+e.message)}
  finally{if(g===generation)busy(false)}
+}
+
+
+/* Order-origin manual search reuses the same club-filtered marker lookup and focus. */
+function returnToSchemeOrder(mode){if(orderSchemeOrigin){try{parent.smbOrders?.returnFromStock(orderSchemeOrigin,mode)}catch{}}}
+function clearOrderManualContext(){if(!orderSchemeOrigin)return;orderSchemeOrigin=null;orderSchemeMatches=[];orderSchemeQuery='';back()}
+window.smbClearOrderManual=clearOrderManualContext;
+function showOrderSchemeMatches(){if(!orderSchemeOrigin)return;generation++;activeScheme=null;searchFocus=null;selected=null;schemes=[];parts=[];closeSearch();busy(false);updateNav();if(orderSchemeMatches.length)renderPartSearchResults(orderSchemeMatches,orderSchemeQuery);else searchStatus('Запчасть '+orderSchemeQuery+' не найдена в схемах выбранного клуба.');$('workspace').scrollTop=0}
+async function openOrderSchemeTarget(target){
+ if(!target||window.parent===window||!session)return;
+ const account=parent.siteAccount?.(),center=account?.clubs?.find(c=>c.id===account.active)?.name;
+ if(!account?.login||target.identity!==String(account.login)+'|'+center||target.center!==center)return;
+ orderSchemeOrigin=null;back();orderSchemeOrigin=target;orderSchemeMatches=[];orderSchemeQuery=String(target.partNumber||'').trim();
+ const nav=++generation,origin=orderSchemeOrigin,query=orderSchemeQuery;
+ const stillCurrent=()=>generation===nav&&orderSchemeOrigin===origin&&!!session&&parent.location.hash==='#manuals'&&manualOrderIdentity()+'|'+target.center===target.identity;
+ updateNav();busy(true);
+ try{const hits=await findPartSchemes(query,target.center,manuals,stillCurrent);if(!stillCurrent())return;orderSchemeMatches=hits;
+ if(!hits.length){searchStatus('Запчасть '+query+' не найдена в схемах выбранного клуба.');return}
+ if(hits.length===1){await openPartSearchResult(hits[0],query);return}
+ renderPartSearchResults(hits,query);$('workspace').scrollTop=0;
+ }catch(e){if(stillCurrent())searchStatus('Не удалось найти схему: '+e.message)}
+ finally{if(stillCurrent())busy(false)}
 }
 
 function backToSchemes(){generation++;activeScheme=null;searchFocus=null;parts=[];busy(false);render();$('workspace').scrollTop=0}
@@ -540,10 +569,10 @@ if(window.parent!==window){
  const clubPicker=node('select');clubPicker.id='embeddedCenter';clubPicker.hidden=true;clubPicker.setAttribute('aria-label','Боулинг-центр');
  let identity=null,loadingShared=false,lastClub=null;
  clubPicker.onchange=()=>{$('center').value=clubPicker.value;back();};
- async function sharedSync(){if(loadingShared)return;let api,account,auth;try{api=parent.document.getElementById('gameFrame').contentWindow;account=parent.siteAccount?.();auth=api.gameAuthState?.();}catch{return}if(!auth||auth.checking){closePartPhotoViewer();busy(true);$('content').replaceChildren();return;}
- if(!account?.login){closePartPhotoViewer();cancelPartSearch();searchFocus=null;if(identity!==null){generation++;identity=null;session=null;manuals=[];pdfOnlyManuals.clear();selected=null;activeScheme=null;parts=[];}clubPicker.hidden=true;message('Войдите в аккаунт в общих настройках.');const b=node('button','','Перейти в настройки');b.onclick=()=>parent.location.hash='settings';$('content').append(b);busy(false);return;}
- if(identity===account.login){if(lastClub!==account.active){lastClub=account.active;const c=account.clubs.find(x=>x.id===account.active)?.name;$('center').value=c||'';back();}return;}
- loadingShared=true;busy(true);try{session={access_token:await api.gameManualToken()};manuals=await rows('manuals',{select:'manual_id,name,bowling_center,pdf_url',order:'manual_id.asc'});await refreshPdfOnlyManuals();const centers=[...new Set(manuals.map(m=>m.bowling_center))].sort();for(const el of [$('center'),clubPicker])el.replaceChildren(...centers.map(c=>new Option(c,c)));const c=account.clubs.find(x=>x.id===account.active)?.name;$('center').value=c||'';clubPicker.hidden=true;identity=account.login;lastClub=account.active;showPage(false);}catch(e){message('Ошибка загрузки: '+e.message);}finally{loadingShared=false;busy(false);}}
+ async function sharedSync(){if(loadingShared)return;if(orderSchemeOrigin&&parent.location.hash!=='#manuals')clearOrderManualContext();let api,account,auth;try{api=parent.document.getElementById('gameFrame').contentWindow;account=parent.siteAccount?.();auth=api.gameAuthState?.();}catch{return}if(!auth||auth.checking){closePartPhotoViewer();busy(true);$('content').replaceChildren();return;}
+ if(!account?.login){orderSchemeOrigin=null;orderSchemeMatches=[];orderSchemeQuery='';closePartPhotoViewer();cancelPartSearch();searchFocus=null;if(identity!==null){generation++;identity=null;session=null;manuals=[];pdfOnlyManuals.clear();selected=null;activeScheme=null;parts=[];}clubPicker.hidden=true;message('Войдите в аккаунт в общих настройках.');const b=node('button','','Перейти в настройки');b.onclick=()=>parent.location.hash='settings';$('content').append(b);busy(false);return;}
+ if(identity===account.login){if(lastClub!==account.active){orderSchemeOrigin=null;orderSchemeMatches=[];orderSchemeQuery='';lastClub=account.active;const c=account.clubs.find(x=>x.id===account.active)?.name;$('center').value=c||'';back();}const target=parent.siteTakeManualOrderRequest?.();if(target)openOrderSchemeTarget(target);return;}
+ loadingShared=true;busy(true);try{session={access_token:await api.gameManualToken()};manuals=await rows('manuals',{select:'manual_id,name,bowling_center,pdf_url',order:'manual_id.asc'});await refreshPdfOnlyManuals();const centers=[...new Set(manuals.map(m=>m.bowling_center))].sort();for(const el of [$('center'),clubPicker])el.replaceChildren(...centers.map(c=>new Option(c,c)));const c=account.clubs.find(x=>x.id===account.active)?.name;$('center').value=c||'';clubPicker.hidden=true;identity=account.login;lastClub=account.active;showPage(false);const target=parent.siteTakeManualOrderRequest?.();if(target)await openOrderSchemeTarget(target);}catch(e){message('Ошибка загрузки: '+e.message);}finally{loadingShared=false;busy(false);}}
  sharedSync();setInterval(sharedSync,500);
 }
 </script></body></html>

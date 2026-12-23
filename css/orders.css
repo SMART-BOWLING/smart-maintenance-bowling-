@@ -76,3 +76,10 @@ body.orders-loading::after{opacity:1!important;background:var(--smb-loading-tint
 .order-card:is(.order-card-state-new,.order-card-state-transit,.order-card-state-partial,.order-card-state-received) .order-progress-track span{background:var(--order-fill)}
 .order-card:is(.order-card-state-new,.order-card-state-transit,.order-card-state-partial,.order-card-state-received) :is(.order-progress-label strong,.order-stage-partial .order-count,.order-stage-done .order-count){color:var(--order-ink)}
 .order-card:is(.order-card-state-new,.order-card-state-transit,.order-card-state-partial,.order-card-state-received) :is(.order-stage-done,.order-stage-partial) .order-stage-dot{background:var(--order-fill)}
+
+.order-number-line{display:flex;align-items:center;gap:6px;min-width:0}
+.order-number-line .order-number{min-width:0;overflow-wrap:anywhere}
+.order-copy-button{display:grid;place-items:center;flex:0 0 28px;width:28px;height:28px;padding:0;border:0;border-radius:7px;background:rgba(255,255,255,.58);color:#637387;cursor:pointer}
+.order-copy-button svg{width:17px;height:17px}
+.order-copy-button.order-copy-done{background:#e1efe7;color:#437f64}
+.order-detail .order-copy-button{width:32px;height:32px;flex-basis:32px}
