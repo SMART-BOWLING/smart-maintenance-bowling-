@@ -21,7 +21,7 @@
 #drawer .settings-link[aria-current="page"]{background:#eef0f3!important;outline:none;box-shadow:none}
 </style>
 <link rel="stylesheet" href="css/shopping.css?v=20261223-shopping">
-<link rel="stylesheet" href="css/orders.css?v=20261223-part-orders">
+<link rel="stylesheet" href="css/orders.css?v=20261223-orders-flow">
 <link rel="stylesheet" href="css/loading.css?v=20261223-strike-gif"><link rel="stylesheet" href="css/control-focus.css?v=20261223-touch">
 </head>
 <body class="auth-checking">
@@ -34,11 +34,13 @@
 <div class="eq-top-actions" id="equipmentActions" aria-label="Действия" hidden></div>
 <nav class="eq-crumbs" id="partsCrumbs" aria-label="Библиотека запчастей" hidden></nav>
 <div class="eq-top-actions" id="partsActions" aria-label="Действия" hidden></div>
+<nav class="eq-crumbs" id="ordersCrumbs" aria-label="Путь заказа" hidden></nav>
 <nav class="eq-crumbs" id="stockCrumbs" aria-label="Запчасти" hidden></nav>
 <div class="eq-top-actions" id="stockActions" aria-label="Действия" hidden></div>
 <button id="videoRefreshButton" class="smb-header-action eq-tone-refresh" type="button" aria-label="Обновить видеомануалы" title="Обновить" hidden><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 6M20 4v7h-7"/></svg></button>
 <button id="shoppingSearchButton" class="smb-header-action eq-tone-search" type="button" aria-label="Поиск покупок" title="Поиск" hidden><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg></button><button id="shoppingRefreshButton" class="smb-header-action eq-tone-refresh" type="button" aria-label="Обновить покупки" title="Обновить" hidden><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 6M20 4v7h-7"/></svg></button>
 <button id="orderSearchButton" class="smb-header-action eq-tone-search" type="button" aria-label="Поиск заказа" title="Поиск" aria-expanded="false" hidden><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg></button><button id="orderRefreshButton" class="smb-header-action eq-tone-refresh" type="button" aria-label="Обновить заказы" title="Обновить" hidden><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 6M20 4v7h-7"/></svg></button>
+<button id="orderEditButton" class="smb-header-action eq-tone-edit" type="button" aria-label="Редактировать заказ" title="Редактировать" hidden><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m13 6 5 5M4 20l4-1 13-13-5-5L3 14l1 6z"/></svg></button>
 <button id="noteRefreshButton" class="smb-header-action eq-tone-refresh" type="button" aria-label="Обновить блокнот" title="Обновить" hidden><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6M20 4v7h-7"/></svg></button><button id="noteAddButton" class="smb-header-action eq-tone-add" type="button" aria-label="Добавить запись" title="Добавить запись" hidden><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
 </header>
 <main class="workspace" id="workspace"><iframe id="gameFrame" title="Игры" src="pages/game.html?v=20261223-ru-sections"></iframe><iframe id="manualFrame" title="Мануалы" hidden></iframe><section id="equipmentHost" class="equipment-host" aria-label="Техника" hidden></section><section id="partsHost" class="parts-host" aria-label="Библиотека запчастей" hidden></section><section id="stockHost" class="stock-host" aria-label="Запчасти" hidden></section><section id="videoHost" class="video-host" aria-label="Видеомануалы" hidden></section><section id="shoppingHost" class="shopping-host" aria-label="Покупки" hidden></section><section id="ordersHost" class="orders-host" aria-label="Заказ запчастей" hidden></section><section id="noteHost" class="note-host" aria-label="Блокнот" hidden></section><div id="settingsHost" hidden></div></main>
@@ -60,7 +62,7 @@
 <script src="js/notebook.js?v=20261222-safari-retry"></script>
 <script src="js/swipe.js?v=20261222-panel-gesture"></script>
 <script src="js/club-lanes.js?v=20261223-lanes"></script>
-<script src="js/orders.js?v=20261223-part-orders"></script>
-<script src="js/app.js?v=20261223-part-orders"></script>
+<script src="js/orders.js?v=20261223-orders-flow"></script>
+<script src="js/app.js?v=20261223-orders-flow"></script>
 </body>
 </html>
