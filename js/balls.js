@@ -228,7 +228,7 @@ async function load(){if(!visible||!center||mutation||entry)return;cancel();cons
 function sync(account,auth,show){if(!show){if(visible){visible=false;identity=center='';reset()}return}visible=true;
  if(!auth||auth.checking){if(identity!=='checking'){identity='checking';center='';reset();matte(true)}return}
  if(!account?.login){if(identity!=='signed-out'){identity='signed-out';center='';reset();const b=message('Войдите в аккаунт'),link=node('button','eq-button','Перейти в настройки');link.type='button';link.onclick=()=>location.hash='settings';b.append(link);host.replaceChildren(b)}return}
- const club=clubs[account.active];if(!club){if(identity!=='no-center'){identity='no-center';center='';reset();host.replaceChildren(message('Клуб не выбран'))}return}
+ const club=account?.clubs?.find(c=>c.id===account.active)?.name;if(!club){if(identity!=='no-center'){identity='no-center';center='';reset();host.replaceChildren(message('Клуб не выбран'))}return}
  const next=String(account.login)+'|'+club;if(identity===next)return;identity=next;center=club;reset();load();
 }
 document.addEventListener('click',event=>{

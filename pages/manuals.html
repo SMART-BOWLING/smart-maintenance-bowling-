@@ -243,7 +243,7 @@ async function loadPartPhoto(photo,caption,partNumber,isCurrent){
 /* Live stock balances for the active club, from the same RLS-protected catalog as Stock. */
 function markerStockCenter(){
  const center=$('center').value;
- if(!['BLOCKBUSTER','SKYMALL','LS KH'].includes(center))return '';
+ if(!center)return '';
  try{if(window.parent!==window){const account=parent.siteAccount?.();if(!account?.login||account.clubs.find(c=>c.id===account.active)?.name!==center)return ''}}catch{return ''}
  return center;
 }

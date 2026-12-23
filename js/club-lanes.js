@@ -18,7 +18,7 @@ async function load(center){
   const [r,a]=await Promise.all([fetch(BASE+'/rest/v1/club_lane_settings?'+params,{headers:headers(t),signal,cache:'no-store'}),fetch(BASE+'/rest/v1/monitoring_users?select=access_role&active=eq.true&limit=1',{headers:headers(t),signal,cache:'no-store'})]);
   const data=await r.json(),roles=await a.json();if(!r.ok||!a.ok||data.length!==1)throw Error('Не удалось открыть настройки дорожек.');
   if(v!==version||signal.aborted)return;
-  saved=data[0].lane_count===null?null:Number(data[0].lane_count);canEdit=roles?.[0]?.access_role==='ceo';input.value=saved===null?'':String(saved);
+  saved=data[0].lane_count===null?null:Number(data[0].lane_count);canEdit=window.siteAccount?.()?.profile?!!window.siteCan?.('settings.lanes'):roles?.[0]?.access_role==='ceo';input.value=saved===null?'':String(saved);
  }catch(e){if(v===version&&!signal.aborted)status(e.message,true)}
  finally{if(v===version&&!signal.aborted){busy=false;matte(false);update()}}
 }
@@ -34,7 +34,7 @@ async function save(center){
 }
 function sync(account,auth,visible){
  const {box,input,save:button}=elems();if(!box)return;
- const center=visible&&auth?.ready&&account?.login?centers[account.active]:null,next=center?account.login+'|'+center:'';
+ const center=visible&&auth?.ready&&account?.login?account?.clubs?.find(c=>c.id===account.active)?.name:null,next=center?account.login+'|'+center:'';
  if(!next){if(active){active='';cancel();saved=null;canEdit=false;status('')}box.hidden=true;return}
  box.hidden=false;if(next===active)return;active=next;input.oninput=()=>{status('');update()};button.onclick=()=>save(center);load(center)
 }

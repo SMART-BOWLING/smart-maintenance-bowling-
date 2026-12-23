@@ -494,14 +494,14 @@ async function load(){
 }
 function reset(){window.smbBarcodeScanner?.close();cancel();stockOrderOrigin=null;stockDeleting=false;disposeNewPart();disposeTake();resetPrivatePhotos();closeHistoryMenu();historySection=null;historyRows=null;historyError=null;machineFilter=null;dateFilter=null;historySort={key:'date',dir:-1};closeViewer();items=[];grid=null;selected=null;clubHistory=false;returnToClub=null;listScroll=0;listSearchOpen=false;searchOpen=false;query='';document.body.classList.remove('stock-search-open')}
 function openFromOrder(item,origin){
- const account=window.siteAccount?.(),center=centers[account?.active];if(!account?.login||!item?.part_id||item.bowling_center!==center)return false;
+ const account=window.siteAccount?.(),center=account?.clubs?.find(c=>c.id===account.active)?.name;if(!account?.login||!item?.part_id||item.bowling_center!==center)return false;
  const target={partId:String(item.part_id),identity:String(account.login)+'|'+center};
  if(origin?.identity===target.identity&&origin?.orderId)target.origin={identity:target.identity,partId:target.partId,orderId:String(origin.orderId),partNumber:String(origin.partNumber||item.part_number||'')};
  if(visible&&identity===target.identity){const found=items.find(p=>String(p.part_id)===target.partId&&p.bowling_center===center);if(found){stockOrderOrigin=target.origin||null;openDetail(found);return true}}
  pendingOrderPart=target;location.hash='stock';return true
 }
 function openOrderCreation(ctx){
- const account=window.siteAccount?.(),center=centers[account?.active];if(!account?.login||!ctx?.orderId||ctx.identity!==String(account.login)+'|'+center||ctx.club!==center||!ctx.partNumber||!Number.isSafeInteger(ctx.quantity)||ctx.quantity<1||ctx.quantity>1000000)return false;
+ const account=window.siteAccount?.(),center=account?.clubs?.find(c=>c.id===account.active)?.name;if(!account?.login||!ctx?.orderId||ctx.identity!==String(account.login)+'|'+center||ctx.club!==center||!ctx.partNumber||!Number.isSafeInteger(ctx.quantity)||ctx.quantity<1||ctx.quantity>1000000)return false;
  pendingOrderCreation=ctx;pendingOrderPart=null;location.hash='stock';return true
 }
 function sync(account,auth,isVisible,isStore=false){
@@ -509,7 +509,7 @@ function sync(account,auth,isVisible,isStore=false){
  visible=true;storeMode=!!isStore;
  if(!auth||auth.checking){if(identity!=='checking'){identity='checking';selectedCenter='';reset();header(false,false);host.replaceChildren();matte(true)}return}
  if(!account?.login){if(identity!=='signed-out'){identity='signed-out';selectedCenter='';reset();header(false,false);const box=message('Войдите в аккаунт','Для просмотра запчастей требуется вход.');const b=node('button','eq-button','Перейти в настройки');b.type='button';b.onclick=()=>{location.hash='settings'};box.append(b);host.replaceChildren(box)}return}
- const center=storeMode?'STORE':centers[account.active];if(!center){if(identity!=='no-center'){identity='no-center';selectedCenter='';reset();header(false,false);host.replaceChildren(message('Клуб не выбран','Выберите клуб в настройках.'))}return}
+ const center=storeMode?'STORE':account?.clubs?.find(c=>c.id===account.active)?.name;if(!center){if(identity!=='no-center'){identity='no-center';selectedCenter='';reset();header(false,false);host.replaceChildren(message('Клуб не выбран','Выберите клуб в настройках.'))}return}
  const next=String(account.login)+'|'+center;if(identity===next)return;if(pendingOrderPart&&pendingOrderPart.identity!==next)pendingOrderPart=null;if(pendingOrderCreation&&pendingOrderCreation.identity!==next)pendingOrderCreation=null;identity=next;selectedCenter=center;reset();host.replaceChildren();if(pendingOrderCreation){const ctx=pendingOrderCreation;pendingOrderCreation=null;openNewPart(ctx);return}load();
 }
 document.addEventListener('click',event=>{if(!visible||selected||clubHistory||newPart||takeForm||!searchOpen||crumbs.querySelector('.eq-top-search')?.contains(event.target)||actions.contains(event.target)||window.smbBarcodeScanner?.isOpen()||event.target.closest?.('.smb-part-card-action,.barcode-scanner-dialog'))return;setTimeout(()=>{if(visible&&searchOpen)toggleSearch(false)},0)},true);
