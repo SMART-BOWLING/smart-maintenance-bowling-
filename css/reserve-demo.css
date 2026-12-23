@@ -60,3 +60,30 @@
 .reserve-plan-table{aspect-ratio:1.55;min-width:0;display:grid;place-items:center;border:5px solid #526c62;border-radius:10px;box-shadow:inset 0 0 0 1px #ffffff50;background:#83a694;color:white;font:inherit;font-weight:700;cursor:pointer}.reserve-plan-num{font-size:15px}
 @media(min-width:768px){.reserve-wrap{padding:16px;gap:12px}.reserve-grid th,.reserve-grid td{height:33px}.reserve-grid thead th{height:38px}.reserve-table-head,.reserve-time-btn{font-size:13px}.reserve-time-width{width:72px}.reserve-legend{font-size:12px}.reserve-toolbar{padding:13px}.reserve-schedule-head{padding:10px 14px}.reserve-hint{font-size:13px}}
 @media(min-width:1100px){.reserve-wrap{max-width:1160px}.reserve-plan{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+/* One page scrollbar, numeric date, continuous reservation blocks, and fixed action. */
+.reserve-host{display:flex;flex-direction:column;overflow:hidden}
+.reserve-page-scroll{flex:1;min-height:0;min-width:0;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.reserve-wrap{display:grid;gap:8px;padding-bottom:12px}
+.reserve-toolbar{padding:8px 10px;gap:7px}
+.reserve-date-row{grid-template-columns:38px minmax(0,1fr) 38px;gap:8px}
+.reserve-date-field{position:relative;display:grid;place-items:center;height:38px;min-width:0;overflow:hidden;border:1px solid #dfe3e8;border-radius:8px;background:#fff}
+.reserve-date-text{font-size:15px;font-weight:650;line-height:1.2;font-variant-numeric:tabular-nums;color:#30343b;pointer-events:none}
+.reserve-date-field .reserve-date{position:absolute;inset:0;display:block;width:100%;height:100%;min-width:0;max-width:100%;margin:0;padding:0;border:0;opacity:0;cursor:pointer}
+.reserve-schedule{overflow:visible}
+.reserve-schedule-head{min-height:30px;padding:5px 10px}
+.reserve-hint{font-size:11.5px;line-height:1.25}
+.reserve-grid-scroll{overflow:visible;max-height:none}
+.reserve-grid{min-width:0;width:100%;table-layout:fixed}
+.reserve-grid thead th{top:0;z-index:4}
+.reserve-grid th.reserve-time-col{position:static}
+.reserve-grid thead th.reserve-time-col{position:sticky;top:0;z-index:5}
+.reserve-grid tbody tr:last-child td:first-child{border-bottom-left-radius:9px}
+.reserve-grid tbody tr:last-child th:last-child{border-bottom-right-radius:9px}
+.reserve-grid .reserve-occupied{position:relative;border-top-color:#e2e6e9;vertical-align:top;overflow:hidden}
+.reserve-grid .reserve-occupied .reserve-slot-btn{position:absolute;inset:1px 2px;width:auto;height:auto;min-height:0;border-radius:5px;box-shadow:inset 2px 0 0 currentColor}
+.reserve-slot-btn.draft,.reserve-slot-btn.start{background:#e9e3f2;color:#796398}
+.reserve-slot-btn.start{box-shadow:inset 0 0 0 2px #8a73a9}
+.reserve-bottom-bar{flex:none;position:relative;z-index:6;padding:8px max(10px,env(safe-area-inset-right,0px)) 8px max(10px,env(safe-area-inset-left,0px));border-top:1px solid #dfe3e8;background:var(--background,#f7f8fa)}
+.reserve-bottom-bar .reserve-primary{display:block;max-width:1060px;margin:0 auto}
+@media(max-width:350px){.reserve-time-width{width:43px}.reserve-grid th.reserve-time-col,.reserve-time-btn{font-size:9.5px}.reserve-table-head{font-size:10px}}

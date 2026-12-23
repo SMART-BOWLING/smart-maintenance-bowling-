@@ -31,26 +31,34 @@ function selectCell(tableNumber,time){const saved=bookings.find(b=>b.date===date
 function dateChange(next){if(!isoDate(next))return;date=next;drafts=[];activeTable=start=null;notice='';draw()}
 function dayShift(delta){const d=new Date(date+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+delta);dateChange(d.toISOString().slice(0,10))}
 function draw(keepScroll=false){
- if(!visible)return;const old=host.querySelector('.reserve-grid-scroll'),x=old?.scrollLeft||0,y=old?.scrollTop||0,page=host.scrollTop;host.replaceChildren();const wrap=node('div','reserve-wrap');
+ if(!visible)return;const page=host.querySelector('.reserve-page-scroll')?.scrollTop||0;host.replaceChildren();const scroll=node('div','reserve-page-scroll'),wrap=node('div','reserve-wrap');scroll.append(wrap);
  const controls=node('section','reserve-card reserve-toolbar'),dateRow=node('div','reserve-date-row'),input=node('input','reserve-date');input.type='date';input.value=date;input.setAttribute('aria-label','Дата бронирования');input.onchange=()=>dateChange(input.value);
- dateRow.append(btn('reserve-icon','Предыдущий день',()=>dayShift(-1),'left'),input,btn('reserve-icon','Следующий день',()=>dayShift(1),'right'));controls.append(dateRow);
+ const dateField=node('label','reserve-date-field');dateField.append(node('span','reserve-date-text',dayLabel(date)),input);dateRow.append(btn('reserve-icon','Предыдущий день',()=>dayShift(-1),'left'),dateField,btn('reserve-icon','Следующий день',()=>dayShift(1),'right'));controls.append(dateRow);
  const legend=node('div','reserve-legend');for(const [status,label] of Object.entries(statusLabels)){const e=node('span','reserve-legend-item');e.append(node('i','reserve-swatch '+status),node('span','',label));legend.append(e)}legend.append(node('span','reserve-demo-badge','Демо'));controls.append(legend);wrap.append(controls);
- const schedule=node('section','reserve-card reserve-schedule'),header=node('div','reserve-schedule-head'),hint=node('span','reserve-hint',start!=null?'Стол '+activeTable+' · '+fmt(start)+' → выберите окончание':activeTable?'Стол '+activeTable+' · выберите начало':'Нажмите стол и время начала, затем окончания');header.append(hint);if(activeTable!=null)header.append(btn('reserve-icon reserve-clear','Отменить выбор',()=>{activeTable=start=null;notice='';draw(true)},'close'));schedule.append(header);
+ const schedule=node('section','reserve-card reserve-schedule'),header=node('div','reserve-schedule-head'),hint=node('span','reserve-hint',start!=null?'Стол '+activeTable+' · '+fmt(start)+' → выберите окончание':activeTable?'Стол '+activeTable+' · выберите начало':'Стол → начало → окончание');header.append(hint);if(activeTable!=null)header.append(btn('reserve-icon reserve-clear','Отменить выбор',()=>{activeTable=start=null;notice='';draw(true)},'close'));schedule.append(header);
  const alert=node('div','reserve-notice'+(notice?' reserve-alert':''),notice);alert.id='reserveNotice';alert.setAttribute('role','status');schedule.append(alert);
  const scroller=node('div','reserve-grid-scroll'),table=node('table','reserve-grid');table.setAttribute('aria-label','Брони 12 бильярдных столов');const colgroup=node('colgroup');for(let i=1;i<=N;i++)colgroup.append(node('col'));colgroup.append(node('col','reserve-time-width'));table.append(colgroup);
  const thead=node('thead'),heading=node('tr');for(let i=1;i<=N;i++){const th=node('th','');th.scope='col';const b=btn('reserve-table-head'+(i===activeTable?' active':''),String(i),()=>selectTable(i));b.setAttribute('aria-label','Выбрать стол '+i);b.setAttribute('aria-pressed',String(i===activeTable));th.append(b);heading.append(th)}const timeHead=node('th','reserve-time-col','Время');timeHead.scope='col';heading.append(timeHead);thead.append(heading);table.append(thead);
  const tbody=node('tbody'),daily=bookings.filter(b=>b.date===date);
  for(let time=OPEN;time<=CLOSE;time+=STEP){const tr=node('tr',time%60===0?'reserve-hour':'');
-  for(let t=1;t<=N;t++){const td=node('td','reserve-slot'+(t===activeTable?' active-column':'')+(time===CLOSE?' reserve-end':''));
-   const booking=daily.find(b=>b.table===t&&b.start<=time&&time<b.end),draft=drafts.find(b=>b.table===t&&b.start<=time&&time<b.end),chosen=t===activeTable&&time===start;
-   const cls=draft?' draft':booking?' '+booking.status:chosen?' start':'';const b=btn('reserve-slot-btn'+cls,'',()=>selectCell(t,time));b.setAttribute('aria-label','Стол '+t+', '+fmt(time)+(booking?', '+statusLabels[booking.status]:draft?', выбран':' свободен'));if(booking){b.title=booking.name+' · '+fmt(booking.start)+'–'+fmt(booking.end);if(time===booking.start)b.append(node('span','reserve-slot-dot'))}if(chosen)b.append(node('span','reserve-slot-dot'));td.append(b);tr.append(td)
+  for(let t=1;t<=N;t++){
+   const booking=daily.find(b=>b.table===t&&b.start<=time&&time<b.end),draft=drafts.find(b=>b.table===t&&b.start<=time&&time<b.end),occupied=booking||draft,chosen=t===activeTable&&time===start;
+   if(occupied&&time!==occupied.start)continue; // One continuous cell spans the booked half-hours.
+   const td=node('td','reserve-slot'+(t===activeTable?' active-column':'')+(time===CLOSE?' reserve-end':'')+(occupied?' reserve-occupied':''));
+   if(occupied)td.rowSpan=(occupied.end-occupied.start)/STEP;
+   const cls=draft?' draft':booking?' '+booking.status:chosen?' start':'';
+   const b=btn('reserve-slot-btn'+cls,'',()=>selectCell(t,time));
+   const interval=occupied?fmt(occupied.start)+'–'+fmt(occupied.end):fmt(time);
+   b.setAttribute('aria-label','Стол '+t+', '+interval+(booking?', '+statusLabels[booking.status]:draft?', выбран':' свободен'));
+   if(booking)b.title=booking.name+' · '+interval;else if(draft)b.title='Выбрано · '+interval;
+   if(chosen)b.append(node('span','reserve-slot-dot'));
+   td.append(b);tr.append(td)
   }const th=node('th','reserve-time-col');th.scope='row';th.append(btn('reserve-time-btn',fmt(time),()=>selectTime(time)));tr.append(th);tbody.append(tr)
  }table.append(tbody);scroller.append(table);schedule.append(scroller);wrap.append(schedule);
  const selected=node('section','reserve-card reserve-selection');const sHead=node('div','reserve-selection-head');sHead.append(node('strong','',drafts.length?'Выбрано: '+drafts.length:'Бронирование'),node('span','reserve-muted',dayLabel(date)));selected.append(sHead);
  if(drafts.length){for(const d of drafts){const row=node('div','reserve-selection-row');row.append(node('strong','','Стол '+d.table),node('span','',fmt(d.start)+' – '+fmt(d.end)),btn('reserve-icon reserve-remove','Убрать интервал',()=>{drafts=drafts.filter(x=>x!==d);draw(true)},'close'));selected.append(row)}}else selected.append(node('p','reserve-muted','Выберите интервал в таблице или нажмите +, чтобы создать бронь.'));
- selected.append(btn('reserve-primary','Забронировать',()=>openForm(null)));wrap.append(selected);
- const note=node('p','reserve-demo-note','Тестовый режим: все изменения только в этой сессии, без сохранения в базу.');wrap.append(note);host.append(wrap);
- if(keepScroll){scroller.scrollLeft=x;scroller.scrollTop=y;host.scrollTop=page}else host.scrollTop=0
+ wrap.append(selected);
+ const note=node('p','reserve-demo-note','Тестовый режим: все изменения только в этой сессии, без сохранения в базу.');wrap.append(note);const footer=node('div','reserve-bottom-bar');footer.append(btn('reserve-primary',drafts.length?'Забронировать ('+drafts.length+')':'Забронировать',()=>openForm(null)));host.append(scroll,footer);scroll.scrollTop=keepScroll?page:0
 }
 function field(label,el){const l=node('label','reserve-field',label);l.append(el);return l}
 function timeSelect(value){const el=node('select');for(let n=OPEN;n<=CLOSE;n+=STEP){const o=node('option','',fmt(n));o.value=String(n);el.append(o)}el.value=String(value);return el}
