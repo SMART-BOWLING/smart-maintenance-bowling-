@@ -3,7 +3,7 @@
 'use strict';
 const BASE='https://gntmfiuqvjyfhgjrqxim.supabase.co',KEY='sb_publishable_KQoT4zIA2JnrmUBaCJ15Qw_teZx82cd';
 const host=document.getElementById('ballsHost'),refresh=document.getElementById('ballsRefreshButton'),search=document.getElementById('ballsSearchButton'),add=document.getElementById('ballsAddButton'),crumbs=document.getElementById('ballsCrumbs');
-const clubs={blockbuster:'BLOCKBUSTER',skymall:'SKYMALL',ls_kh:'LS KH'};
+const clubs={blockbuster:'BLOCKBUSTER',skymall:'SKYMALL',ls_kh:'LUCKY STRIKE KH'};
 const stages=[['all','Все','all'],['На складі','На складе','stock'],['В грі','В игре','play'],['Списано','Списано','off']];
 const node=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=String(txt);return e};
 let visible=false,identity='',center='',request=0,controller=null,items=[],query='',filter='all',searchOpen=false,grid=null,field=null,input=null,chips=null,mutation=null,entry=null,view='chart',chartStage='На складі',weightFilter=null,drillFrom=null,detailId=null,tableScroll=0,tableSearchOpen=false,tableSort=null,tableWeight=null,tableStatus=null,statusDate=null,sortDialog=null;

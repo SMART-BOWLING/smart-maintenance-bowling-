@@ -6,7 +6,7 @@ const LOGIN_DOMAIN='pinspotter.example.com';
 const AUTH_STORAGE='pinspotter_monitor_session_v2',CLUB_STORAGE='pinspotter_monitor_club_v1';
 const CLUBS=Object.freeze({
   skymall:{name:'SKYMALL',table:'skymall_daily',lanes:16},
-  blockbuster:{name:'BLOCKBUSTER',table:'blockbuster_daily',lanes:14},ls_kh:{name:'LS KH',table:null,lanes:14}
+  blockbuster:{name:'BLOCKBUSTER',table:'blockbuster_daily',lanes:14},ls_kh:{name:'LUCKY STRIKE KH',table:null,lanes:14}
 });
 let activeClub='skymall';
 try{const saved=localStorage.getItem(CLUB_STORAGE);if(Object.hasOwn(CLUBS,saved))activeClub=saved}catch(e){}

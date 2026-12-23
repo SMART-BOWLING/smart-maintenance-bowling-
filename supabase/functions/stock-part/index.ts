@@ -11,8 +11,9 @@ const query=p=>new URLSearchParams(p).toString(),stamp=()=>String(Math.floor(Dat
 const endpoint=()=> "https://api.cloudinary.com/v1_1/"+encodeURIComponent(CLOUD)+"/image/";
 const serviceHeaders={apikey:SERVICE,Authorization:"Bearer "+SERVICE,"Content-Type":"application/json",Prefer:"return=representation"};
 const normalize=s=>String(s||"").toLowerCase().replace(/[^\p{L}\p{N}]/gu,"");
+function validClubCode(center){return typeof center==="string"&&center.length>0&&center.length<=70&&center===center.trim()&&!/[|\x00-\x1f]/.test(center)&&center!=="STORE"&&center!=="PAPASHON LVIV"}
 function canStore(role){return ["ceo","bb","sm"].includes(role)}
-function canClub(role,center){return ["BLOCKBUSTER","SKYMALL","LS KH"].includes(center)&&(role==="ceo"||role==="bb"&&center==="BLOCKBUSTER"||role==="sm"&&center==="SKYMALL")}
+function canClub(role,center){return ["BLOCKBUSTER","SKYMALL","LUCKY STRIKE KH"].includes(center)&&(role==="ceo"||role==="bb"&&center==="BLOCKBUSTER"||role==="sm"&&center==="SKYMALL")}
 async function request(path,method="GET",body){
  const r=await fetch(BASE+"/rest/v1/"+path,{method,headers:serviceHeaders,body:body===undefined?undefined:JSON.stringify(body)});
  const data=await r.json().catch(()=>null);
@@ -78,7 +79,7 @@ async function cdnPhoto(id,format,thumb){
 function imageResponse(r){return r?.ok&&r.body&&/^image\/(jpeg|png|webp)(?:;|$)/i.test(r.headers.get("content-type")||"")}
 async function readPhoto(req,headers){
  const start=Date.now(),url=new URL(req.url),center=url.searchParams.get("club")||"",partId=url.searchParams.get("part_id")||"",thumb=url.searchParams.get("size")==="thumb";
- if(!["BLOCKBUSTER","SKYMALL","LS KH","STORE"].includes(center)||!partId||partId.length>160||!partId.startsWith(center+"|"))return json({message:"Некорректная запчасть."},400);
+ if(!(center==="STORE"||validClubCode(center))||!partId||partId.length>160||!partId.startsWith(center+"|"))return json({message:"Некорректная запчасть."},400);
  // Both calls use the caller's JWT: user verification and RLS authorization happen
  // in parallel. The table policy already checks active membership for this club.
  const [u,r]=await Promise.all([fetch(BASE+"/auth/v1/user",{headers}),fetch(BASE+"/rest/v1/"+(center==="STORE"?"store_parts":"club_parts")+"?"+query({select:"photo_public_id,photo_format,created_by",part_id:"eq."+partId,bowling_center:"eq."+center,limit:"1"}),{headers})]);
@@ -98,7 +99,7 @@ async function readPhoto(req,headers){
 }
 function receiptArgs(data,user,role,center){
  const orderId=String(data?.order_id||""),revision=Number(data?.revision),quantity=Number(data?.quantity),requestId=String(data?.request_id||""),receivedAt=String(data?.received_at||"");
- if(!canClub(role,center))throw Error("Нет доступа к клубу.");
+ if(!validClubCode(center))throw Error("Нет доступа к клубу.");
  if(!orderId||orderId.length>160||data?.revision===null||data?.revision===undefined||String(data.revision)===""||!Number.isSafeInteger(revision)||revision<0||!Number.isSafeInteger(quantity)||quantity<1||quantity>1000000||!uuid(requestId)||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?$/.test(receivedAt))throw Error("Проверьте заказ, количество и дату приёмки.");
  return {p_user:user,p_center:center,p_order_id:orderId,p_revision:revision,p_quantity:quantity,p_request:requestId,p_received_at:receivedAt};
 }
@@ -111,7 +112,7 @@ async function orderReceipt(args,create=false,photo=null){
 
 function orderEditArgs(data,user,role,center){
  const orderId=String(data?.order_id||""),revision=Number(data?.revision),requestId=String(data?.request_id||""),patch=data?.patch;
- if(!canClub(role,center))throw Error("Нет доступа к клубу.");
+ if(!validClubCode(center))throw Error("Нет доступа к клубу.");
  if(!orderId||orderId.length>160||data?.revision===null||data?.revision===undefined||String(data.revision)===""||!Number.isSafeInteger(revision)||revision<0||!uuid(requestId)||!patch||typeof patch!=="object"||Array.isArray(patch))throw Error("Проверьте данные заказа.");
  return {p_user:user,p_center:center,p_order_id:orderId,p_revision:revision,p_request:requestId,p_patch:patch};
 }
@@ -122,6 +123,7 @@ async function orderEdit(args,create=false,photo=null){
  return result;
 }
 
+async function profileAllowed(headers,center,permission){const r=await fetch(BASE+"/rest/v1/rpc/smb_profile_allowed",{method:"POST",headers:{...headers,"Content-Type":"application/json"},body:JSON.stringify({p_center:center,p_permission:permission})});return r.ok&&(await r.json())===true;}
 Deno.serve(async req=>{
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers:CORS});
  if(req.headers.get("origin")&&req.headers.get("origin")!==ORIGIN)return json({message:"Forbidden origin"},403);
@@ -137,7 +139,7 @@ Deno.serve(async req=>{
   if(!access.ok||!rows?.[0]?.access_role)return json({message:"Нет доступа к складу."},403);role=rows[0].access_role;
   if(req.method==="DELETE"){
    const url=new URL(req.url),center=url.searchParams.get("club")||"",partId=url.searchParams.get("part_id")||"";
-   if(center==="STORE"?!canStore(role):!canClub(role,center))return json({message:"Нет доступа к складу."},403);
+   if(!await profileAllowed(headers,center,center==="STORE"?"store.delete":"stock.delete"))return json({message:"Нет доступа к складу."},403);
    if(!partId||partId.length>160||!partId.startsWith(center+"|"))return json({message:"Некорректная запчасть."},400);
    const result=await request(center==="STORE"?"rpc/store_delete_part":"rpc/stock_delete_part","POST",{p_user:user,...(center==="STORE"?{}:{p_center:center}),p_part_id:partId});
    if(!result?.ok)throw Error("База не подтвердила удаление.");
@@ -150,7 +152,7 @@ Deno.serve(async req=>{
   if(req.method==="POST"&&action==="order-receive"){
    if(Number(req.headers.get("content-length")||0)>16384)return json({message:"Некорректный запрос."},413);
    const data=await req.json().catch(()=>null),center=String(data?.club||"");
-   if(!canClub(role,center))return json({message:"Нет доступа к клубу."},403);
+   if(!await profileAllowed(headers,center,"orders.receive"))return json({message:"Нет доступа к клубу."},403);
    try{const args=receiptArgs(data,user,role,center);return json(await orderReceipt(args))}
    catch(e){return json({message:e instanceof Error?e.message:"Не удалось провести приёмку."},e.httpStatus>=500?502:400)}
   }
@@ -158,12 +160,12 @@ Deno.serve(async req=>{
   if(req.method==="POST"&&action==="order-edit"){
    if(Number(req.headers.get("content-length")||0)>16384)return json({message:"Некорректный запрос."},413);
    const data=await req.json().catch(()=>null),center=String(data?.club||"");
-   if(!canClub(role,center))return json({message:"Нет доступа к клубу."},403);
+   if(!await profileAllowed(headers,center,"orders.edit"))return json({message:"Нет доступа к клубу."},403);
    try{const args=orderEditArgs(data,user,role,center);return json(await orderEdit(args))}
    catch(e){return json({message:e instanceof Error?e.message:"Не удалось исправить заказ."},e.httpStatus>=500?502:400)}
   }
   if(req.method==="POST"&&(action==="store-take"||action==="store-receive")){
-   if(!canStore(role))return json({message:"Нет доступа к магазину."},403);
+   if(!await profileAllowed(headers,"STORE",action==="store-take"?"store.take":"store.receive"))return json({message:"Нет доступа к магазину."},403);
    if(Number(req.headers.get("content-length")||0)>16384)return json({message:"Некорректный запрос."},413);
    const data=await req.json().catch(()=>null),partId=String(data?.part_id||""),qty=data?.quantity,requestId=data?.request_id,buyer=String(data?.buyer||"").trim(),sale=action==="store-take";
    if(data?.club!=="STORE"||!partId.startsWith("STORE|")||partId.length>160||!uuid(requestId)||!Number.isSafeInteger(qty)||qty<1||qty>1000000||(sale&&(!buyer||buyer.length>160)))return json({message:"Проверьте количество и покупателя."},400);
@@ -173,7 +175,7 @@ Deno.serve(async req=>{
    const receipt=action==="receive";
    if(Number(req.headers.get("content-length")||0)>16384)return json({message:"Некорректный запрос."},413);
    const data=await req.json().catch(()=>null),center=String(data?.club||""),partId=String(data?.part_id||""),equipment=String(data?.equipment||""),quantity=data?.quantity,requestId=data?.request_id;
-   if(!canClub(role,center))return json({message:"Нет доступа к клубу."},403);
+   if(!await profileAllowed(headers,center,receipt?"stock.receive":"stock.take"))return json({message:"Нет доступа к клубу."},403);
    if(!partId.startsWith(center+"|")||partId.length>160||!uuid(requestId)||!Number.isSafeInteger(quantity)||quantity<1||quantity>1000000||(!receipt&&(!equipment||equipment.length>100)))return json({message:receipt?"Проверьте количество.":"Проверьте количество и оборудование."},400);
    try{
     const part=await request(receipt?"rpc/stock_receive_part":"rpc/stock_take_part","POST",{p_user:user,p_center:center,p_part_id:partId,p_quantity:quantity,...(receipt?{}:{p_equipment:equipment}),p_request:requestId});
@@ -183,7 +185,7 @@ Deno.serve(async req=>{
   }
   const length=Number(req.headers.get("content-length")||0);if(length>9*1024*1024)return json({message:"Фото не должно превышать 8 МБ."},413);
   const form=await req.formData(),center=String(form.get("club")||""),number=String(form.get("part_number")||"").trim(),quantityText=String(form.get("quantity")??""),requestId=String(form.get("request_id")||""),file=form.get("file");
-  const isStore=action==="store-create";if(isStore?(center!=="STORE"||!canStore(role)):!canClub(role,center))return json({message:"Нет доступа к складу."},403);
+  const isStore=action==="store-create";if(isStore?center!=="STORE"||!await profileAllowed(headers,center,"store.create"):!validClubCode(center)||!await profileAllowed(headers,center,action==="order-receive-create"?"orders.receive":action==="order-edit-create"?"orders.edit":"stock.create"))return json({message:"Нет доступа к складу."},403);
   if(action==="order-receive-create"||action==="order-edit-create"){
    const correction=action==="order-edit-create",runner=correction?orderEdit:orderReceipt;
    let args;try{const context={order_id:form.get("order_id"),revision:form.get("revision"),quantity:quantityText,request_id:requestId,received_at:form.get("received_at"),patch:correction?JSON.parse(String(form.get("patch")||"null")):null};args=correction?orderEditArgs(context,user,role,center):receiptArgs(context,user,role,center)}

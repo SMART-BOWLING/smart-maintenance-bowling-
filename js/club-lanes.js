@@ -1,7 +1,7 @@
 /* Shared lane configuration for inventory. Independent of the GAME monitoring setup. */
 (()=>{
 'use strict';
-const BASE="https://gntmfiuqvjyfhgjrqxim.supabase.co",KEY="sb_publishable_KQoT4zIA2JnrmUBaCJ15Qw_teZx82cd",centers={skymall:'SKYMALL',blockbuster:'BLOCKBUSTER',ls_kh:'LS KH'};
+const BASE="https://gntmfiuqvjyfhgjrqxim.supabase.co",KEY="sb_publishable_KQoT4zIA2JnrmUBaCJ15Qw_teZx82cd",centers={skymall:'SKYMALL',blockbuster:'BLOCKBUSTER',ls_kh:'LUCKY STRIKE KH'};
 let active='',controller=null,version=0,saved=null,canEdit=false,busy=false;
 const token=()=>document.getElementById('gameFrame').contentWindow.gameManualToken();
 const headers=t=>({apikey:KEY,Authorization:'Bearer '+t,Accept:'application/json'});

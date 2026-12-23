@@ -2,7 +2,7 @@
 'use strict';
 const BASE="https://gntmfiuqvjyfhgjrqxim.supabase.co",KEY="sb_publishable_KQoT4zIA2JnrmUBaCJ15Qw_teZx82cd";
 const host=document.getElementById('ordersHost'),refresh=document.getElementById('orderRefreshButton'),search=document.getElementById('orderSearchButton'),edit=document.getElementById('orderEditButton'),remove=document.getElementById('orderDeleteButton'),choose=document.getElementById('orderSelectButton'),download=document.getElementById('orderDownloadButton'),crumbs=document.getElementById('ordersCrumbs');
-const clubs={skymall:'SKYMALL',blockbuster:'BLOCKBUSTER',ls_kh:'LS KH'};
+const clubs={skymall:'SKYMALL',blockbuster:'BLOCKBUSTER',ls_kh:'LUCKY STRIKE KH'};
 const labels={'Нове':['Новое','new'],'В дорозі':['В дороге','transit'],'Частково прийнято':['Частично принято','partial'],'Прийнято':['Принято','received']};
 const currencies={USD:'$',EUR:'€',UAH:'грн'};
 const selectFields='order_id,bowling_center,part_number,requested_quantity,requested_at,ordered_quantity,ordered_at,received_quantity,received_at,status,unit_price,total_amount,currency,revision';
