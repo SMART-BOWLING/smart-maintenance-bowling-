@@ -1,4 +1,4 @@
-#framesHost[hidden],#framesCrumbs[hidden],#framesAddButton[hidden],#framesRefreshButton[hidden],#framesSearchButton[hidden],#framesViewButton[hidden]{display:none!important}
+#framesHost[hidden],#framesCrumbs[hidden],#framesAddButton[hidden],#framesDeleteButton[hidden],#framesRefreshButton[hidden],#framesSearchButton[hidden],#framesViewButton[hidden]{display:none!important}
 .frames-host{flex:1;min-height:0;min-width:0;overflow:auto;background:var(--background);overscroll-behavior:contain}
 .frames-wrap{height:100%;min-height:0;display:flex;flex-direction:column;padding:10px 8px;box-sizing:border-box}
 .frames-scroll{flex:1;min-height:0;min-width:0;overflow:auto;background:#fff;border:1px solid var(--line);border-radius:10px;overscroll-behavior:contain}
