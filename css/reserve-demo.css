@@ -1,5 +1,5 @@
 /* Demo billiards reservations, styled like the SMB cards and Games grid. */
-#reserveHost[hidden],#reserveAddButton[hidden],#reservePlanButton[hidden],#reserveDemoNav[hidden]{display:none!important}
+#reserveHost[hidden],#reserveAddButton[hidden],#reserveDemoNav[hidden]{display:none!important}
 .reserve-demo-nav{flex:none;padding:0 8px 5px}
 #drawer .reserve-demo-nav .settings-link{min-height:52px}
 .reserve-host{flex:1;min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain;background:var(--background,#f7f8fa)}
@@ -56,10 +56,9 @@
 .reserve-form-batch{background:#fff;border:1px solid #dce0e4;border-radius:9px;padding:8px 10px}.reserve-form-batch p{font-size:13px;margin:5px 0;color:#425261}
 .reserve-status-switch{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.reserve-status-btn{border:0;border-radius:8px;background:#e9edf1;color:#617080;font:inherit;font-weight:650;min-height:40px;padding:5px 3px;font-size:12px;cursor:pointer}.reserve-status-btn.pending.selected{background:#dce7f4;color:#456280}.reserve-status-btn.visited.selected{background:#d9eadf;color:#3e765c}.reserve-status-btn.missed.selected{background:#f2dcdc;color:#a5535a}
 .reserve-form-error{margin:0;color:#a35258;font-size:13px;line-height:1.4}.reserve-form-error:empty{display:none}
-.reserve-plan{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:14px auto;max-width:520px;padding:18px;background:#e9edef;border:1px solid #d5dce1;border-radius:12px}
-.reserve-plan-table{aspect-ratio:1.55;min-width:0;display:grid;place-items:center;border:5px solid #526c62;border-radius:10px;box-shadow:inset 0 0 0 1px #ffffff50;background:#83a694;color:white;font:inherit;font-weight:700;cursor:pointer}.reserve-plan-num{font-size:15px}
+
 @media(min-width:768px){.reserve-wrap{padding:16px;gap:12px}.reserve-grid th,.reserve-grid td{height:33px}.reserve-grid thead th{height:38px}.reserve-table-head,.reserve-time-btn{font-size:13px}.reserve-time-width{width:72px}.reserve-legend{font-size:12px}.reserve-toolbar{padding:13px}.reserve-schedule-head{padding:10px 14px}.reserve-hint{font-size:13px}}
-@media(min-width:1100px){.reserve-wrap{max-width:1160px}.reserve-plan{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(min-width:1100px){.reserve-wrap{max-width:1160px}}
 
 /* One page scrollbar, numeric date, continuous reservation blocks, and fixed action. */
 .reserve-host{display:flex;flex-direction:column;overflow:hidden}

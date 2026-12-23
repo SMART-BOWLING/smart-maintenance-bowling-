@@ -1,6 +1,6 @@
 /* Interactive billiards demonstration; deliberately no network, database, or persistence. */
 (()=>{'use strict';
-const $=id=>document.getElementById(id),host=$('reserveHost'),add=$('reserveAddButton'),plan=$('reservePlanButton'),N=12,OPEN=660,CLOSE=1320,STEP=15;
+const $=id=>document.getElementById(id),host=$('reserveHost'),add=$('reserveAddButton'),N=12,OPEN=660,CLOSE=1320,STEP=15;
 const ICON={close:'<path d="m6 6 12 12M18 6 6 18"/>',left:'<path d="m15 18-6-6 6-6"/>',right:'<path d="m9 18 6-6-6-6"/>',trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 10v7M14 10v7"/>',check:'<path d="m5 12 4 4L19 6"/>'};
 const node=(tag,cls,txt)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(txt!==undefined)el.textContent=String(txt);return el};
 const btn=(cls,label,fn,icon)=>{const b=node('button',cls,icon?undefined:label);b.type='button';b.onclick=fn;if(icon){b.setAttribute('aria-label',label);b.title=label;b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+ICON[icon]+'</svg>'}return b};
@@ -84,8 +84,7 @@ function openForm(existing){
  };body.append(form);body.scrollLeft=0;
  })
 }
-function openPlan(){if(!visible)return;dialog('Схема столов',(head,body)=>{const panel=node('div','reserve-plan'),note=node('p','reserve-muted','Демонстрационная схема. Нажмите на стол, чтобы выбрать его для брони.');body.append(note,panel);for(let i=1;i<=N;i++){const b=btn('reserve-plan-table','',()=>{closeModal();selectTable(i)});b.setAttribute('aria-label','Стол '+i);b.append(node('span','reserve-plan-num',String(i)));panel.append(b)}})}
 function sync(account,on){const owner=!!account?.login&&!!account.profile?.owner&&account.profile.enabled,who=owner?String(account.login):'';if(who!==identity){identity=who;closeModal();reset();visible=false}if(!owner||!on){if(visible)closeModal();visible=false;return}if(!visible){visible=true;draw()}}
-add.onclick=()=>openForm(null);plan.onclick=openPlan;
+add.onclick=()=>openForm(null);
 window.smbReserveDemo={sync,validRange,overlaps,conflict};
 })();
