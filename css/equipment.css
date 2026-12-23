@@ -31,7 +31,7 @@
 .eq-photo{flex:none;width:58px;height:58px;display:grid;place-items:center;border-radius:8px;overflow:hidden;background:#eef1f5;color:#627184}
 .eq-photo .eq-icon{width:28px;height:28px}
 .eq-photo img{width:100%;height:100%;display:block;object-fit:cover}
-.eq-photo-large{width:78px;height:78px}
+.eq-photo-large{width:104px;height:104px}
 .eq-photo-large .eq-icon{width:36px;height:36px}
 .eq-card-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
 .eq-card-info strong{font-size:15px;font-weight:600;line-height:1.35;overflow-wrap:anywhere}
@@ -78,7 +78,7 @@
  .eq-filters{gap:6px}
  .eq-button{gap:6px;padding:8px 10px;font-size:14px}
  .eq-refresh>span:not(.eq-icon){display:none}.eq-refresh{width:44px;padding:0}
- .eq-photo{width:48px;height:48px}.eq-photo-large{width:62px;height:62px}
+ .eq-photo{width:48px;height:48px}.eq-photo-large{width:84px;height:84px}
  .eq-card-open{padding:10px 8px;gap:9px}.eq-card{padding-right:2px;gap:0}
  .eq-row-club{display:none}.eq-card-open>.eq-icon:last-child{width:16px;height:16px}
  .eq-detail-head{padding:12px;gap:12px}.eq-stats{gap:6px;margin-bottom:20px}

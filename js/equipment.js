@@ -117,7 +117,7 @@ async function loadList(){
  finally{if(current(req))matte(false)}
 }
 function detailHeader(w,item,loading=false){
- setTopBar(item,loading);const head=node('div','eq-detail-head'),info=node('div','eq-card-info');info.append(node('h1','',item.name||'Без названия'),node('span','eq-card-club',item.bowling_center||''),copyId(item.equipment_id));head.append(photo(item,true),info);w.append(head)
+ setTopBar(item,loading);const head=node('div','eq-detail-head'),info=node('div','eq-card-info');info.append(node('h1','',item.name||'Без названия'),node('span','eq-card-club',item.bowling_center||''),copyId(item.equipment_id));head.append(info,photo(item,true));w.append(head)
 }
 function stat(label,value){const c=node('div','eq-stat');c.append(node('span','',label),node('strong','',value));return c}
 function workCard(item,work){
