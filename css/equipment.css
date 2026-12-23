@@ -212,3 +212,15 @@
 .eq-phone-action .eq-icon,.eq-phone-action svg{width:20px;height:20px}
 .eq-phone-call{background:#e5f2eb;color:#3d8062}.eq-phone-viber{background:#eee7f7;color:#7954a4}
 @media(max-width:650px){.eq-history .eq-work-card{padding:13px 12px;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 32px}.eq-work-edit-link{width:32px;height:36px}.eq-history .eq-work-text .eq-cell-value{font-size:14px}.eq-history .eq-work-date .eq-cell-value,.eq-history .eq-cost .eq-cell-value{font-size:15px}}
+
+/* Compact equipment heading and explicit edit/delete actions. */
+.eq-detail-head{padding:12px 16px;margin-bottom:12px;gap:14px}
+.eq-detail-head .eq-photo-large{width:88px;height:88px}
+.eq-detail-head .eq-card-info{gap:4px}
+.eq-history .eq-work-card{cursor:default;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;grid-template-areas:"date amount actions" "description description description" "contact contact contact"}
+.eq-work-actions{grid-area:actions;display:flex;align-items:center;justify-content:flex-end;gap:7px;flex:none}
+.eq-work-actions .eq-work-edit-link,.eq-work-delete-link{display:grid;place-items:center;width:40px;height:40px;min-width:40px;padding:0;border:0;border-radius:8px;cursor:pointer;flex:none}
+.eq-work-actions .eq-work-edit-link{background:#f5eddd;color:#967643}.eq-work-delete-link{background:#f8e7e8;color:#b46b70}
+.eq-work-actions .eq-icon,.eq-work-actions svg{width:20px;height:20px}.eq-work-actions button:disabled{opacity:.5;cursor:default}
+.eq-phone-telegram{background:#e5f0fa;color:#397caa}
+@media(max-width:650px){.eq-detail-head{padding:8px 12px;gap:10px;margin-bottom:12px}.eq-detail-head .eq-photo-large{width:76px;height:76px}.eq-history .eq-work-card{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto}.eq-work-actions .eq-work-edit-link,.eq-work-delete-link{width:38px;height:38px;min-width:38px}.eq-phone-actions{gap:5px}.eq-phone-action{width:40px;height:40px}}

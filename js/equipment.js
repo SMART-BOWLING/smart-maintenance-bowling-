@@ -18,6 +18,8 @@ const icons={
  minimize:'<path d="M9 3v4a2 2 0 0 1-2 2H3M15 3v4a2 2 0 0 0 2 2h4M3 15h4a2 2 0 0 1 2 2v4M21 15h-4a2 2 0 0 0-2 2v4"/>',
  'phone-call':'<path d="M7 3H4a1 1 0 0 0-1 1c0 9.4 7.6 17 17 17a1 1 0 0 0 1-1v-3l-5-2-2 2a13 13 0 0 1-7-7l2-2-2-5z"/>',
  viber:'<path d="M5 19 3 22v-5a8 8 0 0 1-1-4V9a7 7 0 0 1 7-7h6a7 7 0 0 1 7 7v4a7 7 0 0 1-7 7H8z"/><path d="m8 7-2 1c0 4 4 8 8 8l1-2-3-2-1 1-3-3 1-1-1-2zM15 6a4 4 0 0 1 4 4M15 9a1 1 0 0 1 1 1"/>',
+ telegram:'<path d="M22 3 2 11l7 2 3 7 3-4 4 3 3-16zM9 13 22 3M9 13l3 7"/>',
+ trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>',
  calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>',
  phone:'<path d="M22 16.9v3a2 2 0 0 1-2.2 2 18.9 18.9 0 0 1-8.3-2.9 18.6 18.6 0 0 1-5.7-5.7 18.9 18.9 0 0 1-2.9-8.4A2 2 0 0 1 4.9 2h3a2 2 0 0 1 2 1.7l.5 2.5a2 2 0 0 1-.6 2.1L8.6 9.5a15 15 0 0 0 5.8 5.8l1.2-1.2a2 2 0 0 1 2.1-.6l2.5.5a2 2 0 0 1 1.8 1.9Z"/>'
 };
@@ -139,18 +141,33 @@ async function copyWorkPhone(value,button){
   button.replaceChildren(icon('check'));button.title='Скопировано';button.setAttribute('aria-label','Номер скопирован');setTimeout(()=>{button.replaceChildren(icon('copy'));button.title='Скопировать номер';button.setAttribute('aria-label','Скопировать номер')},1400);
  }catch{alert('Не удалось скопировать номер')}
 }
+async function deleteWork(item,work,button){
+ if(button.disabled||!visible||!club||!selected||selected.equipment_id!==item.equipment_id||work.equipment_id!==item.equipment_id||work.bowling_center!==club.name||item.bowling_center!==club.name||!work.work_id)return;
+ if(!window.confirm('Удалить запись о работе от '+dateText(work.work_date)+'? Восстановить её не получится.'))return;
+ const origin=signature,targetClub=club.name;const still=()=>visible&&signature===origin&&selected?.equipment_id===item.equipment_id&&club?.name===targetClub;
+ button.disabled=true;matte(true);
+ try{
+  const token=await document.getElementById('gameFrame').contentWindow.gameManualToken();if(!still())return;if(!token)throw Error('Войдите в аккаунт заново.');
+  const q=new URLSearchParams({select:'work_id,equipment_id,bowling_center',work_id:'eq.'+work.work_id,equipment_id:'eq.'+item.equipment_id,bowling_center:'eq.'+targetClub});
+  const r=await fetch(BASE+'/rest/v1/equipment_works?'+q,{method:'DELETE',headers:{apikey:KEY,Authorization:'Bearer '+token,Accept:'application/json',Prefer:'return=representation'}});
+  const rows=await r.json().catch(()=>null);if(!r.ok)throw Error(rows?.message||'Не удалось удалить запись.');
+  if(!Array.isArray(rows)||rows.length!==1||String(rows[0].work_id)!==String(work.work_id)||String(rows[0].equipment_id)!==String(item.equipment_id)||rows[0].bowling_center!==targetClub)throw Error('База не подтвердила удаление.');
+  if(still())await openDetail(item);
+ }catch(e){if(still())alert(e.message||'Не удалось удалить запись.')}
+ finally{if(still()){button.disabled=false;matte(false)}}
+}
 function workCard(item,work){
- const article=node('article','eq-work-card');article.onclick=e=>{if(!e.target.closest('button,a'))editWork(item,work)};
+ const article=node('article','eq-work-card');
  function cell(cls,label,value){const c=node('div',cls);c.append(node('span','eq-cell-label',label),node('span','eq-cell-value',value));return c}
- const edit=node('button','eq-work-edit-link');edit.type='button';edit.title='Редактировать работу';edit.setAttribute('aria-label','Редактировать работу: '+dateText(work.work_date));edit.append(icon('arrow'));edit.onclick=e=>{e.stopPropagation();editWork(item,work)};
+ const tools=node('div','eq-work-actions'),edit=node('button','eq-work-edit-link');edit.type='button';edit.title='Редактировать работу';edit.setAttribute('aria-label','Редактировать работу: '+dateText(work.work_date));edit.append(icon('edit'));edit.onclick=e=>{e.stopPropagation();editWork(item,work)};const remove=node('button','eq-work-delete-link');remove.type='button';remove.title='Удалить работу';remove.setAttribute('aria-label','Удалить работу: '+dateText(work.work_date));remove.append(icon('trash'));remove.onclick=e=>{e.stopPropagation();deleteWork(item,work,remove)};tools.append(edit,remove);
  const phone=phoneTargets(work.phone),contact=node('div','eq-work-contact'),number=cell('eq-work-phone','Телефон',phone.raw||'—');contact.append(number);
  if(phone.raw&&phone.raw!=='—'&&phone.raw!=='-'){const controls=node('div','eq-phone-actions');
   function link(label,url,glyph,tone){const a=node('a','eq-phone-action '+tone);a.href=url;a.title=label;a.setAttribute('aria-label',label);a.append(icon(glyph));a.onclick=e=>e.stopPropagation();return a}
   if(phone.dial)controls.append(link('Позвонить','tel:'+phone.dial,'phone-call','eq-phone-call'));
   const copy=node('button','eq-phone-action eq-phone-copy');copy.type='button';copy.title='Скопировать номер';copy.setAttribute('aria-label','Скопировать номер');copy.append(icon('copy'));copy.onclick=e=>{e.stopPropagation();copyWorkPhone(phone.dial||phone.raw,copy)};controls.append(copy);
-  if(phone.international)controls.append(link('Открыть чат Viber','viber://chat?number='+encodeURIComponent(phone.international),'viber','eq-phone-viber'));contact.append(controls)
+  if(phone.international){controls.append(link('Открыть чат Viber','viber://chat?number='+encodeURIComponent(phone.international),'viber','eq-phone-viber'));const telegram=link('Открыть чат Telegram','https://t.me/'+phone.international,'telegram','eq-phone-telegram');telegram.target='_blank';telegram.rel='noopener noreferrer';controls.append(telegram)}contact.append(controls)
  }
- article.append(cell('eq-work-date','Дата',dateText(work.work_date)),cell('eq-cost','Сумма',amountText(work.amount)),edit,cell('eq-work-text','Перечень работ',work.description||'Описание отсутствует'),contact);return article
+ article.append(cell('eq-work-date','Дата',dateText(work.work_date)),cell('eq-cost','Сумма',amountText(work.amount)),tools,cell('eq-work-text','Перечень работ',work.description||'Описание отсутствует'),contact);return article
 }
 function renderWorks(w,item,works){
  const sums=works.map(x=>amountValue(x.amount)).filter(x=>x!==null);const stats=node('div','eq-stats');
