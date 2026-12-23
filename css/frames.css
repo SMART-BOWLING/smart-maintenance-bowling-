@@ -5,7 +5,7 @@
 .frames-table{width:max-content;min-width:100%;border-spacing:0;border-collapse:separate;table-layout:auto;font-size:14px;font-variant-numeric:tabular-nums;color:var(--text)}
 .frames-table th,.frames-table td{padding:13px 12px;text-align:center;white-space:nowrap;border-bottom:1px solid var(--line);border-right:1px solid var(--line);min-width:84px;background:white}
 .frames-table thead th{position:sticky;top:0;z-index:3;background:#f2f4f6;color:#5d6978;font-size:13px;font-weight:650}
-.frames-table .frames-date-col{position:sticky;left:0;min-width:106px;z-index:2;box-shadow:2px 0 3px #00000008}
+.frames-table .frames-date-col{position:sticky;left:0;min-width:106px;z-index:2;background:#f2f4f6;box-shadow:2px 0 3px #00000008}
 .frames-table thead .frames-date-col{z-index:4}.frames-table th:last-child,.frames-table td:last-child{border-right:0}.frames-table tbody tr:last-child td{border-bottom:0}
 .frames-sort,.frames-date-link{border:0;background:transparent;color:inherit;font:inherit;cursor:pointer;padding:0;white-space:nowrap;touch-action:manipulation}
 .frames-date-link{font-weight:500}.frames-edit-row{cursor:pointer}.frames-total-cell{font-weight:650;color:#52697a}
