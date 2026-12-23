@@ -7,7 +7,7 @@ const btn=(cls,label,fn,icon)=>{const b=node('button',cls,icon?undefined:label);
 const today=()=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Kyiv',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(x=>[x.type,x.value]));return p.year+'-'+p.month+'-'+p.day};
 const fmt=n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
 const isoDate=d=>/^\d{4}-\d{2}-\d{2}$/.test(d),dayLabel=d=>d.split('-').reverse().join('.');
-const statusLabels={pending:'Ожидает',visited:'Посетил',missed:'Не пришёл'};
+const statusLabels={pending:'Ждём гостя',visited:'Пришёл',missed:'Не пришёл'};
 function validRange(r){return isoDate(r.date)&&Number.isInteger(r.table)&&r.table>=1&&r.table<=N&&Number.isInteger(r.start)&&Number.isInteger(r.end)&&r.start>=OPEN&&r.end<=CLOSE&&r.start<r.end&&r.start%STEP===0&&r.end%STEP===0}
 function overlaps(a,b){return a.date===b.date&&a.table===b.table&&a.start<b.end&&b.start<a.end}
 function conflict(r,items,ignore=null){return items.some(x=>x.id!==ignore&&overlaps(r,x))}
@@ -69,11 +69,11 @@ function openForm(existing){
  let tableSelect,dateInput,startInput,endInput;
  if(batch){const list=node('div','reserve-form-batch');for(const d of chosen)list.append(node('p','','Стол '+d.table+' · '+fmt(d.start)+' – '+fmt(d.end)));form.append(list)}else{
   tableSelect=node('select');for(let i=1;i<=N;i++){const op=node('option','','Стол '+i);op.value=String(i);tableSelect.append(op)}tableSelect.value=String(initial.table);
-  dateInput=node('input');dateInput.type='date';dateInput.value=initial.date;dateInput.required=true;
+  dateInput=node('input','reserve-date');dateInput.type='date';dateInput.value=initial.date;dateInput.required=true;dateInput.setAttribute('aria-label','Дата бронирования');const dateBox=node('div','reserve-date-field reserve-form-date'),dateText=node('span','reserve-date-text',dayLabel(initial.date));dateInput.onchange=()=>{dateText.textContent=dateInput.value?dayLabel(dateInput.value):'Выберите дату'};dateBox.append(dateText,dateInput);
   startInput=timeSelect(initial.start);endInput=timeSelect(initial.end);
-  const pair=node('div','reserve-field-pair');pair.append(field('Начало',startInput),field('Окончание',endInput));form.append(field('Стол',tableSelect),field('Дата',dateInput),pair)
+  const pair=node('div','reserve-field-pair');pair.append(field('Начало',startInput),field('Окончание',endInput));form.append(field('Стол',tableSelect),field('Дата',dateBox),pair)
  }
- const name=node('input'),phone=node('input'),comment=node('textarea');name.placeholder='Имя гостя';name.value=initial.name;name.maxLength=80;name.required=true;phone.type='tel';phone.placeholder='Телефон';phone.value=initial.phone||'';phone.maxLength=30;phone.autocomplete='off';comment.placeholder='Комментарий';comment.value=initial.comment||'';comment.maxLength=500;form.append(field('Имя',name),field('Телефон (необязательно)',phone),field('Комментарий',comment));
+ const name=node('input'),phone=node('input'),comment=node('textarea');name.placeholder='Имя гостя';name.value=initial.name;name.maxLength=80;name.required=true;phone.type='tel';phone.placeholder='Номер телефона';phone.value=initial.phone||'';phone.maxLength=30;phone.autocomplete='off';comment.placeholder='';comment.value=initial.comment||'';comment.maxLength=500;form.append(field('Имя',name),field('Телефон',phone),field('Комментарий',comment));
  if(existing){const row=node('div','reserve-status-switch');for(const [k,label] of Object.entries(statusLabels)){const b=btn('reserve-status-btn '+k+(status===k?' selected':''),label,()=>{status=k;for(const x of row.children){const on=x.dataset.status===status;x.classList.toggle('selected',on);x.setAttribute('aria-pressed',String(on))}});b.dataset.status=k;b.setAttribute('aria-pressed',String(status===k));row.append(b)}form.append(field('Статус посещения',row));const trash=btn('reserve-icon reserve-delete','Удалить бронь',async()=>{const current=modal;const confirm=typeof window.smbConfirmDelete==='function'?await window.smbConfirmDelete({title:'Удалить бронь?',detail:'Стол '+existing.table+' · '+fmt(existing.start)+'–'+fmt(existing.end),subtext:'Изменится только тестовая запись.'}):window.confirm('Удалить тестовую бронь?');if(!confirm||modal!==current)return;bookings=bookings.filter(b=>b.id!==existing.id);closeModal();draw(true)},'trash');head.append(trash)}
  const save=node('button','reserve-primary',existing?'Сохранить':'Забронировать');save.type='submit';form.append(error,save);
  form.onsubmit=e=>{e.preventDefault();const items=batch?chosen:[{date:dateInput.value,table:Number(tableSelect.value),start:Number(startInput.value),end:Number(endInput.value)}];if(!name.value.trim()){error.textContent='Введите имя.';return}
@@ -81,7 +81,7 @@ function openForm(existing){
  if(items.some((x,i)=>conflict(x,bookings,existing?.id??null)||items.some((y,j)=>i!==j&&overlaps(x,y)))){error.textContent='В выбранное время стол уже забронирован.';return}
  const replacements=items.map(x=>({...x,id:existing?.id||'demo-user-'+(++uid),name:name.value.trim(),phone:phone.value.trim(),comment:comment.value.trim(),status}));
  bookings=bookings.filter(x=>!existing||x.id!==existing.id).concat(replacements);date=items[0].date;drafts=[];activeTable=start=null;notice='';closeModal();draw(true)
- };body.append(form)
+ };body.append(form);body.scrollLeft=0;
  })
 }
 function openPlan(){if(!visible)return;dialog('Схема столов',(head,body)=>{const panel=node('div','reserve-plan'),note=node('p','reserve-muted','Демонстрационная схема. Нажмите на стол, чтобы выбрать его для брони.');body.append(note,panel);for(let i=1;i<=N;i++){const b=btn('reserve-plan-table','',()=>{closeModal();selectTable(i)});b.setAttribute('aria-label','Стол '+i);b.append(node('span','reserve-plan-num',String(i)));panel.append(b)}})}
