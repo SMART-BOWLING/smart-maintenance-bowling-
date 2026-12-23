@@ -35,6 +35,7 @@
 <link rel="stylesheet" href="css/menu-order.css?v=20261223-menu-order-compact"><link rel="stylesheet" href="css/profiles.css?v=20261223-access-switch"><link rel="stylesheet" href="css/delete-confirm.css?v=20261223-delete-rights">
 <link rel="stylesheet" href="css/game-orientation.css?v=20261224-game-landscape">
 <link rel="stylesheet" href="css/reserve-demo.css?v=20261224-billiards-live-view">
+<link rel="stylesheet" href="css/reserve-stats.css?v=20261224-billiards-analytics">
 </head>
 <body class="auth-checking profile-signed-out">
 <div class="app">
@@ -43,7 +44,7 @@
 <span class="title" id="pageTitle">Приложение</span><nav class="eq-crumbs" id="settingsCrumbs" aria-label="Настройки" hidden></nav>
 <button id="gameRotateButton" class="smb-header-action eq-tone-settings" type="button" aria-label="Горизонтальный вид" aria-pressed="false" title="Горизонтальный вид" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="5" width="8" height="14" rx="1.7" transform="rotate(30 12 12)"/><path d="M18 3a10 10 0 0 1 3 6m0-4v4h-4M6 21a10 10 0 0 1-3-6m0 4v-4h4"/></svg></button>
 <button id="gameRefreshButton" class="smb-header-action eq-tone-refresh" type="button" aria-label="Обновить игры" title="Обновить" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6M20 4v7h-7"/></svg></button>
-<button id="reserveRefreshButton" class="smb-header-action eq-tone-refresh" type="button" aria-label="Обновить брони" title="Обновить брони" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6M20 4v7h-7"/></svg></button><nav class="eq-crumbs" id="equipmentCrumbs" aria-label="Путь" hidden></nav>
+<nav id="reserveCrumbs" class="eq-crumbs" aria-label="Бильярд" hidden><button id="reserveBackToBookings" class="eq-crumb-link" type="button">Бильярд</button><span class="eq-crumb-sep" aria-hidden="true">›</span><span class="eq-crumb-current">Статистика</span></nav><button id="reserveStatsButton" class="smb-header-action eq-tone-graph" type="button" aria-label="Статистика бильярда" title="Статистика" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 19V5m0 14h18M6 14l5-5 4 4 5-7"/></svg></button><button id="reserveRefreshButton" class="smb-header-action eq-tone-refresh" type="button" aria-label="Обновить брони" title="Обновить брони" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6M20 4v7h-7"/></svg></button><nav class="eq-crumbs" id="equipmentCrumbs" aria-label="Путь" hidden></nav>
 <div class="eq-top-actions" id="equipmentActions" aria-label="Действия" hidden></div>
 <nav class="eq-crumbs" id="partsCrumbs" aria-label="Библиотека запчастей" hidden></nav>
 <div class="eq-top-actions" id="partsActions" aria-label="Действия" hidden></div>
@@ -96,6 +97,6 @@
 <script src="js/tasks.js?v=20261223-lucky-strike-kh"></script>
 <script src="js/all-tasks.js?v=20261223-lane-names"></script>
 <script src="js/menu-order.js?v=20261223-menu-order-compact"></script>
-<script src="js/reserve-demo.js?v=20261224-billiards-live-view"></script><script src="js/profiles.js?v=20261224-billiards-demo"></script><script src="js/app.js?v=20261224-billiards-live-view"></script>
+<script src="js/reserve-stats.js?v=20261224-billiards-analytics"></script><script src="js/reserve-demo.js?v=20261224-billiards-analytics"></script><script src="js/profiles.js?v=20261224-billiards-demo"></script><script src="js/app.js?v=20261224-billiards-analytics"></script>
 </body>
 </html>

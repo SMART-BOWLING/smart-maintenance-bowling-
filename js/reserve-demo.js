@@ -1,6 +1,6 @@
 /* Temporary read-only live view. No reservation database writes or local persistence. */
 (()=>{'use strict';
-const $=id=>document.getElementById(id),host=$('reserveHost'),refresh=$('reserveRefreshButton'),N=12,OPEN=660,CLOSE=1320,STEP=15;
+const $=id=>document.getElementById(id),host=$('reserveHost'),refresh=$('reserveRefreshButton'),statsButton=$('reserveStatsButton'),crumbs=$('reserveCrumbs'),title=$('pageTitle'),N=12,OPEN=660,CLOSE=1320,STEP=15;
 const ICON={close:'<path d="m6 6 12 12M18 6 6 18"/>',left:'<path d="m15 18-6-6 6-6"/>',right:'<path d="m9 18 6-6-6-6"/>',trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 10v7M14 10v7"/>',check:'<path d="m5 12 4 4L19 6"/>'};
 const node=(tag,cls,txt)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(txt!==undefined)el.textContent=String(txt);return el};
 const btn=(cls,label,fn,icon)=>{const b=node('button',cls,icon?undefined:label);b.type='button';b.onclick=fn;if(icon){b.setAttribute('aria-label',label);b.title=label;b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+ICON[icon]+'</svg>'}return b};
@@ -10,7 +10,7 @@ const isoDate=d=>/^\d{4}-\d{2}-\d{2}$/.test(d),dayLabel=d=>d.split('-').reverse(
 const statusLabels={pending:'Ждём гостя',visited:'Пришёл',missed:'Не пришёл'};
 
 const API='https://gntmfiuqvjyfhgjrqxim.supabase.co/functions/v1/smb-billiards-bookings',KEY='sb_publishable_KQoT4zIA2JnrmUBaCJ15Qw_teZx82cd';
-let visible=false,identity='',date=today(),bookings=[],activeTable=null,start=null,modal=null,notice='',loading=false,generation=0,aborter=null;
+let visible=false,view='bookings',identity='',date=today(),bookings=[],activeTable=null,start=null,modal=null,notice='',loading=false,generation=0,aborter=null;
 function stop(){generation++;aborter?.abort();aborter=null;loading=false}
 function reset(){stop();date=today();bookings=[];activeTable=start=null;notice='';refresh.disabled=false}
 function selectTable(tableNumber){if(loading)return;activeTable=tableNumber;start=null;draw(true)}
@@ -57,7 +57,10 @@ function openDetails(items){
  for(const b of items){const card=node('section','reserve-read-card');card.append(info('Стол','Стол '+b.table),info('Дата',dayLabel(b.date)));const pair=node('div','reserve-field-pair');pair.append(info('Начало',fmt(b.start)),info('Окончание',fmt(b.end)));card.append(pair,info('Имя',b.name),info('Телефон',b.phone),info('Комментарий',b.comment));const status=node('div','reserve-field','Статус посещения');status.append(node('div','reserve-read-status '+b.status,statusLabels[b.status]||'Ждём гостя'));card.append(status);form.append(card)}
  body.append(form);document.body.append(d);modal=d;d.addEventListener('cancel',e=>{e.preventDefault();closeModal()});d.showModal()
 }
-function sync(account,on){const owner=!!account?.login&&!!account.profile?.owner&&account.profile.enabled,who=owner?String(account.login):'';if(who!==identity){identity=who;closeModal();reset();visible=false}if(!owner||!on){if(visible){closeModal();stop();bookings=[]}visible=false;return}if(!visible){visible=true;loadDate(false)}}
-refresh.onclick=()=>loadDate(true);
+function header(){const stats=visible&&view==='stats';crumbs.hidden=!stats;if(visible)title.hidden=stats;const label=stats?'Брони':'Статистика';if(statsButton.title!==label){statsButton.title=label;statsButton.setAttribute('aria-label',label);statsButton.innerHTML=stats?"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"4\" width=\"18\" height=\"16\" rx=\"2\"/><path d=\"M3 9h18M3 15h18\"/></svg>":"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 19V5m0 14h18M6 14l5-5 4 4 5-7\"/></svg>"}refresh.title=stats?'Обновить статистику':'Обновить брони';refresh.setAttribute('aria-label',refresh.title)}
+function goStats(){if(!visible||view==='stats')return;stop();closeModal();view='stats';header();window.smbReserveStats.open(host,refresh)}
+function goBookings(){if(!visible||view!=='stats')return;window.smbReserveStats.close();view='bookings';header();loadDate(false)}
+function sync(account,on){const owner=!!account?.login&&!!account.profile?.owner&&account.profile.enabled,who=owner?String(account.login):'';if(who!==identity){identity=who;closeModal();window.smbReserveStats.close();reset();visible=false;view='bookings'}if(!owner||!on){if(visible){closeModal();stop();window.smbReserveStats.close();bookings=[]}visible=false;view='bookings';crumbs.hidden=true;return}if(!visible){visible=true;view='bookings';header();loadDate(false)}else{if(view==='stats'&&crumbs.hidden)header();else if(view==='bookings'&&title.hidden)header();if(view==='stats'&&!title.hidden)title.hidden=true}}
+statsButton.onclick=()=>view==='stats'?goBookings():goStats();$('reserveBackToBookings').onclick=goBookings;refresh.onclick=()=>view==='stats'?window.smbReserveStats.refresh():loadDate(true);
 window.smbReserveDemo={sync};
 })();

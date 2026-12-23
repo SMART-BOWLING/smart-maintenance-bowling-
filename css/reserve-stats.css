@@ -1,0 +1,48 @@
+/* Billiards analytics: native SMB cards, compact on a phone. */
+#reserveStatsButton[hidden],#reserveCrumbs[hidden]{display:none!important}
+.billiard-stats-wrap{gap:10px;padding:9px 8px 16px}
+.billiard-stat-card{padding:12px;min-width:0;box-sizing:border-box}
+.billiard-stat-title{font-size:16px;font-weight:700;line-height:1.25;margin:0 0 11px;color:var(--text,#30343b)}
+.billiard-stat-select{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:10px;color:#697584;font-size:13px;font-weight:600;margin:0 0 9px}
+.billiard-stat-card>.billiard-stat-select:only-child{margin:0}
+.billiard-stat-select select{width:100%;min-width:0;max-width:100%;height:38px;border:1px solid #dce0e4;border-radius:8px;background:#fff;color:#30343b;font:inherit;font-size:16px;padding:5px 8px;box-sizing:border-box}
+.billiard-stat-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.billiard-stat-metric{min-width:0;display:grid;align-content:start;gap:5px;border:1px solid #e0e4e8;border-radius:8px;background:#f3f5f7;padding:10px 8px}
+.billiard-stat-metric small{font-size:11px;color:#707d8a;line-height:1.2}
+.billiard-stat-metric strong{font-size:21px;line-height:1.2;font-weight:700;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;color:#30343b}
+.billiard-stat-metric span{font-size:10px;color:#778390;line-height:1.3}
+.billiard-month-chart{display:flex;align-items:end;gap:2px;width:100%;min-width:0;padding:2px 0}
+.billiard-month-col{flex:1 1 0;min-width:0;display:grid;grid-template-rows:14px 105px 14px;align-items:end;justify-items:center;gap:3px;border:0;background:transparent;padding:0;color:#667483;cursor:pointer}
+.billiard-month-col:disabled{cursor:default;color:#a6aeb7}
+.billiard-month-number{font-size:9px;white-space:nowrap;letter-spacing:-.02em}
+.billiard-month-track{position:relative;height:105px;width:100%;display:flex;align-items:end;border-bottom:1px solid #d8dfe5;background:#f1f3f5;border-radius:4px 4px 0 0;overflow:hidden}
+.billiard-month-bar{width:100%;background:#7fa796;border-radius:4px 4px 0 0}
+.billiard-month-label{font-size:8px;white-space:nowrap;letter-spacing:-.02em}
+.billiard-stat-muted{margin:9px 0 0;color:#77828d;font-size:11px;line-height:1.4}
+.billiard-report{border-collapse:separate;border-spacing:0;table-layout:fixed;width:100%;color:#30343b;border:1px solid #dfe3e8;border-radius:8px;overflow:hidden;font-size:12px;font-variant-numeric:tabular-nums}
+.billiard-report th,.billiard-report td{text-align:center;padding:9px 3px;border-right:1px solid #e0e4e8;border-bottom:1px solid #e0e4e8;overflow-wrap:anywhere}
+.billiard-report th:first-child{width:36%;text-align:left;padding-left:8px}
+.billiard-report thead th{background:#edf0f3;color:#596775;font-size:11px;font-weight:650}
+.billiard-report tbody th{font-weight:500;font-size:11px;color:#536170;background:#f7f8fa}
+.billiard-report th:last-child,.billiard-report td:last-child{border-right:0}
+.billiard-report tbody tr:last-child th,.billiard-report tbody tr:last-child td{border-bottom:0}
+.billiard-report td.billiard-system-count{background:#e5eee8;color:#416e59;font-weight:700}
+.billiard-peak{margin:0 0 10px;font-size:15px;color:#42745e;font-weight:650}
+.billiard-heatmap{display:grid;grid-template-columns:25px repeat(11,minmax(0,1fr));gap:3px;align-items:center}
+.billiard-heat-axis{font-size:10px;text-align:center;color:#657282;line-height:1}
+.billiard-heat-cell{min-width:0;height:29px;border-radius:4px;display:grid;place-items:center;color:#365b4c;font-size:9px;font-weight:650;font-variant-numeric:tabular-nums;overflow:hidden}
+.billiard-rank-row{display:grid;grid-template-columns:34px minmax(0,1fr) minmax(65px,85px);align-items:center;gap:8px;min-height:41px;border-bottom:1px solid #e1e5e8;padding:6px 0}
+.billiard-rank-row:last-child{border-bottom:0}
+.billiard-rank-label{display:grid;place-items:center;min-height:29px;border-radius:6px;background:#e4edf6;color:#476784;font-size:13px}
+.billiard-rank-label.green{background:#e1eddf;color:#50744e}.billiard-rank-label.rose{background:#f4e4df;color:#9a6257}
+.billiard-rank-track{height:12px;border-radius:4px;background:#edf0f3;overflow:hidden}.billiard-rank-bar{display:block;height:100%;background:#7fa796;border-radius:4px}
+.billiard-rank-value{text-align:right;font-size:12px;display:grid;gap:2px}.billiard-rank-value strong{color:#42745e}.billiard-rank-value small{color:#78828f;font-size:10px}
+.billiard-attendance-bar{display:flex;height:13px;border-radius:5px;background:#eef1f4;overflow:hidden;margin-top:12px}
+.billiard-attendance-bar span.visited,.billiard-status-dot.visited{background:#79a38f}.billiard-attendance-bar span.missed,.billiard-status-dot.missed{background:#ce8c90}.billiard-attendance-bar span.unknown,.billiard-status-dot.unknown{background:#bfc9d2}
+.billiard-status-list{display:grid;gap:4px;margin-top:9px}
+.billiard-status-row{display:grid;grid-template-columns:10px 1fr auto;gap:8px;align-items:center;font-size:12px;color:#596775}
+.billiard-status-dot{width:10px;height:10px;border-radius:3px}
+.billiard-stat-error{padding:12px;color:#a35258;font-size:13px}
+.billiard-stat-placeholder{height:130px;background:#f0f2f4;opacity:.65}
+@media(min-width:768px){.billiard-stats-wrap{max-width:1050px;padding:16px;gap:12px}.billiard-stat-card{padding:16px}.billiard-stat-title{font-size:18px}.billiard-stat-metrics{grid-template-columns:repeat(4,minmax(0,1fr))}.billiard-stat-metric strong{font-size:25px}.billiard-report th,.billiard-report td{font-size:14px}.billiard-report thead th,.billiard-report tbody th{font-size:13px}.billiard-heatmap{grid-template-columns:42px repeat(11,minmax(0,1fr))}.billiard-heat-cell{height:36px;font-size:12px}.billiard-month-col{grid-template-rows:18px 160px 18px}.billiard-month-track{height:160px}.billiard-month-label,.billiard-month-number{font-size:12px}}
+@media(max-width:365px){.billiard-stat-card{padding:9px}.billiard-heatmap{gap:2px;grid-template-columns:22px repeat(11,minmax(0,1fr))}.billiard-heat-cell{font-size:8px}.billiard-stat-metric strong{font-size:19px}}
