@@ -10,7 +10,9 @@ const today=()=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{tim
 const fmtDate=d=>String(d||'').split('-').reverse().join('.');
 const fmtNum=n=>n==null?'—':Number(n).toLocaleString('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2});
 const sum=xs=>xs.reduce((s,v)=>s+Math.round(Number(v)*100),0)/100;
-const numberValue=v=>{const s=String(v).trim().replace(',','.');return /^\d+(\.\d{1,2})?$/.test(s)&&Number(s)<=999999999999.99?Number(s):null};
+// The form takes games; historical storage and tables use frames. Work in integer hundredths to avoid rounding drift.
+const gamesToFrames=v=>{const s=String(v).trim().replace(',','.');if(!/^\d{1,11}(\.\d{1,4})?$/.test(s))return null;const [whole,frac='']=s.split('.'),scaled=BigInt(whole)*10000n+BigInt(frac.padEnd(4,'0')),cents=(scaled*11n+50n)/100n;return cents<=99999999999999n?Number(cents)/100:null};
+const framesToGames=v=>String(Number((Number(v)/11).toFixed(4))).replace('.',',');
 const button=(cls,label,fn)=>{const b=node('button',cls,label);b.type='button';b.onclick=fn;return b};
 function state(text,detail){const b=node('div','parts-state');b.append(node('strong','',text));if(detail)b.append(node('p','',detail));return b}
 function headers(token){return {apikey:KEY,Authorization:'Bearer '+token,Accept:'application/json'}}
@@ -38,11 +40,11 @@ function showEntry(day){const st=entry;if(!st)return;st.day=day;st.existing=rows
  const date=node('input');date.type='date';date.value=day;date.max=today();date.min='2000-01-01';date.required=true;date.setAttribute('aria-label','Дата фреймов');calendar.append(dateValue,dateIcon,date);dateLabel.append(calendar);form.append(dateLabel);
  date.onchange=()=>{if(date.value&&!st.busy)showEntry(date.value)};
  const grid=node('div','frames-input-grid'),inputs=[],existing=st.existing,n=existing?.entry_kind==='daily'?existing.lane_values.length:laneCount;
- const issue=node('p','frames-error','');form.append(grid);
- if(existing?.entry_kind==='monthly'){grid.append(state('За эту дату есть месячный итог',fmtNum(existing.lane_values[0])))}else if(!n){const box=state('Укажите количество дорожек в настройках');box.append(button('eq-button','Настройки',()=>{location.hash='settings'}));grid.append(box)}else for(let i=0;i<n;i++){const label=node('label','frames-input-row'),name=node('span','','P.S.-'+(i+1)),input=node('input');input.type='text';input.inputMode='decimal';input.autocomplete='off';input.setAttribute('aria-label','Фреймы P.S.-'+(i+1));input.value=existing?String(existing.lane_values[i]).replace('.',','):'';input.placeholder='';input.maxLength=16;label.append(name,input);inputs.push(input);grid.append(label)}
+ const issue=node('p','frames-error','');form.append(node('span','stock-entry-field','Количество игр'),grid);
+ if(existing?.entry_kind==='monthly'){grid.append(state('За эту дату есть месячный итог',fmtNum(existing.lane_values[0])))}else if(!n){const box=state('Укажите количество дорожек в настройках');box.append(button('eq-button','Настройки',()=>{location.hash='settings'}));grid.append(box)}else for(let i=0;i<n;i++){const label=node('label','frames-input-row'),name=node('span','','P.S.-'+(i+1)),input=node('input');input.type='text';input.inputMode='decimal';input.autocomplete='off';input.setAttribute('aria-label','Игры P.S.-'+(i+1));input.value=existing?framesToGames(existing.lane_values[i]):'';input.placeholder='';input.maxLength=16;label.append(name,input);inputs.push(input);grid.append(label)}
  const total=node('div','shopping-total');total.append(node('span','','Всего фреймов'),node('strong','','—'));const save=node('button','stock-entry-save','Сохранить');save.type='submit';form.append(total,issue,save);wrap.append(form);host.replaceChildren(wrap);
- function values(){const parsed=inputs.map(x=>numberValue(x.value));return inputs.length>0&&parsed.every(x=>x!==null)?parsed:null}
- function update(){const filled=inputs.map(x=>numberValue(x.value)).filter(x=>x!==null);total.children[1].textContent=filled.length?fmtNum(sum(filled)):'—';save.disabled=st.busy||!values()||!date.value||date.value>today()||date.value<'2000-01-01'}
+ function values(){const parsed=inputs.map(x=>gamesToFrames(x.value));return inputs.length>0&&parsed.every(x=>x!==null)?parsed:null}
+ function update(){const filled=inputs.map(x=>gamesToFrames(x.value)).filter(x=>x!==null);total.children[1].textContent=filled.length?fmtNum(sum(filled)):'—';save.disabled=st.busy||!values()||!date.value||date.value>today()||date.value<'2000-01-01'}
  inputs.forEach((x,i)=>{x.oninput=update;x.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();if(i+1<inputs.length)inputs[i+1].focus();else x.blur()}}});update();
  form.onsubmit=async e=>{e.preventDefault();const val=values();if(st.busy||!val||save.disabled||!form.checkValidity())return;st.busy=true;issue.textContent='';header();date.disabled=true;inputs.forEach(x=>x.disabled=true);save.disabled=true;matte(true);
  try{const token=await $('gameFrame').contentWindow.gameManualToken();if(!token)throw Error('Войдите повторно');if(entry!==st||identity!==st.identity)return;
