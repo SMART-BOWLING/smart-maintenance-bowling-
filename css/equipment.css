@@ -46,7 +46,7 @@
 .eq-stat span{font-size:12px;color:#6d7883}.eq-stat strong{font-size:17px;line-height:1.35;font-weight:600;overflow-wrap:anywhere}
 .eq-section-title{margin-bottom:12px!important}
 .eq-history{background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden}
-.eq-work-header,.eq-work-card{display:grid;grid-template-columns:minmax(94px,1fr) minmax(110px,1fr) minmax(160px,3fr) minmax(116px,1.25fr) minmax(70px,.75fr) 44px;gap:12px;align-items:center;padding:12px 14px;overflow-wrap:anywhere}
+.eq-work-header,.eq-work-card{display:grid;grid-template-columns:minmax(110px,1fr) minmax(160px,3fr) minmax(116px,1.25fr) minmax(70px,.75fr) 44px;gap:12px;align-items:center;padding:12px 14px;overflow-wrap:anywhere}
 .eq-work-header{font-size:12px;font-weight:600;color:#687580;background:#f6f7f9;border-bottom:1px solid var(--line)}
 .eq-work-card{font-size:14px;line-height:1.45;border-bottom:1px solid var(--line)}.eq-work-card:last-child{border:0}
 .eq-cell-label{display:none}.eq-cell-value{display:block;min-width:0}
@@ -174,14 +174,13 @@
  .eq-history{gap:12px}
  .eq-work-card{
   grid-template-columns:minmax(0,1fr) minmax(0,1fr) 18px;
-  grid-template-areas:"date amount arrow" "phone club club" "description description description";
+  grid-template-areas:"date amount arrow" "phone phone phone" "description description description";
   grid-auto-rows:auto;align-items:start;gap:13px 15px;padding:15px 16px;
   min-height:0;height:auto;max-height:none;overflow:visible;
  }
  .eq-work-card>.eq-work-date{grid-area:date}
  .eq-work-card>.eq-cost{grid-area:amount}
  .eq-work-card>.eq-work-phone{grid-area:phone}
- .eq-work-card>.eq-work-club{grid-area:club}
  .eq-work-card>.eq-work-text{grid-area:description;min-width:0;border-top:1px solid var(--line);padding-top:12px;margin-top:1px}
  .eq-work-card>.eq-icon:last-child{grid-area:arrow;grid-column:3;grid-row:1;justify-self:end;align-self:center;margin-top:0;width:18px;height:18px}
  .eq-work-card .eq-cell-label{font-size:12px;line-height:1.25;color:#687580;margin-bottom:5px;font-weight:400}

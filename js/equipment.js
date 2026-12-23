@@ -102,7 +102,7 @@ function listCard(item){
  const card=node('article','eq-card eq-copy-card'),info=node('div','eq-card-info');
  const name=node('button','eq-card-name',item.name||'Без названия');name.type='button';name.setAttribute('aria-label','История работ: '+item.name);name.onclick=()=>openDetail(item);
  info.append(name,copyId(item.equipment_id));
- card.append(photo(item),info,node('span','eq-card-club eq-row-club',item.bowling_center||''),icon('arrow'));
+ card.append(photo(item),info,icon('arrow'));
  card.onclick=e=>{if(!e.target.closest('button'))openDetail(item)};return card
 }
 function renderList(){
@@ -117,13 +117,13 @@ async function loadList(){
  finally{if(current(req))matte(false)}
 }
 function detailHeader(w,item,loading=false){
- setTopBar(item,loading);const head=node('div','eq-detail-head'),info=node('div','eq-card-info');info.append(node('h1','',item.name||'Без названия'),node('span','eq-card-club',item.bowling_center||''),copyId(item.equipment_id));head.append(info,photo(item,true));w.append(head)
+ setTopBar(item,loading);const head=node('div','eq-detail-head'),info=node('div','eq-card-info');info.append(node('h1','',item.name||'Без названия'),copyId(item.equipment_id));head.append(info,photo(item,true));w.append(head)
 }
 function stat(label,value){const c=node('div','eq-stat');c.append(node('span','',label),node('strong','',value));return c}
 function workCard(item,work){
  const article=node('article','eq-work-card');article.tabIndex=0;article.setAttribute('role','button');article.setAttribute('aria-label','Редактировать работу: '+dateText(work.work_date));article.onclick=()=>editWork(item,work);article.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();editWork(item,work)}};
  function cell(cls,label,value){const c=node('div',cls);c.append(node('span','eq-cell-label',label),node('span','eq-cell-value',value));return c}
- article.append(cell('eq-work-club','Клуб',work.bowling_center||''),cell('eq-work-date','Дата',dateText(work.work_date)),cell('eq-work-text','Перечень работ',work.description||'Описание отсутствует'),cell('eq-work-phone','Телефон',work.phone||'—'),cell('eq-cost','Сумма',amountText(work.amount)),icon('arrow'));return article
+ article.append(cell('eq-work-date','Дата',dateText(work.work_date)),cell('eq-work-text','Перечень работ',work.description||'Описание отсутствует'),cell('eq-work-phone','Телефон',work.phone||'—'),cell('eq-cost','Сумма',amountText(work.amount)),icon('arrow'));return article
 }
 function renderWorks(w,item,works){
  const sums=works.map(x=>amountValue(x.amount)).filter(x=>x!==null);const stats=node('div','eq-stats');
@@ -131,7 +131,7 @@ function renderWorks(w,item,works){
  
  if(!works.length){w.append(stateCard('Пока нет записей','Нажмите + в верхней панели, чтобы добавить первую работу.'));return}
  const list=node('div','eq-history'),headers=node('div','eq-work-header');
- for(const label of ['Клуб','Дата','Перечень работ','Телефон','Сумма',''])headers.append(node('span','',label));list.append(headers);
+ for(const label of ['Дата','Перечень работ','Телефон','Сумма',''])headers.append(node('span','',label));list.append(headers);
  for(const work of works)list.append(workCard(item,work));w.append(list);
 }
 async function openDetail(item){
@@ -159,7 +159,7 @@ function today(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth
 function editDialog(title,fields,save){
  if(!visible||!club)return;
  closeEditor();const origin=signature,modal=node('dialog','eq-dialog');dialog=modal;const box=node('form','eq-form'),head=node('div','eq-dialog-head');head.append(node('h2','',title));let pending=false;
- const close=action('Закрыть','close',()=>{if(!pending)closeEditor()},'eq-icon-button');head.append(close);box.append(head);box.append(node('div','eq-form-club',club.name));
+ const close=action('Закрыть','close',()=>{if(!pending)closeEditor()},'eq-icon-button');head.append(close);box.append(head);
  const inputMap={};
  for(const f of fields){const label=node('label','eq-form-label');label.append(node('span','',f.label));const input=node(f.type==='textarea'?'textarea':'input');if(f.type!=='textarea')input.type=f.type||'text';if(f.required)input.required=true;if(f.step)input.step=f.step;if(f.max)input.maxLength=f.max;if(f.placeholder)input.placeholder=f.placeholder;input.value=String(f.value??'');inputMap[f.key]=input;label.append(input);box.append(label)}
  const msg=node('p','eq-form-status');msg.setAttribute('role','status');box.append(msg);const row=node('div','eq-dialog-actions');const cancel=action('Отмена',null,()=>{if(!pending)closeEditor()}),submit=node('button','eq-button eq-primary','Сохранить');submit.type='submit';row.append(cancel,submit);box.append(row);modal.append(box);host.append(modal);
