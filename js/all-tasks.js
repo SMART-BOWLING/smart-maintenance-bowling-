@@ -7,7 +7,9 @@ const icon=k=>'<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24
 const button=(cls,label,fn,k)=>{const e=node('button',cls,k?undefined:label);e.type='button';e.onclick=fn;if(k){e.innerHTML=icon(k);e.title=label;e.setAttribute('aria-label',label)}return e};
 const today=()=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Kyiv',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(x=>[x.type,x.value]));return p.year+'-'+p.month+'-'+p.day};
 const date=d=>d?d.split('-').reverse().join('.'):'—',nextDate=(d,n)=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(d)||!Number.isInteger(n)||n<1||n>36500)return '';const t=new Date(d+'T12:00:00Z');if(!Number.isFinite(t.getTime()))return '';t.setUTCDate(t.getUTCDate()+n);return t.toISOString().slice(0,10)};
-const roleName=x=>x==='МЕХАНІК'?'Механик':x==='ІНСТРУКТОР'?'Инструктор':x||'—',eqName=x=>x?.toLowerCase()==='клуб'?'Весь клуб':x||'—';
+const roleName=x=>x==='МЕХАНІК'?'Механик':x==='ІНСТРУКТОР'?'Инструктор':x||'—';
+function equipmentKey(v){const raw=String(v||'').trim(),key=raw.toLowerCase().replace(/\s+/g,' '),n=laneNumbers(raw);if(!raw)return '';if(['клуб','весь клуб'].includes(key))return 'КЛУБ';if(key==='натирочная машина')return 'НАТИРОЧНАЯ МАШИНА';if(n)return 'P.S-'+n[0]+(n[1]!==n[0]?'-'+n[1]:'');return key}
+function eqName(v){const key=equipmentKey(v);return key==='КЛУБ'?'Весь клуб':key==='НАТИРОЧНАЯ МАШИНА'?'Натирочная машина':key.startsWith('P.S-')?key:String(v||'').trim()||'—'}
 let visible=false,identity='',center='',epoch=0,controller=null,loading=false,loaded=false,rows=[],refs=[],laneCount=0,searchOpen=false,query='',searchField=null,searchInput=null,grid=null,tableScroll=null,sortKey='title',sortDir=1,entry=null,scroll={x:0,y:0};
 const token=async()=>{const t=await $('gameFrame').contentWindow.gameManualToken();if(!t)throw Error('Войдите повторно.');return t},headers=t=>({apikey:KEY,Authorization:'Bearer '+t,Accept:'application/json'});
 function box(title,detail){const b=node('div','parts-state');b.append(node('strong','',title));if(detail)b.append(node('p','',detail));return b}
@@ -31,11 +33,22 @@ function showList(){entry=null;header();const wrap=node('div','all-tasks-wrap');
 function leaveEntry(){if(entry?.busy)return;showList()}
 function choice(values,current){const s=node('select');for(const [v,label] of values){const o=node('option','',label);o.value=v;s.append(o)}s.value=current;return s}
 function field(label,input){const l=node('label','stock-entry-field',label);l.append(input);return l}
+function equipmentChoices(original){
+ const count=laneCount||Math.max(0,...rows.map(r=>laneNumbers(r.equipment)?.[1]||0)),map=new Map(),oldKey=equipmentKey(original);
+ const add=v=>{const key=equipmentKey(v);if(!key||map.has(key))return;map.set(key,[key===oldKey?original:v,eqName(v)])};
+ // Same order as the stock equipment picker: individual machines, all lanes, paired lanes, lane machine.
+ for(let i=1;i<=count;i++)add('P.S-'+i);
+ if(count>1)add('P.S-1-'+count);
+ for(let i=1;i<count;i+=2)add('P.S-'+i+'-'+(i+1));
+ add('НАТИРОЧНАЯ МАШИНА');add('КЛУБ');
+ for(const v of rows.map(r=>r.equipment).filter(Boolean).sort(compareText))if(!laneNumbers(v))add(v);
+ if(original)add(original);
+ return [['','Не указано'],...map.values(),['__custom__','Другое оборудование…']];
+}
 function openEntry(original){if(!visible||!loaded||loading||entry)return;if(tableScroll)scroll={x:tableScroll.scrollLeft,y:tableScroll.scrollTop};searchOpen=false;const st={original,id:original?.task_id||crypto.randomUUID(),identity,epoch,busy:false};entry=st;header();const wrap=node('div','stock-entry-wrap'),form=node('form','stock-entry-form all-tasks-form');
  const title=node('input');title.type='text';title.required=true;title.maxLength=500;title.value=original?.title||'';title.placeholder='Название задачи';
  const existingRoles=[...new Set(['МЕХАНІК','ІНСТРУКТОР',...rows.map(r=>r.assignee).filter(Boolean),...(original?.assignee?[original.assignee]:[])])],assignee=choice([['','Не указан'],...existingRoles.map(r=>[r,roleName(r)])],original?.assignee??'МЕХАНІК');
- const equipments=new Set(rows.map(r=>r.equipment).filter(Boolean));for(let i=1;i<=laneCount;i++)equipments.add('P.S-'+i);for(let i=1;i<laneCount;i+=2)equipments.add('P.S-'+i+'-'+(i+1));if(laneCount>1)equipments.add('P.S-1-'+laneCount);equipments.add('НАТИРОЧНАЯ МАШИНА');equipments.add('КЛУБ');if(original?.equipment)equipments.add(original.equipment);
- const eq=choice([['','Не указано'],...[...equipments].sort((a,b)=>a.localeCompare(b,'ru',{numeric:true})).map(v=>[v,eqName(v)]),['__custom__','Другое оборудование…']],original?.equipment||'');const custom=node('input');custom.type='text';custom.maxLength=200;custom.placeholder='Название оборудования';const customField=field('Оборудование',custom);customField.hidden=true;custom.disabled=true;
+ const eq=choice(equipmentChoices(original?.equipment),original?.equipment||'');const custom=node('input');custom.type='text';custom.maxLength=200;custom.placeholder='Название оборудования';const customField=field('Оборудование',custom);customField.hidden=true;custom.disabled=true;
  const instr=choice([['','Без инструкции'],...refs.slice().sort((a,b)=>a.title.localeCompare(b.title,'ru')).map(v=>[v.instruction_id,v.title])],original?.instruction_id||'');const period=node('input');period.type='number';period.inputMode='numeric';period.min='1';period.max='36500';period.step='1';period.required=true;period.placeholder='Например, 60';period.value=original?String(original.period_days):'';
  const last=node('input');last.type='date';last.required=true;last.min='1900-01-01';last.max=today();last.value=original?.last_completed_date||today();last.setAttribute('aria-label','Дата последнего выполнения');const shown=node('span','all-tasks-date-display',date(last.value)),dateBox=node('div','all-tasks-date-field');dateBox.append(shown,last);const calendar=node('span','all-tasks-date-icon');calendar.innerHTML=icon('calendar');dateBox.append(calendar);const next=node('div','all-tasks-next','—'),error=node('p','stock-entry-status all-tasks-error'),save=node('button','stock-entry-save','Сохранить');save.type='submit';const cancel=button('all-tasks-cancel','Отмена',leaveEntry);
  const fields=[title,assignee,eq,custom,instr,period,last];form.append(field('Название задачи',title),field('Исполнитель',assignee),field('Оборудование',eq),customField,field('Инструкция',instr),field('Повторять каждые, дней',period),field('Дата последнего выполнения',dateBox),field('Следующее выполнение',next),error,save,cancel);wrap.append(form);host.replaceChildren(wrap);host.scrollTop=0;
