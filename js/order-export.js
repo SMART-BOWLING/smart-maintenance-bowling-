@@ -20,7 +20,7 @@ function cell(ref,value,style=0,formula=null){
 const row=(n,cells,height)=>'<row r="'+n+'" ht="'+height+'" customHeight="1">'+cells.join('')+'</row>';
 const col=(i)=>String.fromCharCode(65+i);
 function makeStyles(){
- const formats=[[164,'dd.mm.yyyy'],[165,'"$"#,##0.00##'],[166,'"$"#,##0.00'],[167,'"€"#,##0.00##'],[168,'"€"#,##0.00'],[169,'#,##0.00##" грн"'],[170,'#,##0.00" грн"']];
+ const formats=[[164,'dd.mm.yyyy'],[165,'"$"#,##0.00##'],[166,'"$"#,##0.00'],[167,'"€"#,##0.00##'],[168,'"€"#,##0.00'],[169,'#,##0.00##" грн"'],[170,'#,##0.00" грн"'],[171,'0" (заявка)"']];
  const fmt=Object.fromEntries(formats.map(([i,a])=>[i,a]));
  const font=(size,bold=false,white=false)=>'<font><sz val="'+size+'"/><name val="Arial"/><family val="2"/>'+(bold?'<b/>':'')+(white?'<color rgb="FFFFFFFF"/>':'<color rgb="FF202020"/>')+'</font>';
  const colors=['FFFFFF','1F4E78','D9EAF7','20364B','F5F8FA'];
@@ -31,34 +31,40 @@ function makeStyles(){
  const borders=['<border><left/><right/><top/><bottom/><diagonal/></border>','<border>'+edge('thin')+'</border>','<border>'+edge('medium')+'</border>'];
  const xfs=[],ids={};function xf(name,fontId,fillId,borderId,numFmtId=0,wrap=false){ids[name]=xfs.length;xfs.push('<xf numFmtId="'+numFmtId+'" fontId="'+fontId+'" fillId="'+fillId+'" borderId="'+borderId+'" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyNumberFormat="1" applyAlignment="1"><alignment horizontal="center" vertical="center"'+(wrap?' wrapText="1"':'')+'/></xf>')}
  xf('base',0,0,0);xf('title',1,3,0);xf('info',2,4,0);xf('head',3,5,1,0,true);
- for(const [key,fillId] of [['white',2],['zebra',6]]){xf(key+'Text',0,fillId,1);xf(key+'Qty',0,fillId,1,1);xf(key+'Date',0,fillId,1,164);
+ for(const [key,fillId] of [['white',2],['zebra',6]]){xf(key+'Text',0,fillId,1);xf(key+'Qty',0,fillId,1,1);xf(key+'RequestQty',0,fillId,1,171);xf(key+'Date',0,fillId,1,164);
  for(const [code,u,t] of [['USD',165,166],['EUR',167,168],['UAH',169,170]]){xf(key+code+'Unit',0,fillId,1,u);xf(key+code+'Total',0,fillId,1,t)}}
  xf('totalLabel',4,4,2);for(const [c,t] of [['USD',166],['EUR',168],['UAH',170]])xf('total'+c,4,4,2,t);
  const styles=prolog+'<styleSheet xmlns="'+NS+'"><numFmts count="'+formats.length+'">'+Object.entries(fmt).map(([id,code])=>'<numFmt numFmtId="'+id+'" formatCode="'+xml(code)+'"/>').join('')+'</numFmts><fonts count="'+fonts.length+'">'+fonts.join('')+'</fonts><fills count="'+fills.length+'">'+fills.join('')+'</fills><borders count="'+borders.length+'">'+borders.join('')+'</borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="'+xfs.length+'">'+xfs.join('')+'</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
  return {styles,ids};
 }
+function isRequest(r){return !(finite(r.ordered_quantity)>0)}
+function currencyOf(r){return Object.hasOwn(symbols,r.currency)?r.currency:'USD'}
 function makeSheet(group,club,ids){
- const currency=group.currency,symbol=symbols[currency],request=group.request,items=group.rows;
- const headers=['НОМЕР ЗАПЧАСТИНИ',request?'ЗАЯВЛЕНО, ШТ.':'ЗАМОВЛЕНО, ШТ.',request?'ДАТА ЗАЯВКИ':'ДАТА ЗАМОВЛЕННЯ','ОТРИМАНО, ШТ.','ДАТА ОТРИМАННЯ','ЦІНА ЗА ШТ., '+symbol,'СУМА, '+symbol];
+ const items=group.rows,allRequests=items.every(isRequest),allOrders=items.every(r=>!isRequest(r)),mixed=!allRequests&&!allOrders;
+ const priced=items.filter(r=>finite(r.unit_price)!==null||(!isRequest(r)&&finite(r.total_amount)!==null));
+ const codes=[...new Set((priced.length?priced:items).map(currencyOf))],multiCurrency=codes.length>1;
+ const symbol=multiCurrency?'':symbols[codes[0]||'USD'];
+ const headers=['НОМЕР ЗАПЧАСТИНИ',mixed?'КІЛЬКІСТЬ, ШТ.':allRequests?'ЗАЯВЛЕНО, ШТ.':'ЗАМОВЛЕНО, ШТ.',mixed?'ДАТА ЗАЯВКИ / ЗАМОВЛЕННЯ':allRequests?'ДАТА ЗАЯВКИ':'ДАТА ЗАМОВЛЕННЯ','ОТРИМАНО, ШТ.','ДАТА ОТРИМАННЯ','ЦІНА ЗА ШТ.'+(symbol?', '+symbol:''),'СУМА'+(symbol?', '+symbol:'')];
  const rs=[];
- rs.push(row(1,Array.from({length:7},(_,i)=>cell(col(i)+'1',i===0?(request?'ЗАЯВКИ НА ЗАПЧАСТИНИ':'ЗАМОВЛЕННЯ ЗАПЧАСТИН'):null,ids.title)),29));
+ rs.push(row(1,Array.from({length:7},(_,i)=>cell(col(i)+'1',i===0?'ЗАМОВЛЕННЯ ЗАПЧАСТИН':null,ids.title)),29));
  rs.push(row(2,Array.from({length:7},(_,i)=>cell(col(i)+'2',i===0?'Клуб: '+club:i===4?'Кількість позицій: '+items.length:null,ids.info)),22));
- rs.push(row(3,[],10));rs.push(row(4,headers.map((h,i)=>cell(col(i)+'4',h,ids.head)),32));
- let sum=0,amounts=0;
- items.forEach((r,i)=>{const n=i+5,k=i%2?'zebra':'white';const unit=finite(r.unit_price),total=request?null:finite(r.total_amount);
-  if(total!==null){sum+=Math.round(total*100);amounts++}
+ rs.push(row(3,[],10));rs.push(row(4,headers.map((h,i)=>cell(col(i)+'4',h,ids.head)),mixed?40:32));
+ const totals=new Map();
+ items.forEach((r,i)=>{const n=i+5,k=i%2?'zebra':'white',request=isRequest(r),currency=currencyOf(r);const unit=finite(r.unit_price),total=request?null:finite(r.total_amount);
+  if(total!==null){if(!totals.has(currency))totals.set(currency,{sum:0,refs:[]});const bucket=totals.get(currency);bucket.sum+=Math.round(total*100);bucket.refs.push(n)}
   const values=[String(r.part_number||''),finite(request?r.requested_quantity:r.ordered_quantity),serial(request?r.requested_at:r.ordered_at),request?null:finite(r.received_quantity),request?null:serial(r.received_at),unit,total];
-  const style=[ids[k+'Text'],ids[k+'Qty'],ids[k+'Date'],ids[k+'Qty'],ids[k+'Date'],ids[k+currency+'Unit'],ids[k+currency+'Total']];
+  const style=[ids[k+'Text'],ids[k+(mixed&&request?'RequestQty':'Qty')],ids[k+'Date'],ids[k+'Qty'],ids[k+'Date'],ids[k+currency+'Unit'],ids[k+currency+'Total']];
   rs.push(row(n,values.map((x,j)=>cell(col(j)+n,x,style[j])),21));
  });
- const last=items.length+4,n=last+1;rs.push(row(n,[...Array.from({length:5},(_,i)=>cell(col(i)+n,null,ids.whiteText)),cell('F'+n,'ВСЬОГО:',ids.totalLabel),cell('G'+n,amounts?sum/100:null,ids['total'+currency],amounts?'SUM(G5:G'+last+')':null)],24));
- const widths=[25,17,22,17,22,20,18];
+ const last=items.length+4;let n=last;
+ function sumFormula(refs){const ranges=[];let a=refs[0],b=a;for(const x of refs.slice(1)){if(x===b+1)b=x;else{ranges.push(a===b?'G'+a:'G'+a+':G'+b);a=b=x}}if(a!==undefined)ranges.push(a===b?'G'+a:'G'+a+':G'+b);const formula='SUM('+ranges.join(',')+')';return ranges.length<=255&&formula.length<8000?formula:null}
+ const entries=totals.size?[...totals.entries()]:[[codes[0]||'USD',null]];
+ for(const [currency,bucket] of entries){n++;const label=multiCurrency?'ВСЬОГО, '+symbols[currency]+':':'ВСЬОГО:';const formula=bucket?(multiCurrency?sumFormula(bucket.refs):'SUM(G5:G'+last+')'):null;
+ rs.push(row(n,[...Array.from({length:5},(_,i)=>cell(col(i)+n,null,ids.whiteText)),cell('F'+n,label,ids.totalLabel),cell('G'+n,bucket?bucket.sum/100:null,ids['total'+currency],formula)],24))}
+ const widths=[25,mixed?22:17,mixed?26:22,17,22,20,18];
  return prolog+'<worksheet xmlns="'+NS+'"><dimension ref="A1:G'+n+'"/><sheetViews><sheetView showGridLines="0" workbookViewId="0"/></sheetViews><sheetFormatPr defaultRowHeight="15"/><cols>'+widths.map((w,i)=>'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>').join('')+'</cols><sheetData>'+rs.join('')+'</sheetData><mergeCells count="3"><mergeCell ref="A1:G1"/><mergeCell ref="A2:D2"/><mergeCell ref="E2:G2"/></mergeCells><pageMargins left="0.3" right="0.3" top="0.4" bottom="0.4" header="0.2" footer="0.2"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>';
 }
-function groupRows(rows,club){const groups=new Map();
- for(const r of rows){if(r?.bowling_center!==club)continue;const request=!(finite(r.ordered_quantity)>0),currency=Object.hasOwn(symbols,r.currency)?r.currency:'USD',key=(request?'requests':'orders')+'|'+currency;if(!groups.has(key))groups.set(key,{request,currency,rows:[]});groups.get(key).rows.push(r)}
- const result=[...groups.values()];for(const g of result){const base=g.request?'ЗАЯВКИ':'ЗАМОВЛЕННЯ';g.name=result.filter(x=>x.request===g.request).length>1?base+' '+g.currency:base}return result;
-}
+function groupRows(rows,club){const selected=rows.filter(r=>r?.bowling_center===club);return selected.length?[{name:'ЗАМОВЛЕННЯ',rows:selected}]:[]}
 function zip(files){
  const enc=new TextEncoder(),table=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;table[n]=c>>>0}
  function crc(b){let c=0xffffffff;for(const x of b)c=table[(c^x)&255]^(c>>>8);return (c^0xffffffff)>>>0}
