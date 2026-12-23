@@ -23,7 +23,7 @@
 .reserve-time-width{width:47px}
 .reserve-grid th,.reserve-grid td{padding:0;height:28px;border-bottom:1px solid #e2e6e9;border-right:1px solid #e2e6e9;background:white;text-align:center}
 .reserve-grid thead th{position:sticky;top:0;z-index:4;height:32px;background:#eef0f3;color:#425361}
-.reserve-grid th.reserve-time-col{position:sticky;right:0;border-right:0;border-left:1px solid #d7dce2;background:#f0f2f4;z-index:3;color:#596775;font-size:10px;font-weight:650;white-space:nowrap}
+.reserve-grid th.reserve-time-col{position:sticky;left:0;border-left:0;border-right:1px solid #d7dce2;background:#f0f2f4;z-index:3;color:#596775;font-size:10px;font-weight:650;white-space:nowrap}
 .reserve-grid thead th.reserve-time-col{z-index:5}
 .reserve-table-head,.reserve-time-btn,.reserve-slot-btn{border:0;background:transparent;width:100%;height:100%;min-height:28px;padding:0;color:inherit;font:inherit;cursor:pointer;touch-action:manipulation;text-align:center}
 .reserve-table-head{font-size:11px;font-weight:700;min-height:31px}.reserve-table-head.active{background:#dfe8f1;color:#364e67}
@@ -78,8 +78,8 @@
 .reserve-grid thead th{top:0;z-index:4}
 .reserve-grid th.reserve-time-col{position:static}
 .reserve-grid thead th.reserve-time-col{position:sticky;top:0;z-index:5}
-.reserve-grid tbody tr:last-child td:first-child{border-bottom-left-radius:9px}
-.reserve-grid tbody tr:last-child th:last-child{border-bottom-right-radius:9px}
+.reserve-grid tbody tr:last-child th:first-child{border-bottom-left-radius:9px}
+.reserve-grid tbody tr:last-child td:last-child{border-bottom-right-radius:9px}
 .reserve-grid .reserve-occupied{position:relative;border-top-color:#e2e6e9;vertical-align:top;overflow:hidden}
 .reserve-grid .reserve-occupied .reserve-slot-btn{position:absolute;inset:1px 2px;width:auto;height:auto;min-height:0;border-radius:5px;box-shadow:inset 2px 0 0 currentColor}
 .reserve-slot-btn.draft,.reserve-slot-btn.start{background:#e9e3f2;color:#796398}
@@ -105,12 +105,12 @@
 .reserve-grid tr.reserve-active-time>th.reserve-time-col{background:#dfe8f1;color:#364e67;box-shadow:inset 0 1px #b6c8d9,inset 0 -1px #b6c8d9}
 
 /* Preserve the three table groups defined in RESERVE-KH, with muted SMB tones. */
-.reserve-grid thead th:nth-child(-n+6):not(:nth-child(4)){background:#e4edf6;color:#476784}
-.reserve-grid thead th:nth-child(4){background:#e1eddf;color:#50744e}
-.reserve-grid thead th:nth-child(n+7):nth-child(-n+12){background:#f4e4df;color:#9a6257}
-.reserve-grid thead th:nth-child(-n+6):not(:nth-child(4)) .reserve-table-head.active{background:#cbdcec;color:#365a7c}
-.reserve-grid thead th:nth-child(4) .reserve-table-head.active{background:#cce0c9;color:#456943}
-.reserve-grid thead th:nth-child(n+7):nth-child(-n+12) .reserve-table-head.active{background:#ebcfc6;color:#8c5145}
+.reserve-grid thead th.reserve-group-blue{background:#e4edf6;color:#476784}
+.reserve-grid thead th.reserve-group-green{background:#e1eddf;color:#50744e}
+.reserve-grid thead th.reserve-group-rose{background:#f4e4df;color:#9a6257}
+.reserve-grid thead th.reserve-group-blue .reserve-table-head.active{background:#cbdcec;color:#365a7c}
+.reserve-grid thead th.reserve-group-green .reserve-table-head.active{background:#cce0c9;color:#456943}
+.reserve-grid thead th.reserve-group-rose .reserve-table-head.active{background:#ebcfc6;color:#8c5145}
 .reserve-grid .reserve-table-head.active{box-shadow:inset 0 -2px currentColor}
 
 /* Mobile booking form: no overflowing native date or harsh system arrows. */
