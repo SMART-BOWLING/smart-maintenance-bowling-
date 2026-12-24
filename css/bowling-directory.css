@@ -14,7 +14,7 @@
 .directory-list-card>small{font-size:13px;color:#707d8b;line-height:1.35;overflow-wrap:anywhere}
 .directory-equipment{white-space:pre-line}
 .directory-badge{flex:none;border-radius:8px;background:#e0eee5;color:#42745e;font-size:12px;font-weight:650;padding:6px 8px;white-space:nowrap}
-.directory-badge.closed{background:#eceef1;color:#718091}.directory-closed-text{font-size:12px;color:#a26368;font-weight:600}
+.directory-badge.closed{background:#f3e4e6;color:#a6535d}
 .directory-empty{text-align:center;padding:20px 12px;color:#596775}.directory-empty p,.directory-subtle{color:#78828e;font-size:12px;line-height:1.4;margin:0}
 .directory-search,.directory-field input,.directory-field textarea{width:100%;min-width:0;box-sizing:border-box;padding:10px 11px;min-height:43px;border:1px solid #dce0e4;border-radius:9px;background:white;color:var(--text);font:inherit;font-size:16px;outline:none}
 .directory-field textarea{resize:vertical;min-height:82px}
