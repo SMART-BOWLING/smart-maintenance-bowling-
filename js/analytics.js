@@ -48,5 +48,15 @@ function chartCard({title,extra='',controls,chart,note}){const c=section(title,(
 function periodFilters({years,year,month,onYear,onMonth,extra=''}){const c=section('',('smb-analytics-period '+extra).trim());function select(label,options,current,change){const box=html('label','smb-analytics-filter');box.append(html('span','',label));const s=html('select');s.setAttribute('aria-label',label);for(const [v,t] of options){const o=html('option','',t);o.value=v;s.append(o)}s.value=String(current);s.onchange=()=>change(s.value);box.append(s);return box}c.append(select('Год',[['all','Все годы'],...years.slice().reverse().map(y=>[String(y),String(y)])],year,onYear),select('Месяц',[['all','Все месяцы'],...fullMonths.map((m,i)=>[String(i+1).padStart(2,'0'),m])],month,onMonth));return c}
 function metric(label,value,sub){const m=html('div','smb-analytics-kpi');m.append(html('small','',label),html('strong','',value));if(sub)m.append(html('span','',sub));return m}
 function metrics(items){const g=html('div','smb-analytics-kpis');g.setAttribute('data-count',String(items.length));g.append(...items);return g}
-window.smbAnalytics=Object.freeze({colors:C,yearColor,months,fullMonths,partialNote,compact,scale,line,bar,legend,section,chips,yearChoices,chartCard,periodFilters,metric,metrics});
+function ranking({title,extra='',items=[],note,empty='Нет данных за выбранный период'}){
+ const c=section(title,extra),known=items.filter(t=>typeof t.value==='number'&&Number.isFinite(t.value)),max=Math.max(1,...known.map(t=>t.value));
+ if(!known.length)c.append(html('div','smb-analytics-empty',empty));
+ else{
+  const sorted=items.slice().sort((a,b)=>(b.value??-Infinity)-(a.value??-Infinity)||Number(a.label)-Number(b.label));
+  for(const item of sorted){const row=html('div','smb-analytics-rank-row'),badge=html('strong','smb-analytics-rank-label '+(item.tone||'neutral'),item.label),track=html('div','smb-analytics-rank-track'),fill=html('span','smb-analytics-rank-bar'),info=html('div','smb-analytics-rank-value');
+   fill.style.width=Math.max(0,Math.min(100,(item.value??0)/max*100))+'%';track.append(fill);info.append(html('strong','',item.primary??'—'));if(item.secondary)info.append(html('small','',item.secondary));if(item.value==null)row.className+=' smb-analytics-rank-missing';row.append(badge,track,info);c.append(row)}
+ }
+ if(note)c.append(html('p','smb-analytics-note',note));return c;
+}
+window.smbAnalytics=Object.freeze({colors:C,yearColor,months,fullMonths,partialNote,compact,scale,line,bar,legend,section,chips,yearChoices,chartCard,periodFilters,metric,metrics,ranking});
 })();
