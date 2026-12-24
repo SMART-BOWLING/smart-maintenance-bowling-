@@ -151,7 +151,7 @@
 /* Desktop board: physical tables on the left; time progresses horizontally. */
 .reserve-desktop-board{width:100%;max-width:none;margin-inline:0;padding:12px 12px 8px;gap:10px}
 .reserve-desktop-board .reserve-date-row{width:min(100%,420px);margin:0 auto}
-.reserve-desktop-board .reserve-grid-scroll{overflow-x:auto;overflow-y:hidden;max-height:none;border-radius:9px;overscroll-behavior-x:contain}
+.reserve-desktop-board .reserve-grid-scroll{overflow-x:auto;overflow-y:hidden;max-height:none;border-radius:9px;overscroll-behavior-x:contain;overscroll-behavior-y:auto}
 .reserve-grid-horizontal{min-width:1050px;width:100%;table-layout:fixed}
 .reserve-grid-horizontal .reserve-table-width{width:58px}
 .reserve-grid-horizontal tbody th,.reserve-grid-horizontal tbody td{height:clamp(30px,calc((100dvh - 245px)/12),62px)}

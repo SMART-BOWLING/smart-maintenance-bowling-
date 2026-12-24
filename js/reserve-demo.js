@@ -78,7 +78,14 @@ function draw(keepScroll=false){
   const heading=node('tr'),timeHead=node('th','reserve-time-col','Время');timeHead.scope='col';heading.append(timeHead);for(let t=1;t<=N;t++)heading.append(tableHead(t,false));thead.append(heading);table.append(thead);
   for(let i=0;i<times.length;i++){const time=times[i],tr=node('tr',(time%60===0?'reserve-hour ':'')+(start===time?'reserve-active-time':'')),th=node('th','reserve-time-col');th.scope='row';th.append(btn('reserve-time-btn',fmt(time),()=>selectTime(time)));tr.append(th);for(let t=1;t<=N;t++){const td=slot(t,i);if(td)tr.append(td)}tbody.append(tr)}
  }
- table.append(tbody);scroller.append(table);schedule.append(scroller);wrap.append(schedule);if(drafts.length){const selected=node('section','reserve-card reserve-selection');for(const d of drafts){const row=node('div','reserve-selection-row'+(bookings.some(b=>overlaps(d,b))?' reserve-selection-conflict':''));row.append(node('strong','','Стол '+d.table),node('span','',fmt(d.start)+' – '+fmt(d.end)),btn('reserve-icon reserve-remove','Убрать интервал',()=>removeDraft(d.id),'close'));selected.append(row)}wrap.append(selected)}
+ table.append(tbody);scroller.append(table);
+ // The horizontal grid must never capture vertical mouse-wheel scrolling.
+ if(horizontal)scroller.addEventListener('wheel',e=>{
+  if(e.ctrlKey||e.metaKey||e.shiftKey||!e.deltaY||Math.abs(e.deltaX)>Math.abs(e.deltaY)||scroll.scrollHeight<=scroll.clientHeight)return;
+  const scale=e.deltaMode===1?16:e.deltaMode===2?scroll.clientHeight:1;
+  if(!e.cancelable)return;e.preventDefault();scroll.scrollTop+=e.deltaY*scale;
+ },{passive:false});
+ schedule.append(scroller);wrap.append(schedule);if(drafts.length){const selected=node('section','reserve-card reserve-selection');for(const d of drafts){const row=node('div','reserve-selection-row'+(bookings.some(b=>overlaps(d,b))?' reserve-selection-conflict':''));row.append(node('strong','','Стол '+d.table),node('span','',fmt(d.start)+' – '+fmt(d.end)),btn('reserve-icon reserve-remove','Убрать интервал',()=>removeDraft(d.id),'close'));selected.append(row)}wrap.append(selected)}
  host.append(scroll);if(!loading&&can('create')){const bar=node('div','reserve-bottom-bar');if(activeTable!==null)bar.append(btn('reserve-icon reserve-clear','Сбросить выбор',()=>{activeTable=start=null;notice='';draw(true)},'close'));bar.append(btn('reserve-primary',drafts.length?'Забронировать ('+drafts.length+')':'Забронировать',newBooking));host.append(bar)}scroll.scrollTop=keepScroll?page:0;if(horizontal)scroller.scrollLeft=keepScroll?gridX:0
 }
 function closeModal(force=false){if(!modal||saving&&!force)return;const d=modal;modal=null;if(d.open)d.close();d.remove()}
