@@ -44,3 +44,5 @@
 .directory-instagram-link{display:flex;justify-content:space-between;align-items:center;gap:8px;color:#536f8d;text-decoration:none;font-size:15px;font-weight:650;overflow-wrap:anywhere;min-width:0;touch-action:manipulation}.directory-instagram-link span:first-child{min-width:0;overflow-wrap:anywhere}.directory-instagram-arrow{color:#62778c;flex:none;font-size:18px}
 
 .directory-instagram-arrow{display:grid;place-items:center;width:22px;height:22px}.directory-instagram-arrow svg{display:block;width:20px;height:20px}
+
+#directoryCrumbs .eq-top-search{flex:1 1 0;min-width:0}#directoryCrumbs input::-webkit-search-cancel-button{-webkit-appearance:none;display:none}

@@ -22,16 +22,31 @@ function instagramRow(raw){const url=normalizeInstagram(raw);if(!url)return null
 
 const laneText=n=>n==null?'Дорожки не указаны':n+' '+(n%100>=11&&n%100<=14?'дорожек':n%10===1?'дорожка':n%10>=2&&n%10<=4?'дорожки':'дорожек');
 const marker=r=>({code:r.name,latitude:r.latitude,longitude:r.longitude,enabled:r.is_open,id:r.id});
-let active=false,identity='',rows=[],screen='list',selected=null,editRow=null,epoch=0,controller=null,busy=false,loading=false,searchOpen=false,query='',mapRef=null,cancelAddress=null,listBox=null,entryStatus=null;
-function stopMap(){cancelAddress?.();cancelAddress=null;if(mapRef){maps()?.clear();mapRef=null}}
+
+const cityAliases={'киев':'київ','kiev':'київ','kyiv':'київ','харьков':'харків','kharkov':'харків','kharkiv':'харків','одесса':'одеса','odessa':'одеса','odesa':'одеса','львов':'львів','lviv':'львів','lvov':'львів','днепр':'дніпро','днепропетровск':'дніпро','dnipro':'дніпро','dnepr':'дніпро','запорожье':'запоріжжя','zaporizhzhia':'запоріжжя','николаев':'миколаїв','mykolaiv':'миколаїв','чернигов':'чернігів','тернополь':'тернопіль','ровно':'рівне','луцк':'луцьк','винница':'вінниця','хмельницкий':'хмельницький','ивано-франковск':'івано-франківськ','кропивницкий':'кропивницький','черновцы':'чернівці'};
+function searchText(value){return String(value??'').normalize('NFKC').toLocaleLowerCase().replace(/[а-яёіїєґa-z]+(?:-[а-яёіїєґa-z]+)*/gu,w=>cityAliases[w]||w).replace(/[ё]/g,'е').replace(/[ії]/g,'и').replace(/є/g,'е').replace(/ґ/g,'г').replace(/ь/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim()}
+const latinMap={а:'a',б:'b',в:'v',г:'h',д:'d',е:'e',ж:'zh',з:'z',и:'i',й:'i',к:'k',л:'l',м:'m',н:'n',о:'o',п:'p',р:'r',с:'s',т:'t',у:'u',ф:'f',х:'kh',ц:'ts',ч:'ch',ш:'sh',щ:'shch',ы:'y',э:'e',ю:'iu',я:'ia'};
+const latin=s=>s.replace(/[а-я]/g,x=>latinMap[x]||x);
+function matches(row,q){const tokens=searchText(q).split(/\s+/).filter(Boolean);if(!tokens.length)return true;const people=(Array.isArray(row.contacts)?row.contacts:[]).filter(c=>c&&typeof c==='object').flatMap(c=>[c.name,c.role,c.phone,String(c.phone||'').replace(/\D/g,'')]);const text=searchText([row.name,row.city,row.address,row.equipment,row.instagram_url,...people].join(' '));const transliterated=latin(text);return tokens.every(t=>text.includes(t)||transliterated.includes(latin(t)))}
+function filteredRows(){return rows.filter(r=>matches(r,query)).sort((a,b)=>Number(b.is_open)-Number(a.is_open)||a.name.localeCompare(b.name,'ru'))}
+function updateMapFilter(){if(!mapRef||screen!=='list')return;const pts=filteredRows().map(marker);mapRef.smbFilteredRows=pts;mapRef.smbFilterActive=!!query.trim();clearTimeout(mapTimer);const map=mapRef;mapTimer=setTimeout(()=>{if(active&&screen==='list'&&map===mapRef)map.smbUpdateMarkers?.(pts,map.smbFilterActive)},100)}
+function toggleSearch(on){if(!active||screen!=='list'||loading||busy)return;searchOpen=!!on;if(!on)query='';header();drawList();updateMapFilter();if(on)searchInput?.focus()}
+
+let active=false,identity='',rows=[],screen='list',selected=null,editRow=null,epoch=0,controller=null,busy=false,loading=false,searchOpen=false,query='',mapRef=null,cancelAddress=null,listBox=null,entryStatus=null,searchField=null,searchInput=null,searchButton=null,mapTimer=null;
+function stopMap(){clearTimeout(mapTimer);mapTimer=null;cancelAddress?.();cancelAddress=null;if(mapRef){maps()?.clear();mapRef=null}}
 function clear(){epoch++;controller?.abort();controller=null;stopMap();rows=[];selected=editRow=null;screen='list';busy=false;loading=false;searchOpen=false;query='';listBox=null;host.replaceChildren();crumbs.replaceChildren();actions.replaceChildren();host.classList.remove('directory-loading')}
 function sync(account,auth,on){const next=!!on&&allowed(account),id=next?String(account.login):'';if(next&&active&&identity===id)return;if(active||identity)clear();active=next;identity=id;if(!active)return;load()}
 function resetScreen(s){stopMap();screen=s;host.replaceChildren();host.scrollTop=0;listBox=null;entryStatus=null;header()}
 function wrap(){const w=node('div','directory-wrap');host.append(w);return w}
 function card(cls=''){return node('section',('directory-card '+cls).trim())}
 function header(){
- crumbs.replaceChildren();actions.replaceChildren();if(!active)return;
- if(screen==='list'){crumbs.append(node('span','eq-crumb-root','Боулинг-центры'));const sb=act('search',searchOpen?'Закрыть поиск':'Поиск центра',()=>{searchOpen=!searchOpen;query='';showList();if(searchOpen)host.querySelector('.directory-search')?.focus()});sb.setAttribute('aria-expanded',String(searchOpen));actions.append(sb,act('add','Добавить боулинг-центр',()=>showForm(null),'add'),act('refresh','Обновить справочник',()=>load(),'refresh'))}
+ searchField=searchInput=searchButton=null;crumbs.replaceChildren();actions.replaceChildren();if(!active)return;
+ if(screen==='list'){
+ const title=node('span',searchOpen?'eq-crumb-root eq-search-title':'eq-crumb-root','Боулинг-центры');crumbs.append(title);
+ if(searchOpen){searchField=node('label','eq-top-search');searchInput=node('input');searchInput.type='search';searchInput.placeholder='Поиск центра';searchInput.setAttribute('aria-label','Поиск боулинг-центров');searchInput.value=query;searchInput.autocomplete='off';searchInput.enterKeyHint='search';searchInput.oninput=()=>{query=searchInput.value;drawList();updateMapFilter()};searchInput.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();toggleSearch(false)}else if(e.key==='Enter'){e.preventDefault();searchInput.blur()}};searchField.append(searchInput);crumbs.append(searchField)}
+ searchButton=act(searchOpen?'close':'search',searchOpen?'Закрыть поиск':'Поиск центра',()=>toggleSearch(!searchOpen));searchButton.setAttribute('aria-expanded',String(searchOpen));actions.append(searchButton);
+ if(!searchOpen)actions.append(act('add','Добавить боулинг-центр',()=>showForm(null),'add'),act('refresh','Обновить справочник',()=>load(),'refresh'))
+ }
  else{crumbs.append(btn('Боулинг-центры',()=>{if(!busy)showList()},'eq-crumb-link'),node('span','eq-crumb-sep','›'),node('span','eq-crumb-current',screen==='edit'?(editRow?'Редактирование':'Новый центр'):(selected?.name||'Центр')));if(screen==='detail'){actions.append(act('edit','Редактировать центр',()=>showForm(selected)),act('trash','Удалить центр',deleteCenter,'delete'))}else actions.append(act('close','Отменить',()=>{if(!busy)editRow?showDetail(editRow):showList()}))}
  for(const b of actions.querySelectorAll('button'))b.disabled=busy||loading;
 }
@@ -46,11 +61,10 @@ async function load(){
 }
 function showList(){
  if(!active)return;selected=editRow=null;resetScreen('list');const w=wrap(),mapCard=card('directory-map-card'),map=node('div','smb-centers-map directory-map');mapCard.append(map);w.append(mapCard);mapRef=map;
- maps()?.draw(map,rows.map(marker),c=>{const row=rows.find(r=>r.id===c.id);if(row)showDetail(row)},null,{ukraine:true,onMapClick:(lat,lng)=>{if(active&&screen==='list')showForm(null,[lat,lng])}});
- if(searchOpen){const search=node('input','directory-search');search.type='search';search.placeholder='Название, город, адрес';search.setAttribute('aria-label','Поиск боулинг-центра');search.value=query;search.oninput=()=>{query=search.value;drawList()};w.append(search)}
+ map.smbFilteredRows=filteredRows().map(marker);map.smbFilterActive=!!query.trim();maps()?.draw(map,map.smbFilteredRows,c=>{const row=rows.find(r=>r.id===c.id);if(row)showDetail(row)},null,{ukraine:true,liveFilter:true,onMapClick:(lat,lng)=>{if(active&&screen==='list'){if(searchOpen)toggleSearch(false);else showForm(null,[lat,lng])}}});
  listBox=node('div','directory-list');w.append(listBox);drawList();
 }
-function drawList(){if(!listBox)return;listBox.replaceChildren();const q=query.toLocaleLowerCase().trim(),items=rows.filter(r=>!q||[r.name,r.city,r.address,r.equipment,r.instagram_url].some(v=>String(v||'').toLocaleLowerCase().includes(q))).sort((a,b)=>Number(b.is_open)-Number(a.is_open)||a.name.localeCompare(b.name,'ru'));
+function drawList(){if(!listBox)return;listBox.replaceChildren();const q=query.trim(),items=filteredRows();
  if(!items.length){const c=card('directory-empty');c.append(node('strong','',q?'Ничего не найдено':'Пока нет боулинг-центров'));if(!q)c.append(node('p','','Нажмите на карту или плюс, чтобы добавить первый центр.'));listBox.append(c);return}
  for(const row of items){const b=btn('',()=>showDetail(row),'directory-list-card'+(!row.is_open?' directory-closed':'')),top=node('div','directory-list-top'),name=node('strong','',row.name),badge=node('span','directory-badge'+(!row.is_open?' closed':''),!row.is_open?'Закрыт':row.lane_count==null?'Работает':laneText(row.lane_count));top.append(name,badge);b.append(top);const location=directoryAddress(row);if(location)b.append(node('small','',location));if(row.equipment)b.append(node('small','directory-equipment',row.equipment));listBox.append(b)}
 }
@@ -85,5 +99,6 @@ function showForm(row,point,addContact=false){
  const instagramUrl=normalizeInstagram(instagram.value);if(instagramUrl===null){status.textContent='Вставьте корректную ссылку Instagram.';instagram.focus();return}const payload={name:nm,instagram_url:instagramUrl,address:clean(address.value),latitude:a,longitude:b,lane_count:ln?+ln:null,equipment:clean(equipment.value),contacts,is_open:open.checked},gen=epoch,old=row;cancelAddress?.();busy=true;save.disabled=true;header();try{const filter=old?'?id=eq.'+encodeURIComponent(old.id)+'&updated_at=eq.'+encodeURIComponent(old.updated_at):'',result=await request(filter,{method:old?'PATCH':'POST',body:JSON.stringify(payload)});if(!active||gen!==epoch)return;const saved=Array.isArray(result)?result[0]:null;if(!saved?.id)throw Error('Запись изменилась или была удалена. Обновите справочник.');rows=rows.filter(r=>r.id!==saved.id);rows.push(saved);busy=false;showDetail(saved)}catch(err){if(active&&gen===epoch)status.textContent=err.message}finally{if(active&&gen===epoch){busy=false;save.disabled=false;header()}}}
 }
 async function deleteCenter(){if(!active||busy||!selected)return;const row=selected,gen=epoch,yes=await window.smbConfirmDelete?.({title:'Удалить боулинг-центр?',detail:row.name,subtext:'Удалится только запись из справочника и её контакты. Доступ к SMB не изменится.'});if(!yes||!active||gen!==epoch||selected?.id!==row.id)return;busy=true;header();try{const rs=await request('?id=eq.'+encodeURIComponent(row.id)+'&updated_at=eq.'+encodeURIComponent(row.updated_at),{method:'DELETE'});if(!active||gen!==epoch)return;if(!Array.isArray(rs)||!rs.length)throw Error('Запись уже изменилась. Обновите справочник.');rows=rows.filter(r=>r.id!==row.id);busy=false;showList()}catch(e){if(active&&gen===epoch)host.prepend(node('div','directory-error',e.message))}finally{if(active&&gen===epoch){busy=false;header()}}}
+document.addEventListener('click',e=>{if(!active||screen!=='list'||!searchOpen||searchField?.contains(e.target)||searchButton?.contains(e.target))return;setTimeout(()=>{if(active&&screen==='list'&&searchOpen)toggleSearch(false)},0)},true);
 window.smbDirectory={sync};
 })();
