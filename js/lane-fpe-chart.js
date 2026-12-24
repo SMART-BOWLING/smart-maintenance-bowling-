@@ -4,11 +4,11 @@ const A=window.smbAnalytics,NORM=1500,months=A.months;
 const node=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=String(txt);return e};
 const fmt=n=>n==null?'—':Number(n).toLocaleString('ru-RU',{maximumFractionDigits:2});
 function aggregate(frames,errors){
- const data=new Map(),years=new Set();
+ const data=new Map(),years=new Set(),firstError=errors.filter(e=>e.error_date&&['daily','monthly'].includes(e.entry_kind)).map(e=>e.error_date.slice(0,7)).sort()[0];
  const get=key=>{if(!data.has(key))data.set(key,{archiveFrames:null,archiveErrors:0,dailyFrames:0,dailyErrors:0,pendingErrors:0,lanesByDate:new Map()});return data.get(key)};
  for(const f of frames){if(!f.frame_date||!Array.isArray(f.lane_values))continue;const key=f.frame_date.slice(0,7),v=get(key);
   if(f.entry_kind==='monthly'){v.archiveFrames=f.lane_values.reduce((s,n)=>s+Math.round(Number(n)*100),0);continue}
-  if(f.entry_kind!=='daily')continue;years.add(Number(key.slice(0,4)));const lanes=new Set();for(let i=0;i<f.lane_values.length;i++){const n=f.lane_values[i];if(n==null||!Number.isFinite(Number(n)))continue;lanes.add(i+1);v.dailyFrames+=Math.round(Number(n)*100)}if(lanes.size)v.lanesByDate.set(f.frame_date,lanes);
+  if(f.entry_kind!=='daily')continue;if(!firstError||key>=firstError)years.add(Number(key.slice(0,4)));const lanes=new Set();for(let i=0;i<f.lane_values.length;i++){const n=f.lane_values[i];if(n==null||!Number.isFinite(Number(n)))continue;lanes.add(i+1);v.dailyFrames+=Math.round(Number(n)*100)}if(lanes.size)v.lanesByDate.set(f.frame_date,lanes);
  }
  for(const e of errors){if(!e.error_date||!['daily','monthly'].includes(e.entry_kind))continue;const key=e.error_date.slice(0,7),v=get(key);years.add(Number(key.slice(0,4)));if(e.entry_kind==='monthly'){v.archiveErrors++;continue}if(v.lanesByDate.get(e.error_date)?.has(e.lane_number))v.dailyErrors++;else v.pendingErrors++}
  const values={};for(const [key,v] of data){if(!years.has(Number(key.slice(0,4))))continue;const archive=v.archiveFrames!==null,dayCount=v.lanesByDate.size,[year,month]=key.split('-').map(Number),daysInMonth=new Date(Date.UTC(year,month,0)).getUTCDate(),frameCount=archive?v.archiveFrames/100:dayCount?v.dailyFrames/100:null,errorCount=archive?(v.archiveErrors||null):v.dailyErrors;values[key]={frames:frameCount,errors:errorCount,pending:v.pendingErrors,archive,days:dayCount,totalDays:daysInMonth,partial:!archive&&dayCount<daysInMonth,ratio:frameCount!==null&&errorCount>0?frameCount/errorCount:null}}
