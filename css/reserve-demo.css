@@ -147,3 +147,36 @@
 #reserveAddButton[hidden]{display:none!important}.reserve-dialog button:disabled,.reserve-dialog input:disabled,.reserve-dialog select:disabled,.reserve-dialog textarea:disabled{opacity:.55;cursor:default}.reserve-form-date .reserve-date-text{pointer-events:none}.reserve-grid td.reserve-end:not(.active-column){background:#f6f7f8}
 
 .reserve-selection-conflict{border-color:#e4bbc0;background:#f7e9eb;color:#a4545c}.reserve-form-batch p+p{border-top:1px solid #e1e5e8;padding-top:6px}.reserve-bottom-bar .reserve-primary:disabled{opacity:.55}
+
+/* Desktop board: physical tables on the left; time progresses horizontally. */
+.reserve-desktop-board{width:100%;max-width:none;margin-inline:0;padding:12px 12px 8px;gap:10px}
+.reserve-desktop-board .reserve-date-row{width:min(100%,420px);margin:0 auto}
+.reserve-desktop-board .reserve-grid-scroll{overflow-x:auto;overflow-y:hidden;max-height:none;border-radius:9px;overscroll-behavior-x:contain}
+.reserve-grid-horizontal{min-width:1050px;width:100%;table-layout:fixed}
+.reserve-grid-horizontal .reserve-table-width{width:58px}
+.reserve-grid-horizontal tbody th,.reserve-grid-horizontal tbody td{height:clamp(30px,calc((100dvh - 245px)/12),62px)}
+.reserve-grid-horizontal thead th{position:static;height:25px;font-weight:650;font-size:12px}
+.reserve-grid-horizontal thead .reserve-quarter-header th{height:24px;background:#f6f7f8;font-size:10px;color:#74808d}
+.reserve-grid-horizontal thead .reserve-time-btn{font-size:10px;min-height:24px;white-space:nowrap}
+.reserve-grid-horizontal .reserve-table-col{position:sticky;left:0;z-index:3;white-space:nowrap;background:#eef0f3;color:#425361;border-right:1px solid #c8d1da}
+.reserve-grid-horizontal thead .reserve-table-col{position:sticky;left:0;z-index:4}
+.reserve-grid-horizontal .reserve-table-col.reserve-group-blue{background:#e4edf6;color:#476784}
+.reserve-grid-horizontal .reserve-table-col.reserve-group-green{background:#e1eddf;color:#50744e}
+.reserve-grid-horizontal .reserve-table-col.reserve-group-rose{background:#f4e4df;color:#9a6257}
+.reserve-grid-horizontal .reserve-table-col.reserve-group-blue .reserve-table-head.active{background:#cbdcec;color:#365a7c}
+.reserve-grid-horizontal .reserve-table-col.reserve-group-green .reserve-table-head.active{background:#cce0c9;color:#456943}
+.reserve-grid-horizontal .reserve-table-col.reserve-group-rose .reserve-table-head.active{background:#ebcfc6;color:#8c5145}
+.reserve-grid-horizontal .reserve-table-head{height:100%;font-size:13px}
+.reserve-grid-horizontal .reserve-table-head.active{box-shadow:inset -2px 0 currentColor}
+.reserve-grid-horizontal .reserve-hour-col{border-left:1px solid #bbc6d2}
+.reserve-grid-horizontal .reserve-active-hour,.reserve-grid-horizontal thead .reserve-active-quarter{background:#dfe8f1!important;color:#364e67!important}
+.reserve-grid-horizontal td.active-table:not(.reserve-occupied),.reserve-grid-horizontal td.active-time:not(.reserve-occupied){background:#f0f5f9;box-shadow:inset 0 1px #b6c8d9,inset 0 -1px #b6c8d9}
+.reserve-grid-horizontal td.active-time:not(.reserve-occupied){box-shadow:inset 1px 0 #b6c8d9,inset -1px 0 #b6c8d9}
+.reserve-grid-horizontal td.active-table.active-time:not(.reserve-occupied){background:#e1ebf4}
+.reserve-grid-horizontal .reserve-slot-btn{min-height:28px}
+.reserve-grid-horizontal .reserve-occupied .reserve-slot-btn{inset:2px 1px;border-radius:5px}
+.reserve-grid-horizontal .reserve-start{background:#e9e3f2}
+.reserve-grid-horizontal .reserve-end:not(.active-table){background:#f6f7f8}
+.reserve-host:has(.reserve-desktop-board) .reserve-bottom-bar .reserve-primary{max-width:none}
+
+.reserve-grid-horizontal .reserve-close-width{width:44px}
