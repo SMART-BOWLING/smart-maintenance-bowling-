@@ -15,3 +15,6 @@
 .menu-order-handle{flex:0 0 40px;width:40px;height:44px;display:grid;place-items:center;border:0;border-radius:8px;padding:0;background:#e9edf1;color:#627184;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
 .menu-order-handle:active{cursor:grabbing}
 .menu-order-row.menu-order-dragging{background:#e8eff5;border-color:#8ca5ba;box-shadow:0 2px 8px #25415d20}.menu-order-row.menu-order-dragging .menu-order-handle{color:#365a76;background:#d5e3ef}
+
+/* Hidden menu buttons remain hidden even though normal navigation uses display:flex. */
+#drawer .drawer-content .settings-link[hidden]{display:none!important}
