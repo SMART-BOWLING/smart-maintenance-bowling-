@@ -138,12 +138,7 @@ function chart(){
  const rows=items.filter(x=>ballStatus(x)[0]===chartStage),groups=new Map();let unknown=0;
  for(const row of rows){const w=Number(row.weight);if(!Number.isFinite(w)||w<=0){unknown++;continue}groups.set(w,(groups.get(w)||0)+1)}
  const values=[...groups].sort((a,b)=>a[0]-b[0]),tone=stages.find(s=>s[0]===chartStage)?.[2]||'stock',box=node('section','balls-chart-card smb-analytics-card');
- const head=node('div','balls-chart-header');head.append(node('h2','smb-analytics-title','Количество шаров'),node('strong','balls-chart-total',rows.length),window.smbAnalytics.helpButton('Количество шаров',[
- ['Всего шаров',String(rows.length)+' инвентарных записей выбранного клуба в выбранном статусе, включая шары без указанного веса.'],
- ['Статусы','Списано — имеется дата списания. В игре — имеется дата ввода в игру, но нет списания. На складе — имеется дата поступления, но нет ввода в игру или списания.'],
- ['График по весу','По горизонтали вес в фунтах (lbs), высота столбца — количество шаров этого веса. Вес не указан: '+unknown+'. Такие шары не входят в столбцы, но учитываются в общем количестве.'],
- ['Как пользоваться','Выберите статус, затем нажмите столбец нужного веса, чтобы открыть список соответствующих шаров.']
- ]));box.append(head);
+ const head=node('div','balls-chart-header');head.append(node('h2','smb-analytics-title','Количество шаров'),node('strong','balls-chart-total',rows.length));box.append(head);
  if(!values.length){box.append(message(rows.length?'Вес шаров не указан':'Нет шаров в этом статусе'));grid.append(box);return}
  const A=window.smbAnalytics,colors={stock:A.colors.green,play:A.colors.amber,off:A.colors.rose},plot=A.bar({labels:values.map(([w])=>String(w)),accessibleLabels:values.map(([w,n])=>w+' lbs, '+n+' шаров; открыть таблицу'),values:values.map(([,n])=>n),aria:'Количество шаров по весу',color:colors[tone]||A.colors.green,container:grid,onSelect:i=>drill(chartStage,values[i][0])});
  const scroll=node('div','smb-analytics-bars');if(values.length>14){plot.style.minWidth=(values.length*22+56)+'px';scroll.style.overflowX='auto'}scroll.append(plot);box.append(scroll,node('div','balls-chart-caption smb-analytics-note','Вес (lbs)'));if(unknown)box.append(node('div','balls-chart-note smb-analytics-note','Вес не указан: '+unknown));grid.append(box);
