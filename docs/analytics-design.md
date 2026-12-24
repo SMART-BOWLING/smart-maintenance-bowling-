@@ -12,7 +12,7 @@ All charts and analytics use `js/analytics.js` + `css/analytics.css`, loaded onc
 `smbAnalytics.bar({container,labels,values,color,aria,onSelect,accessibleLabels})` for a distribution (e.g. ball weights). Actual counts on bars; click/keyboard drill.
 `smbAnalytics.legend(series)` gives a common legend; `smbAnalytics.yearColor(year)` guarantees the same year has the same color across sections.
 Use green for the primary metric, blue for comparison, amber for a third series. Muted red only for negative/status indicators; colors and labels together communicate meaning.
-Graph clicks select the period/drill down if useful; never silently change data. Only data aggregation stays page-specific; no changes to auth or database.
+A tap on any time-series column opens a compact overlay with the exact values of all visible series, matching their colors. Missing values show —, not zero; partial periods are marked. The existing period selection/drill action remains an explicit button in the overlay. Tap outside or tap the same column to dismiss. Distribution charts with existing direct drill actions retain those actions. Never silently change data. Only data aggregation stays page-specific; no changes to auth or database.
  
 ## Verification
 Compare at 360px phone and wide desktop; test missing periods, partial months, selection/drill, keyboard and touch, single vs multiple years. Billiards, Frame history, lane FPE, and ball inventory are reference integrations.
