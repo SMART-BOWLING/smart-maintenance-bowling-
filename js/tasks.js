@@ -50,8 +50,8 @@ function groupCard(group,day){
  tile.append(due,doneButton(r,'tasks-action tasks-complete tasks-lane-complete'));const failure=failures.get(r.task_id);if(failure)tile.append(node('p','tasks-error',failure));tiles.append(tile)}
  c.append(head,tiles);return c
 }
-function equipmentChoice(r){const name=equipmentName(r.equipment),lane=laneNumber(name);if(lane!==null)return {key:'lane:'+lane,label:'LANE '+lane,lane};const label=name||'Общие задачи';return {key:'other:'+groupsKey(label),label,lane:null}}
-function equipmentOptions(list){const map=new Map();for(const r of list){const option=equipmentChoice(r);if(!map.has(option.key))map.set(option.key,option)}return [...map.values()].sort((a,b)=>a.lane!==null&&b.lane!==null?a.lane-b.lane:a.lane!==null?-1:b.lane!==null?1:a.label.localeCompare(b.label,'ru'))}
+function equipmentChoice(r){const name=equipmentName(r.equipment),lane=laneNumber(name);if(lane!==null)return {key:'lane:'+lane,label:'LANE '+lane,lane,rank:0};const label=name||'Общие задачи',range=label.match(/^lane\s+(\d+)\s*[-–]\s*(\d+)$/i);return {key:'other:'+groupsKey(label),label,lane:null,rank:range?1:2,first:range?Number(range[1]):0,last:range?Number(range[2]):0}}
+function equipmentOptions(list){const map=new Map();for(const r of list){const option=equipmentChoice(r);if(!map.has(option.key))map.set(option.key,option)}return [...map.values()].sort((a,b)=>a.rank-b.rank||(a.rank===0?a.lane-b.lane:a.rank===1?(b.last-b.first)-(a.last-a.first)||a.first-b.first||a.last-b.last:a.label.localeCompare(b.label,'ru')))}
 function setEarly(on){if(loading||confirmation||pending.size||on&&!canComplete())return;earlyMode=!!on;earlyEquipment='';query='';searchOpen=false;render();host.scrollTop=0}
 function draw(){if(!grid||!loaded)return;grid.replaceChildren();const day=today(),q=query.trim().toLowerCase();lastDay=day;
  if(earlyMode&&!earlyEquipment){grid.append(box('Выберите дорожку или оборудование',''));return}
