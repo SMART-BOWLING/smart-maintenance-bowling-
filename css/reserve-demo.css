@@ -180,3 +180,21 @@
 .reserve-host:has(.reserve-desktop-board) .reserve-bottom-bar .reserve-primary{max-width:none}
 
 .reserve-grid-horizontal .reserve-close-width{width:44px}
+
+/* Booking date is a native calendar control in the shared header. */
+#reserveDateControl[hidden]{display:none!important}
+.topbar .reserve-header-date{flex:0 0 auto;width:112px;height:var(--smb-action-size);min-height:var(--smb-action-size);box-sizing:border-box;border:0;background:var(--smb-neutral-bg,#edf0f4);border-radius:var(--smb-action-radius);cursor:pointer}
+.topbar .reserve-header-date .reserve-date-text{color:var(--smb-neutral-color,#5f6d7c);font-size:14px;font-weight:650;white-space:nowrap}
+.topbar .reserve-header-date .reserve-date{cursor:pointer}
+@media(max-width:600px){
+ .topbar .reserve-header-date{width:91px}
+ .topbar .reserve-header-date .reserve-date-text{font-size:12px}
+ .topbar:has(#reserveDateControl:not([hidden]))>.title{font-size:16px}
+}
+@media(max-width:360px){
+ .topbar:has(#reserveDateControl:not([hidden])){gap:3px}
+ .topbar:has(#reserveDateControl:not([hidden])) #menuButton{width:36px;flex-basis:36px}
+ .topbar:has(#reserveDateControl:not([hidden]))>.title{font-size:14px}
+ .topbar .reserve-header-date{width:84px}
+ .topbar .reserve-header-date .reserve-date-text{font-size:11.5px}
+}
