@@ -52,3 +52,11 @@ body.tasks-loading::after{opacity:1!important;background:var(--smb-loading-tint)
 .tasks-lane-complete{width:100%;min-height:40px;padding:6px}
 .tasks-lane-tile>.tasks-error{overflow-wrap:anywhere}
 @media(max-width:350px){.tasks-compact-card{padding:10px;gap:7px}.tasks-lane-grid{gap:5px}.tasks-lane-tile{padding:7px 5px;gap:6px}.tasks-lane-number{font-size:13px}.tasks-lane-date>strong{font-size:13px}.tasks-lane-date>small{font-size:10px}}
+
+/* Early completion is a separate mode: personnel pick a single equipment record. */
+.tasks-early-bar{display:flex;justify-content:flex-end;margin:0 0 9px}
+.tasks-early-toggle{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:0;border-radius:8px;background:#e9edf2;color:#5c6f87;font:inherit;font-size:14px;font-weight:650;min-height:39px;padding:8px 12px;cursor:pointer;touch-action:manipulation}
+.tasks-early-toggle svg{width:19px;height:19px}
+.tasks-early-filter{display:grid;gap:7px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px;margin:0 0 10px;min-width:0;color:#697584;font-size:13px;font-weight:650}
+.tasks-early-filter select{min-height:44px;width:100%;min-width:0;max-width:100%;border:1px solid #dfe3e7;border-radius:8px;background:#fff;color:var(--text);font:inherit;font-size:16px;padding:9px;box-sizing:border-box}
+.tasks-confirm-dates{margin-top:8px;color:#697584;font-size:13px;line-height:1.4;font-variant-numeric:tabular-nums}
