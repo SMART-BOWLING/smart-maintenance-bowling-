@@ -38,7 +38,7 @@ function render(container,frames,errors,settings,onChange){
  const records=available.filter(([k])=>match(k,year,month)).map(([,v])=>v),s=summary(records),metric=A.metric;
  container.append(A.periodFilters({years:list,year,month,onYear:setYear,onMonth:setMonth}));
  const kpi=A.section('Основные показатели'),ratio=metric('На одну ошибку',fmt(s.ratio),s.ratio!=null?(s.ratio>=NORM?'В норме':'Ниже нормы'):s.frames!=null&&s.errors===0&&!s.pending?'Без ошибок':'Нет данных');ratio.querySelector('strong').className=s.ratio==null?'':s.ratio>=NORM?'fpe-good':'fpe-bad';
- kpi.append(A.metrics([metric('Фреймы',fmt(s.frames)),metric('Учтённые ошибки',fmt(s.errors)),ratio,metric('Ошибки без фреймов',fmt(s.pending)),metric('Учтено дней',fmt(s.days),'без месячного архива'),metric('Полные месяцы',s.full+' / '+s.known)]));container.append(kpi);
+ kpi.append(A.metrics([ratio,metric('Ошибки без фреймов',fmt(s.pending))]));container.append(kpi);
  let title,labels,access,groups,choose;
  if(allM){title='Фреймы на ошибку по месяцам';labels=months;access=A.fullMonths;groups=(allY?list:[Number(year)]).map(y=>({label:String(y),color:A.yearColor(y),records:Array.from({length:12},(_,i)=>lookup[y+'-'+mm(i+1)]||null)}));choose=i=>setMonth(mm(i+1))}
  else if(allY){title='Фреймы на ошибку · '+A.fullMonths[Number(month)-1];labels=list.map(String);access=labels;groups=[{label:'На ошибку',color:A.colors.green,records:list.map(y=>lookup[y+'-'+month]||null),pointColors:list.map(A.yearColor)}];choose=i=>setYear(String(list[i]))}
