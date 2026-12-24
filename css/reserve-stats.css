@@ -40,7 +40,7 @@
 .billiard-attendance-bar{display:flex;height:13px;border-radius:5px;background:#eef1f4;overflow:hidden;margin-top:12px}
 .billiard-attendance-bar span.visited,.billiard-status-dot.visited{background:#79a38f}.billiard-attendance-bar span.missed,.billiard-status-dot.missed{background:#ce8c90}.billiard-attendance-bar span.unknown,.billiard-status-dot.unknown{background:#bfc9d2}
 .billiard-status-list{display:grid;gap:4px;margin-top:9px}
-.billiard-status-row{display:grid;grid-template-columns:10px 1fr auto;gap:8px;align-items:center;font-size:12px;color:#596775}
+.billiard-status-row{display:grid;grid-template-columns:10px minmax(0,1fr) auto minmax(42px,auto);gap:8px;align-items:center;font-size:12px;color:#596775}
 .billiard-status-dot{width:10px;height:10px;border-radius:3px}
 .billiard-stat-error{padding:12px;color:#a35258;font-size:13px}
 .billiard-stat-placeholder{height:130px;background:#f0f2f4;opacity:.65}
@@ -50,3 +50,5 @@
 .billiard-year-graph{margin:2px 0 12px;min-width:0}.billiard-year-graph svg{display:block;width:100%;height:auto;max-height:320px;overflow:visible}.billiard-year-legend{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:7px 13px;margin:2px 0 5px;color:#596775;font-size:11px}.billiard-year-legend-item{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}.billiard-year-legend-item i{display:block;width:14px;height:3px;border-radius:2px}
 
 .billiard-filter-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}.billiard-filter-grid .billiard-stat-select{display:grid;grid-template-columns:1fr;gap:5px;margin:0;min-width:0}.billiard-filter-grid .billiard-stat-select select{font-size:15px}.billiard-report:has(th:nth-child(5)) th:first-child{width:17%}
+
+.billiard-status-percent{text-align:right;color:#74808d;font-variant-numeric:tabular-nums;white-space:nowrap}.billiard-status-row strong{text-align:right;font-variant-numeric:tabular-nums}

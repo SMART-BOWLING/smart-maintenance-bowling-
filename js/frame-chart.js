@@ -35,23 +35,46 @@ function render(container,rows,settings,onDrill){
  const selectedYears=year==='all'?years:[Number(year)],allY=year==='all',allM=month==='all',groups=groupsFor(selectedYears,month,data),daily=[...dailyRows(rows,data)],s=summary(groups,daily);
  const redraw=()=>render(container,rows,settings,onDrill),onYear=y=>{settings.year=y;container.scrollTop=0;redraw()},onMonth=m=>{settings.selectedMonth=m;container.scrollTop=0;redraw()};
  container.append(A.periodFilters({years,year,month,onYear,onMonth,extra:cardClass}));
- const card=A.section('Основные показатели',cardClass),m=A.metric;
+ const card=A.section('Основные показатели',cardClass,[
+ ['Фреймы','Сумма учтённых фреймов выбранных месяцев. Если есть итог из месячного архива, используется он, без повторного сложения ежедневных записей.'],
+ ['Среднее за день','Сумма фреймов по ежедневным записям ÷ количество учтённых дней. Месячный архив в эту формулу не входит.'],
+ ['Максимум за день','Наибольшее число фреймов в одной ежедневной записи.'],
+ ['Учтено дней','Количество дат с ежедневными данными, за исключением месяцев с архивным итогом.'],
+ ['Максимум за месяц','Наибольшая учтённая сумма фреймов за месяц (может включать неполный месяц).'],
+ ['Полные месяцы','Число месяцев с ежедневными данными за все календарные дни или с сохранённым полным месячным итогом / число месяцев с данными. Без данных не означает ноль.']
+ ]),m=A.metric;
  card.append(A.metrics([m('Фреймы',fmt(s.total)),m('Среднее за день',fmt(s.average),'по ежедневным записям'),m('Максимум за день',fmt(s.peak?.[1]),s.peak?dayText(s.peak[0]):'нет ежедневных данных'),m('Учтено дней',fmt(s.daily.length),'без месячного архива'),m('Максимум за месяц',fmt(s.peakMonth?.record.total),s.peakMonth?monthNames[s.peakMonth.month]+' '+s.peakMonth.year:''),m('Полные месяцы',s.full+' / '+s.known,s.archived?s.archived+' из архива':'по записям')]));container.append(card);
  let labels,series,title,choose,chart,access;
  if(allM){title='Фреймы по месяцам';labels=shortMonths;access=monthNames;series=selectedYears.map(y=>({label:String(y),color:A.yearColor(y),values:data[y].map(point)}));choose=i=>onMonth(mm(i))}
  else if(allY){title='Фреймы · '+monthLabel(month)+' по годам';labels=years.map(String);series=[{label:'Фреймы',color:A.colors.green,values:years.map(y=>{const p=point(data[y][Number(month)-1]);return p?{...p,pointColor:A.yearColor(y)}:null})}];choose=i=>onYear(String(years[i]))}
  else{title='Фреймы по дням';const n=new Date(Date.UTC(Number(year),Number(month),0)).getUTCDate(),dmap=new Map(s.daily);labels=Array.from({length:n},(_,i)=>i===0||(i+1)%5===0||i===n-1?String(i+1):'');access=Array.from({length:n},(_,i)=>String(i+1).padStart(2,'0')+'.'+month+'.'+year);series=[{label:'Фреймы',color:A.yearColor(year),values:labels.map((_,i)=>dmap.get(year+'-'+month+'-'+String(i+1).padStart(2,'0'))??null)}];if(!s.daily.length)chart=node('div','smb-analytics-empty',s.known?'Доступен только месячный итог. Ежедневных данных нет.':'За этот месяц данных нет.')}
  if(!chart)chart=A.line({labels,accessibleLabels:access,series,container,aria:title,onSelect:choose});
- container.append(A.chartCard({title,extra:cardClass,controls:A.yearChoices(years,year,onYear),chart,note:series?.some(x=>x.values.some(v=>v?.partial))?A.partialNote:undefined}));
+ container.append(A.chartCard({title,help:[
+ ['Что показывает график','Сумма учтённых фреймов по месяцам, годам или дням в зависимости от верхних фильтров. Месячный итог считается один раз.'],
+ ['Пунктир и пустая точка','Месяц ещё не полностью учтён по ежедневным записям. Отсутствие точки означает отсутствие данных, а не ноль.'],
+ ['Как пользоваться','Нажмите год или месяц на графике, чтобы изменить выборку. При выборе месяца с архивным итогом дневной график не восстанавливается из месячной суммы.']
+ ],extra:cardClass,controls:A.yearChoices(years,year,onYear),chart,note:series?.some(x=>x.values.some(v=>v?.partial))?A.partialNote:undefined}));
  // Compare only overlapping complete months for change vs previous year.
- const indices=allM?Array.from({length:12},(_,i)=>i):[Number(month)-1],comparison=A.section(allY?'Показатели по годам':allM?'Показатели по месяцам':'Показатели за месяц',cardClass),tabRows=[];
+ const indices=allM?Array.from({length:12},(_,i)=>i):[Number(month)-1],comparison=A.section(allY?'Показатели по годам':allM?'Показатели по месяцам':'Показатели за месяц',cardClass,[
+ ['Фреймы','Итог учтённых фреймов за строку таблицы. Месячный архив не складывается повторно с дневными данными.'],
+ ['В день','Среднее только по ежедневным записям. Архивный месячный итог по дням не распределяется.'],
+ ['К пр. году','(Фреймы текущего года − фреймы прошлого года) ÷ фреймы прошлого года × 100%. Сравниваются только совпадающие полные месяцы; при отсутствии сопоставимых данных или нулевой базе — прочерк.'],
+ ['Подробности','Нажмите строку, чтобы открыть выбранный период.']
+ ]),tabRows=[];
  if(allY){for(const y of years.slice().reverse()){const g=groupsFor([y],month,data),z=summary(g,daily),d=matchedDelta(data,y,indices);tabRows.push({label:String(y),year:y,cells:[fmt(z.total),fmt(z.average),deltaText(d)],delta:d,action:z.known?(allM?()=>onYear(String(y)):()=>onDrill(y+'-'+month)):null,aria:allM?'Показать '+y:'Открыть '+monthLabel(month)+' '+y})}}
  else{for(const g of groups){const z=summary([g],daily),d=matchedDelta(data,g.year,[g.month]);tabRows.push({label:monthNames[g.month],cells:[fmt(z.total),fmt(z.average),deltaText(d)],delta:d,action:g.record?()=>onDrill(g.key):null,aria:'Открыть записи за '+monthNames[g.month]+' '+g.year})}}
  comparison.append(table([allY?'Год':'Месяц','Фреймы','В день','К пр. году'],tabRows),node('p','smb-analytics-note','Изменение к предыдущему году рассчитано только по совпадающим полным месяцам. «В день» — по ежедневным записям. Нажмите строку для подробностей.'));container.append(comparison);
  // Daily source has no time of day; compare weekdays only, never invent hourly data.
  const weekdays=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'],w=Array.from({length:7},()=>({sum:0,n:0}));for(const [date,n] of s.daily){const i=(new Date(date+'T00:00:00Z').getUTCDay()+6)%7;w[i].sum+=n;w[i].n++}
- if(s.daily.length){const values=w.map(v=>v.n?Math.round(v.sum/v.n*10)/10:null);container.append(A.chartCard({title:'Среднее по дням недели',extra:cardClass,chart:A.bar({labels:weekdays,values,color:A.colors.green,container,aria:'Фреймы в среднем за учтённый день недели'}),note:'Только даты с ежедневным учётом. Месячный архив не распределяется по дням.'}))}
- const ranking=lanePopularity(rows,year,month,settings.laneCount);container.append(A.ranking({title:'Популярность дорожек',extra:cardClass,entity:'Дорожка №',container,items:ranking.items.map(t=>({label:t.lane,value:t.total,primary:t.total==null?'—':fmt(t.total)+' фр.',secondary:t.total==null?'Нет данных':t.share==null?'—':t.share.toLocaleString('ru-RU',{maximumFractionDigits:1})+'% от всех'})),empty:'Нет ежедневных данных по дорожкам за выбранный период.',note:'Фреймы по ежедневным записям с 01.07.2026.'}));
+ if(s.daily.length){const values=w.map(v=>v.n?Math.round(v.sum/v.n*10)/10:null);container.append(A.chartCard({title:'Среднее по дням недели',help:[
+ ['Среднее','Сумма фреймов за все учтённые понедельники ÷ количество учтённых понедельников; для других дней недели аналогично.'],
+ ['Ограничения','Только ежедневные записи. Неучтённые дни и месячный архив не подставляются как нулевые или вымышленные значения.']
+ ],extra:cardClass,chart:A.bar({labels:weekdays,values,color:A.colors.green,container,aria:'Фреймы в среднем за учтённый день недели'}),note:'Только даты с ежедневным учётом. Месячный архив не распределяется по дням.'}))}
+ const ranking=lanePopularity(rows,year,month,settings.laneCount);container.append(A.ranking({title:'Популярность дорожек',help:[
+ ['Фреймы','Сумма ежедневных фреймов по каждой дорожке выбранного боулинг-центра и периода, начиная с 01.07.2026.'],
+ ['Доля','Фреймы дорожки ÷ сумма фреймов всех учтённых дорожек × 100%.'],
+ ['Как читать','Номера дорожек снизу в физическом порядке, высота столбца — число фреймов. Нажмите столбец для точного значения. Если ежедневных данных нет, значение не считается нулём.']
+ ],extra:cardClass,entity:'Дорожка №',container,items:ranking.items.map(t=>({label:t.lane,value:t.total,primary:t.total==null?'—':fmt(t.total)+' фр.',secondary:t.total==null?'Нет данных':t.share==null?'—':t.share.toLocaleString('ru-RU',{maximumFractionDigits:1})+'% от всех'})),empty:'Нет ежедневных данных по дорожкам за выбранный период.',note:'Фреймы по ежедневным записям с 01.07.2026.'}));
 }
 window.smbFrameChart={render,aggregate,dailyRows,summary,matchedDelta,lanePopularity};
 })();
