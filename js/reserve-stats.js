@@ -66,8 +66,7 @@ function draw(keepScroll=false){if(!active||!host)return;const old=host.querySel
   ['Брони с телефоном',fmt(s.phoneBookings)+' записей с распознаваемым номером телефона. Один номер может использоваться много раз.'],
   ['Брони без телефона',fmt(noPhone)+' записей, где номер не указан или не распознан. В подсчёт уникальных и повторных гостей они не входят.'],
   ['Всего броней',fmt(s.phoneBookings)+' с телефоном + '+fmt(noPhone)+' без телефона = '+fmt(s.bookings)+' броней. Отменённые исключены.'],
-  ['Доля повторных гостей',s.uniqueGuests?fmt(s.repeatGuests)+' ÷ '+fmt(s.uniqueGuests)+' × 100% = '+pct(repeatPct)+'.':'Нет номеров для расчёта доли.'],
-  ['Почему гости и брони не складываются',fmt(s.phoneBookings)+' броней с телефоном − '+fmt(s.uniqueGuests)+' уникальных номеров = '+fmt(s.phoneBookings-s.uniqueGuests)+' дополнительных броней. Повторный гость может бронировать 3, 5 или 20 раз, в том числе несколько столов в один день. Это статистика броней, а не подтверждённых посещений.']
+  ['Доля повторных гостей',s.uniqueGuests?fmt(s.repeatGuests)+' ÷ '+fmt(s.uniqueGuests)+' × 100% = '+pct(repeatPct)+'.':'Нет номеров для расчёта доли.']
  ]);guests.append(cardGrid([metric('Уникальные гости',fmt(s.uniqueGuests)),metric('Повторные гости',fmt(s.repeatGuests)),metric('Брони с телефоном',fmt(s.phoneBookings)),metric('Брони без телефона',fmt(noPhone)),metric('Всего броней',fmt(s.bookings)),metric('Доля повторных гостей',pct(repeatPct))]));wrap.append(guests);
  scroll.scrollTop=keepScroll?top:0
 }
