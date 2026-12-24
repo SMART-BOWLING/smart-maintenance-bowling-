@@ -145,3 +145,5 @@
 .reserve-read-status.pending{background:#dce7f4;color:#456280}.reserve-read-status.visited{background:#d9eadf;color:#3e765c}.reserve-read-status.missed{background:#f2dcdc;color:#a5535a}
 
 #reserveAddButton[hidden]{display:none!important}.reserve-dialog button:disabled,.reserve-dialog input:disabled,.reserve-dialog select:disabled,.reserve-dialog textarea:disabled{opacity:.55;cursor:default}.reserve-form-date .reserve-date-text{pointer-events:none}.reserve-grid td.reserve-end:not(.active-column){background:#f6f7f8}
+
+.reserve-selection-conflict{border-color:#e4bbc0;background:#f7e9eb;color:#a4545c}.reserve-form-batch p+p{border-top:1px solid #e1e5e8;padding-top:6px}.reserve-bottom-bar .reserve-primary:disabled{opacity:.55}
