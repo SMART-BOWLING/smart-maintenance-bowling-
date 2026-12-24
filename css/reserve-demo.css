@@ -95,7 +95,7 @@
 .reserve-grid thead th:last-child{border-top-right-radius:9px}
 .reserve-selection{padding:7px;gap:6px}
 .reserve-bottom-bar{display:flex;align-items:center;gap:8px}
-.reserve-bottom-bar .reserve-clear{flex:0 0 44px;width:44px;height:44px;border-radius:9px}
+.reserve-bottom-bar .reserve-clear{flex:0 0 44px;width:44px;height:44px;border-radius:9px;background:#f4e4e5;color:#a4545c}
 .reserve-bottom-bar .reserve-primary{flex:1 1 auto;min-width:0;margin:0 auto}
 
 /* Matching row and column guides during interval selection. */
