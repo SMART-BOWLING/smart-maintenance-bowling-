@@ -21,7 +21,7 @@ function header(){searchField=searchInput=null;crumbs.replaceChildren();actions.
  if(!searchOpen){if(canComplete()){const early=button('smb-header-action '+(earlyMode?'eq-tone-add':'eq-tone-history'),earlyMode?'Текущие задачи':'Досрочно',()=>setEarly(!earlyMode),'calendar');early.disabled=!loaded||loading||pending.size>0;early.setAttribute('aria-pressed',String(earlyMode));actions.append(early)}if(!earlyMode){const all=button('smb-header-action eq-tone-history','Все задачи',()=>{if(!window.siteOpenAllTasksFromTasks?.({identity,query,searchOpen,scroll:host.scrollTop}))location.hash='all-tasks'},'table');all.disabled=loading||pending.size>0;actions.append(all)}const r=button('smb-header-action eq-tone-refresh','Обновить',load,'refresh');r.disabled=loading||pending.size>0;actions.append(r)}
 }
 function toggleSearch(on){if(!loaded||loading||confirmation)return;searchOpen=on;if(!on)query='';header();draw();if(on)searchInput?.focus()}
-function equipmentName(v){if(!v)return '';return ['клуб','весь клуб','боулинг центр','боулинг-центр'].includes(v.trim().toLowerCase())?'Боулинг-центр':v}
+function equipmentName(v){if(!v)return '';const key=String(v).trim().toLowerCase().replace(/\s+/g,' ');if(key==='натирочная машина')return 'Натирочная машина';return ['клуб','весь клуб','боулинг центр','боулинг-центр'].includes(key)?'Боулинг-центр':String(v).trim()}
 function dueText(row,day){return row.next_due_date===day?'Сегодня':date(row.next_due_date)}
 // Only group genuine individual-lane records sharing the same recurring task and instruction.
 // Preserve each task ID and its due date; an all-lane/range task remains one independent card.
