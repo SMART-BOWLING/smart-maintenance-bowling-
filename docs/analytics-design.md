@@ -16,3 +16,6 @@ Graph clicks select the period/drill down if useful; never silently change data.
  
 ## Verification
 Compare at 360px phone and wide desktop; test missing periods, partial months, selection/drill, keyboard and touch, single vs multiple years. Billiards, Frame history, lane FPE, and ball inventory are reference integrations.
+
+## Identical comparison-card layout (v2)
+Use `smbAnalytics.periodFilters` (year and month) and `smbAnalytics.chartCard` (title → colored year/series chips → plot → partial-period note) for both Frames and Billiards. The year chips are a shortcut for the same global year filter; no independent chart-only period selector. A selected single year can be toggled back to all years. The layout, markers, axis margins, stroke widths and chart height must be identical at the same viewport. Color years by the stable categorical palette: 2023 orange, 2024 purple, 2025 blue, 2026 green, 2027 red; do not use closely related desaturated shades. Preserve the domain-specific facts: frames are measured activity, billiards records are reservations. Daily averages and weekday charts for frames use only daily source records, never spread monthly archives into artificial days. Change vs previous year is based on corresponding complete months only. 

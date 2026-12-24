@@ -2,7 +2,7 @@
 (()=>{'use strict';
 const NS='http://www.w3.org/2000/svg';
 const C=Object.freeze({green:'#537f6c',blue:'#6684a1',amber:'#b18b55',purple:'#917ba6',rose:'#b5767c',teal:'#719b98',slate:'#8190a4',grid:'#dfe4e8',muted:'#74808d',text:'#35404d',selection:'#eef1f4',goodBg:'#eaf2ed',badBg:'#f7e9e9',good:'#4d8069',bad:'#b36368',norm:'#93784a',bar:'#80a596'});
-const palette=[C.green,C.amber,C.purple,C.rose,C.teal,C.slate,C.blue];
+const palette=['#16834a','#c53b55','#087f91','#a56b12','#b56a20','#8850b0','#2166b4'];
 const months=['Янв','Фев','Мар','Апр','Май','Июн','Июл','Авг','Сен','Окт','Ноя','Дек'];
 const yearColor=y=>palette[((Number(y)-2026)%palette.length+palette.length)%palette.length];
 const svgNode=(tag,attrs={},txt)=>{const e=document.createElementNS(NS,tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,String(v));if(txt!==undefined)e.textContent=String(txt);return e};
@@ -38,6 +38,15 @@ function bar(opts){
  opts.values.forEach((point,i)=>{const v=value(point);if(v===null)return;const w=Math.max(3,Math.min(dx*.58,44)),color=point?.pointColor||opts.color||C.bar,bar=svgNode('rect',{x:x(i)-w/2,y:y(v),width:w,height:Math.max(0,y(0)-y(v)),rx:3,fill:color});bar.append(svgNode('title',{},(opts.accessibleLabels?.[i]||opts.labels[i])+': '+fmt(v)));svg.append(bar,svgNode('text',{x:x(i),y:y(v)-6,'text-anchor':'middle','font-size':font,'font-weight':600,fill:C.text},fmt(v)))});
  return p.finish();
 }
-function legend(series){const row=html('div','smb-analytics-legend');for(const item of series){const x=html('span','smb-analytics-legend-item'),d=html('i');d.style.background=item.color||C.green;x.append(d,html('span','',item.label));row.append(x)}return row}
-window.smbAnalytics=Object.freeze({colors:C,yearColor,months,compact,scale,line,bar,legend});
+const fullMonths=['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+const partialNote='Пунктир и пустая точка — неполный период.';
+function section(title='',extra=''){const c=html('section',('smb-analytics-card '+extra).trim());if(title)c.append(html('h2','smb-analytics-title',title));return c}
+function chips(items){const row=html('div','smb-analytics-series-controls');for(const item of items){const interactive=typeof item.onPick==='function',x=html(interactive?'button':'span','smb-analytics-series-chip'),d=html('i','smb-analytics-series-dot');x.style.setProperty('--series-color',item.color||C.green);if(interactive){x.type='button';x.setAttribute('aria-pressed',String(item.selected!==false));x.onclick=item.onPick}else x.setAttribute('data-static','true');x.append(d,html('span','',item.label));row.append(x)}return row}
+function yearChoices(years,year,onYear){return chips(years.map(y=>({label:String(y),color:yearColor(y),selected:year==='all'||String(y)===String(year),onPick:()=>onYear(String(y)===String(year)?'all':String(y))})))}
+function legend(series){return chips(series)}
+function chartCard({title,extra='',controls,chart,note}){const c=section(title,('smb-analytics-chart-card '+extra).trim());if(controls)c.append(controls);if(chart)c.append(chart);if(note)c.append(html('p','smb-analytics-note',note));return c}
+function periodFilters({years,year,month,onYear,onMonth,extra=''}){const c=section('',('smb-analytics-period '+extra).trim());function select(label,options,current,change){const box=html('label','smb-analytics-filter');box.append(html('span','',label));const s=html('select');s.setAttribute('aria-label',label);for(const [v,t] of options){const o=html('option','',t);o.value=v;s.append(o)}s.value=String(current);s.onchange=()=>change(s.value);box.append(s);return box}c.append(select('Год',[['all','Все годы'],...years.slice().reverse().map(y=>[String(y),String(y)])],year,onYear),select('Месяц',[['all','Все месяцы'],...fullMonths.map((m,i)=>[String(i+1).padStart(2,'0'),m])],month,onMonth));return c}
+function metric(label,value,sub){const m=html('div','smb-analytics-kpi');m.append(html('small','',label),html('strong','',value));if(sub)m.append(html('span','',sub));return m}
+function metrics(items){const g=html('div','smb-analytics-kpis');g.setAttribute('data-count',String(items.length));g.append(...items);return g}
+window.smbAnalytics=Object.freeze({colors:C,yearColor,months,fullMonths,partialNote,compact,scale,line,bar,legend,section,chips,yearChoices,chartCard,periodFilters,metric,metrics});
 })();
