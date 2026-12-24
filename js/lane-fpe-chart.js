@@ -14,15 +14,50 @@ function aggregate(frames,errors){
  const values={};for(const [key,v] of data){if(!years.has(Number(key.slice(0,4))))continue;const archive=v.archiveFrames!==null,dayCount=v.lanesByDate.size,[year,month]=key.split('-').map(Number),daysInMonth=new Date(Date.UTC(year,month,0)).getUTCDate(),frameCount=archive?v.archiveFrames/100:dayCount?v.dailyFrames/100:null,errorCount=archive?(v.archiveErrors||null):v.dailyErrors;values[key]={frames:frameCount,errors:errorCount,pending:v.pendingErrors,archive,days:dayCount,totalDays:daysInMonth,partial:!archive&&dayCount<daysInMonth,ratio:frameCount!==null&&errorCount>0?frameCount/errorCount:null}}
  return {years:[...years].sort((a,b)=>a-b),values};
 }
-function render(container,frames,errors,period,onPick){
- const {years,values}=aggregate(frames,errors),year=Number(period.slice(0,4)),selectedMonth=Number(period.slice(5,7))-1;const list=[...new Set([...years,year])].sort((a,b)=>a-b),controls=A.chips(list.map(y=>({label:String(y),color:A.yearColor(y),selected:y===year,onPick:()=>onPick(y+'-'+String(selectedMonth+1).padStart(2,'0'))})));
- const arr=Array.from({length:12},(_,i)=>values[year+'-'+String(i+1).padStart(2,'0')]||null);
- const chart=A.line({labels:months,accessibleLabels:A.fullMonths.map(m=>m+' '+year),selected:selectedMonth,container,aria:'Фреймов на одну ошибку, норма 1500',minUpper:NORM+500,threshold:{value:NORM,label:'Норма 1 500',zones:true},series:[{label:'Фреймов на ошибку',color:A.colors.blue,values:arr.map(v=>v?.ratio==null?null:{value:v.ratio,partial:v.partial,pointColor:v.ratio>=NORM?A.colors.good:A.colors.bad})}],selectLabel:'Показать месяц',tooltipRows:i=>{const v=arr[i];return [{label:'Фреймы',value:v?.frames,color:A.colors.blue},{label:'Ошибки',value:v?.errors,color:A.colors.rose},{label:'На ошибку',value:v?.ratio,partial:v?.partial,color:v?.ratio==null?A.colors.slate:v.ratio>=NORM?A.colors.good:A.colors.bad}]},onSelect:i=>onPick(year+'-'+String(i+1).padStart(2,'0'))});
- const card=A.chartCard({title:'Фреймы на одну ошибку',extra:'lanes-chart-card fpe-chart-card',controls,chart,note:arr.some(v=>v?.partial&&v.ratio!=null)?A.partialNote:undefined});const v=arr[selectedMonth],summary=node('div','fpe-summary'),metrics=node('div','fpe-summary-metrics smb-analytics-kpis');
- const tone=v?.ratio!=null?(v.ratio>=NORM?'fpe-good':'fpe-bad'):'',label=v?.ratio!=null?(v.ratio>=NORM?'В норме':'Ниже нормы'):v?.frames!=null&&v.errors===0&&!v.pending?'Без ошибок':'Нет данных';
- for(const [name,n,cls] of [['Фреймы',v?.frames,''],['Ошибки',v?.errors,''],['На ошибку',v?.ratio,tone]]){const item=node('div','fpe-summary-metric smb-analytics-kpi');item.append(node('small','',name),node('strong',cls,fmt(n)));if(name==='На ошибку')item.title='Фреймов на одну ошибку';metrics.append(item)}
- const footer=node('div','fpe-summary-footer'),status=node('span','fpe-summary-status '+tone,label),pending=node('span',v?.pending?'fpe-summary-pending':'',v?.pending?'Без фреймов: '+v.pending:''),coverage=node('span','fpe-summary-coverage',v?.archive?'Месячный итог':v?.days?v.days+'/'+v.totalDays+' дн.':'');footer.append(status,pending,coverage);summary.append(metrics,footer);card.append(summary);
- container.append(card);return v||null
+
+const mm=i=>String(i).padStart(2,'0'),match=(key,year,month)=>!!key&&(year==='all'||key.slice(0,4)===String(year))&&(month==='all'||key.slice(5,7)===month);
+function summary(records){
+ const valid=records.filter(v=>v&&v.frames!=null&&v.errors!=null);
+ const frames=valid.length?valid.reduce((s,v)=>s+v.frames,0):null,errors=valid.length?valid.reduce((s,v)=>s+v.errors,0):null;
+ return {frames,errors,ratio:frames!=null&&errors>0?frames/errors:null,pending:records.reduce((s,v)=>s+(v?.pending||0),0),partial:records.some(v=>v?.partial),days:valid.reduce((s,v)=>s+(v.archive?0:v.days),0),full:valid.filter(v=>!v.partial).length,known:valid.length};
 }
-window.smbFpeChart={aggregate,render,NORM};
+function daily(frames,errors,year,month){
+ const data=new Map(),prefix=year+'-'+month+'-';
+ for(const f of frames){if(!f.frame_date?.startsWith(prefix)||!['daily','daily_total'].includes(f.entry_kind)||!Array.isArray(f.lane_values)||data.has(f.frame_date))continue;
+ const lanes=new Set(),cents=f.lane_values.reduce((s,n,i)=>{if(n==null||!Number.isFinite(Number(n)))return s;lanes.add(i+1);return s+Math.round(Number(n)*100)},0);
+ if(lanes.size)data.set(f.frame_date,{frames:cents/100,errors:0,pending:0,lanes:f.entry_kind==='daily_total'?null:lanes})}
+ for(const e of errors){if(e.entry_kind!=='daily'||!e.error_date?.startsWith(prefix))continue;const v=data.get(e.error_date);if(v&&(v.lanes===null||v.lanes.has(e.lane_number)))v.errors++;else if(v)v.pending++}
+ return Array.from({length:new Date(Date.UTC(Number(year),Number(month),0)).getUTCDate()},(_,i)=>{const v=data.get(prefix+mm(i+1));return v?{...v,ratio:v.errors>0?v.frames/v.errors:null}:null});
+}
+function render(container,frames,errors,settings,onChange){
+ const {years,values}=aggregate(frames,errors),firstError=errors.filter(e=>e.error_date&&['daily','monthly'].includes(e.entry_kind)).map(e=>e.error_date.slice(0,7)).sort()[0];
+ const available=Object.entries(values).filter(([k])=>!firstError||k>=firstError);
+ const lookup=Object.fromEntries(available),list=years.length?years:[Number(new Date().getFullYear())];
+ let year=settings.year??'all',month=settings.month??'all';if(year!=='all'&&!list.map(String).includes(String(year)))year='all';year=String(year);if(month!=='all'&&!/^(0[1-9]|1[0-2])$/.test(month))month='all';settings.year=year;settings.month=month;
+ const setYear=y=>{settings.year=y;onChange()},setMonth=m=>{settings.month=m;onChange()},allY=year==='all',allM=month==='all';
+ const records=available.filter(([k])=>match(k,year,month)).map(([,v])=>v),s=summary(records),metric=A.metric;
+ container.append(A.periodFilters({years:list,year,month,onYear:setYear,onMonth:setMonth}));
+ const kpi=A.section('Основные показатели'),ratio=metric('На одну ошибку',fmt(s.ratio),s.ratio!=null?(s.ratio>=NORM?'В норме':'Ниже нормы'):s.frames!=null&&s.errors===0&&!s.pending?'Без ошибок':'Нет данных');ratio.querySelector('strong').className=s.ratio==null?'':s.ratio>=NORM?'fpe-good':'fpe-bad';
+ kpi.append(A.metrics([metric('Фреймы',fmt(s.frames)),metric('Учтённые ошибки',fmt(s.errors)),ratio,metric('Ошибки без фреймов',fmt(s.pending)),metric('Учтено дней',fmt(s.days),'без месячного архива'),metric('Полные месяцы',s.full+' / '+s.known)]));container.append(kpi);
+ let title,labels,access,groups,choose;
+ if(allM){title='Фреймы на ошибку по месяцам';labels=months;access=A.fullMonths;groups=(allY?list:[Number(year)]).map(y=>({label:String(y),color:A.yearColor(y),records:Array.from({length:12},(_,i)=>lookup[y+'-'+mm(i+1)]||null)}));choose=i=>setMonth(mm(i+1))}
+ else if(allY){title='Фреймы на ошибку · '+A.fullMonths[Number(month)-1];labels=list.map(String);access=labels;groups=[{label:'На ошибку',color:A.colors.green,records:list.map(y=>lookup[y+'-'+month]||null),pointColors:list.map(A.yearColor)}];choose=i=>setYear(String(list[i]))}
+ else{title='Фреймы на ошибку по дням';const rec=lookup[year+'-'+month],days=rec&&!rec.archive?daily(frames,errors,year,month):[];labels=days.map((_,i)=>i===0||(i+1)%5===0||i===days.length-1?String(i+1):'');access=days.map((_,i)=>mm(i+1)+'.'+month+'.'+year);groups=[{label:year,color:A.yearColor(year),records:days}]}
+ const series=groups.map(g=>({label:g.label,color:g.color,values:g.records.map((v,i)=>v?.ratio==null?null:{value:v.ratio,partial:v.partial,pointColor:g.pointColors?.[i]||g.color})}));
+ const tooltipRows=i=>groups.length===1?[
+ {label:'Фреймы',value:groups[0].records[i]?.frames,color:A.colors.blue},
+ {label:'Ошибки',value:groups[0].records[i]?.errors,color:A.colors.rose},
+ {label:'На ошибку',value:groups[0].records[i]?.ratio,color:groups[0].pointColors?.[i]||groups[0].color,partial:groups[0].records[i]?.partial}
+ ]:groups.map(g=>({label:g.label,value:g.records[i]?.ratio,color:g.color,partial:g.records[i]?.partial}));
+ const chart=!labels.length?node('div','smb-analytics-empty',lookup[year+'-'+month]?.archive?'Доступен только месячный итог.':'Нет ежедневных данных за этот месяц.'):A.line({labels,accessibleLabels:access,series,container,aria:title,minUpper:NORM+500,threshold:{value:NORM,label:'Норма 1 500',zones:true},tooltipRows,onSelect:choose,selectLabel:allM?'Показать месяц':'Показать год'});
+ container.append(A.chartCard({title,controls:A.yearChoices(list,year,setYear),chart,note:series.some(x=>x.values.some(v=>v?.partial))?A.partialNote:undefined}));
+ const tableCard=A.section(allY?'Показатели по годам':allM?'Показатели по месяцам':'Показатели за месяц'),table=node('table','smb-analytics-table-common'),head=node('thead'),hr=node('tr');
+ for(const label of [allY?'Год':'Месяц','Фреймы','Ошибки','На ошибку'])hr.append(node('th','',label));head.append(hr);table.append(head);const body=node('tbody');
+ const rows=allY?list.slice().reverse().map(y=>({label:String(y),color:A.yearColor(y),records:available.filter(([key])=>match(key,String(y),month)).map(([,v])=>v),action:()=>setYear(String(y))})):
+ (allM?Array.from({length:12},(_,i)=>mm(i+1)):[month]).map(m=>({label:A.fullMonths[Number(m)-1],records:[lookup[year+'-'+m]].filter(Boolean),action:allM?()=>setMonth(m):null}));
+ for(const row of rows){const z=summary(row.records),tr=node('tr'),th=node('th');th.scope='row';if(row.color){const dot=node('i','smb-year-dot');dot.style.setProperty('--series-color',row.color);th.append(dot)}th.append(node('span','',row.label));tr.append(th,node('td','',fmt(z.frames)),node('td','',fmt(z.errors)),node('td',z.ratio==null?'':z.ratio>=NORM?'smb-analytics-up':'smb-analytics-down',fmt(z.ratio)));if(row.action&&row.records.length){tr.dataset.drill='true';tr.tabIndex=0;tr.setAttribute('role','button');tr.onclick=row.action;tr.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();row.action()}}}body.append(tr)}
+ table.append(body);tableCard.append(table,node('p','smb-analytics-note','На ошибку = сумма фреймов ÷ сумма учтённых ошибок. Ошибки за даты без фреймов исключены.'));container.append(tableCard);
+ return {year,month,match:key=>match(key,year,month)&&(!firstError||key.slice(0,7)>=firstError),recordCount:records.length};
+}
+window.smbFpeChart={aggregate,render,NORM,summary,daily,match};
 })();
