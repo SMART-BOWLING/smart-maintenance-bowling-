@@ -21,7 +21,7 @@ function makePlot(opts,max){
  for(let k=0;k<Math.round(upper/step)+1;k++){const v=k*step,yy=y(v);svg.append(svgNode('line',{x1:L,y1:yy,x2:W-R,y2:yy,stroke:C.grid,'stroke-width':1}),svgNode('text',{x:L-6,y:yy+3,'text-anchor':'end',fill:C.muted,'font-size':font},(opts.axisFormat||compact)(v)))}
  if(Number.isInteger(opts.selected)&&opts.selected>=0&&opts.selected<length){svg.append(svgNode('rect',{x:x(opts.selected)-dx/2,y:T,width:dx,height:ph,fill:'#71879a','fill-opacity':'.09',rx:4}),svgNode('line',{x1:x(opts.selected),y1:T,x2:x(opts.selected),y2:T+ph,stroke:'#acb8c3','stroke-dasharray':'3 4'}))}
  if(threshold){svg.append(svgNode('line',{x1:L,y1:y(threshold.value),x2:W-R,y2:y(threshold.value),stroke:C.norm,'stroke-width':1.5,'stroke-dasharray':'5 4'}));if(threshold.label)svg.append(svgNode('text',{x:W-R-5,y:y(threshold.value)-6,'text-anchor':'end',fill:C.norm,'font-weight':650,'font-size':font},threshold.label))}
- function finish(){labels.forEach((label,i)=>{const selected=i===opts.selected;if(label)svg.append(svgNode('text',{x:x(i),y:H-13,'text-anchor':'middle','font-size':desktop?13:10,'font-weight':selected?700:400,fill:selected?C.text:C.muted},label));if(opts.onSelect){const hit=svgNode('rect',{x:L+dx*i,y:0,width:dx,height:H,fill:'#fff','fill-opacity':0,'pointer-events':'all',class:'smb-analytics-hit',role:'button',tabindex:0,'aria-label':opts.accessibleLabels?.[i]||label||String(i+1)});if(Number.isInteger(opts.selected))hit.setAttribute('aria-pressed',String(selected));const pick=()=>opts.onSelect(i);hit.addEventListener('click',pick);hit.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick()}});svg.append(hit)}});return svg}
+ function finish(){labels.forEach((label,i)=>{const selected=i===opts.selected;if(label)svg.append(svgNode('text',{x:x(i),y:H-13,'text-anchor':'middle','font-size':desktop?13:10,'font-weight':selected?700:400,fill:selected?C.text:(opts.labelColors?.[i]||C.muted)},label));if(opts.onSelect){const hit=svgNode('rect',{x:L+dx*i,y:0,width:dx,height:H,fill:'#fff','fill-opacity':0,'pointer-events':'all',class:'smb-analytics-hit',role:'button',tabindex:0,'aria-label':opts.accessibleLabels?.[i]||label||String(i+1)});if(Number.isInteger(opts.selected))hit.setAttribute('aria-pressed',String(selected));const pick=()=>opts.onSelect(i);hit.addEventListener('click',pick);hit.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick()}});svg.append(hit)}});return svg}
  return {svg,x,y,dx,desktop,font,finish};
 }
 function line(opts){
@@ -35,7 +35,7 @@ function line(opts){
 }
 function bar(opts){
  const max=Math.max(1,...opts.values.map(value).filter(v=>v!==null)),p=makePlot(opts,max),{svg,x,y,dx,font}=p;
- opts.values.forEach((point,i)=>{const v=value(point);if(v===null)return;const w=Math.max(3,Math.min(dx*.58,44)),color=point?.pointColor||opts.color||C.bar,bar=svgNode('rect',{x:x(i)-w/2,y:y(v),width:w,height:Math.max(0,y(0)-y(v)),rx:3,fill:color});bar.append(svgNode('title',{},(opts.accessibleLabels?.[i]||opts.labels[i])+': '+fmt(v)));svg.append(bar,svgNode('text',{x:x(i),y:y(v)-6,'text-anchor':'middle','font-size':font,'font-weight':600,fill:C.text},fmt(v)))});
+ opts.values.forEach((point,i)=>{const v=value(point);if(v===null)return;const w=Math.max(3,Math.min(dx*.58,44)),color=i===opts.selected&&opts.selectedColor?opts.selectedColor:(point?.pointColor||opts.color||C.bar),bar=svgNode('rect',{x:x(i)-w/2,y:y(v),width:w,height:Math.max(0,y(0)-y(v)),rx:3,fill:color});bar.append(svgNode('title',{},(opts.accessibleLabels?.[i]||opts.labels[i])+': '+fmt(v)));svg.append(bar);if(opts.showValues!==false)svg.append(svgNode('text',{x:x(i),y:y(v)-6,'text-anchor':'middle','font-size':font,'font-weight':600,fill:C.text},fmt(v)))});
  return p.finish();
 }
 const fullMonths=['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
@@ -48,15 +48,17 @@ function chartCard({title,extra='',controls,chart,note}){const c=section(title,(
 function periodFilters({years,year,month,onYear,onMonth,extra=''}){const c=section('',('smb-analytics-period '+extra).trim());function select(label,options,current,change){const box=html('label','smb-analytics-filter');box.append(html('span','',label));const s=html('select');s.setAttribute('aria-label',label);for(const [v,t] of options){const o=html('option','',t);o.value=v;s.append(o)}s.value=String(current);s.onchange=()=>change(s.value);box.append(s);return box}c.append(select('Год',[['all','Все годы'],...years.slice().reverse().map(y=>[String(y),String(y)])],year,onYear),select('Месяц',[['all','Все месяцы'],...fullMonths.map((m,i)=>[String(i+1).padStart(2,'0'),m])],month,onMonth));return c}
 function metric(label,value,sub){const m=html('div','smb-analytics-kpi');m.append(html('small','',label),html('strong','',value));if(sub)m.append(html('span','',sub));return m}
 function metrics(items){const g=html('div','smb-analytics-kpis');g.setAttribute('data-count',String(items.length));g.append(...items);return g}
-function ranking({title,extra='',items=[],note,empty='Нет данных за выбранный период'}){
- const c=section(title,extra),known=items.filter(t=>typeof t.value==='number'&&Number.isFinite(t.value)),max=Math.max(1,...known.map(t=>t.value));
- if(!known.length)c.append(html('div','smb-analytics-empty',empty));
- else{
-  const sorted=items.slice().sort((a,b)=>(b.value??-Infinity)-(a.value??-Infinity)||Number(a.label)-Number(b.label));
-  for(const item of sorted){const row=html('div','smb-analytics-rank-row'),badge=html('strong','smb-analytics-rank-label '+(item.tone||'neutral'),item.label),track=html('div','smb-analytics-rank-track'),fill=html('span','smb-analytics-rank-bar'),info=html('div','smb-analytics-rank-value');
-   fill.style.width=Math.max(0,Math.min(100,(item.value??0)/max*100))+'%';track.append(fill);info.append(html('strong','',item.primary??'—'));if(item.secondary)info.append(html('small','',item.secondary));if(item.value==null)row.className+=' smb-analytics-rank-missing';row.append(badge,track,info);c.append(row)}
+function ranking({title,extra='',items=[],note,empty='Нет данных за выбранный период',entity='№',container}){
+ const sorted=items.slice().sort((a,b)=>Number(a.label)-Number(b.label)),known=sorted.filter(t=>typeof t.value==='number'&&Number.isFinite(t.value));
+ if(!known.length)return chartCard({title,extra,chart:html('div','smb-analytics-empty',empty),note});
+ const leader=known.reduce((best,t)=>t.value>best.value?t:best,known[0]);let selected=sorted.indexOf(leader);
+ const detail=html('div','smb-analytics-popularity-detail'),holder=html('div','smb-analytics-popularity-plot'),tone={blue:'#476784',green:'#50744e',rose:'#9a6257'};
+ detail.setAttribute('aria-live','polite');
+ function draw(){
+  const t=sorted[selected],left=html('strong','smb-analytics-popularity-label',entity+' '+t.label),right=html('div','smb-analytics-popularity-value');right.append(html('strong','',t.primary??'—'));if(t.secondary)right.append(html('small','',t.secondary));detail.replaceChildren(left,right);
+  holder.replaceChildren(bar({labels:sorted.map(x=>String(x.label)),labelColors:sorted.map(x=>x.value==null?'#a8afb6':tone[x.tone]||C.muted),values:sorted.map(x=>x.value),color:C.bar,selectedColor:C.green,selected,showValues:false,container,aria:title,accessibleLabels:sorted.map(x=>entity+' '+x.label+' · '+(x.primary??'Нет данных')+(x.secondary?' · '+x.secondary:'')),onSelect:i=>{selected=i;draw()}}));
  }
- if(note)c.append(html('p','smb-analytics-note',note));return c;
+ draw();return chartCard({title,extra,controls:detail,chart:holder,note});
 }
 window.smbAnalytics=Object.freeze({colors:C,yearColor,months,fullMonths,partialNote,compact,scale,line,bar,legend,section,chips,yearChoices,chartCard,periodFilters,metric,metrics,ranking});
 })();
