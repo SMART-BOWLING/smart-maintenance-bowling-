@@ -18,3 +18,5 @@
 
 /* Hidden menu buttons remain hidden even though normal navigation uses display:flex. */
 #drawer .drawer-content .settings-link[hidden]{display:none!important}
+
+#drawer .menu-order-hidden-pages[hidden],.menu-order-row:has(>.settings-link.profile-hidden){display:none!important}
