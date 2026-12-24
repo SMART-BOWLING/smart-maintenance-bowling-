@@ -42,9 +42,9 @@ function groupCard(group,day){
  const row=group[0],c=node('article','tasks-card tasks-group-card'),head=node('div','tasks-group-head'),body=node('div','tasks-group-heading'),tiles=node('div','tasks-lane-grid');
  body.append(node('strong','tasks-title',row.title),node('span','tasks-lane-count',laneCountText(group.length)));head.append(body);
  const linked=group.find(r=>hasInstruction(r)&&!pending.has(r.task_id))||group.find(hasInstruction);if(linked)head.append(instructionButton(linked));
- for(const r of group){const tile=node('div','tasks-lane-tile'),due=node('div','tasks-lane-date'+(r.next_due_date<day?' overdue':' today'));const d=date(r.next_due_date).split('.');
+ for(const r of group){const tile=node('div','tasks-lane-tile'),due=node('div','tasks-lane-date'+(r.next_due_date<day?' overdue':' today'));const d=date(r.next_due_date).split('.');due.title=date(r.next_due_date);
  tile.append(node('strong','tasks-lane-number','LANE '+laneNumber(r.equipment)));
- if(r.next_due_date===day)due.append(node('strong','','Сегодня'));else due.append(node('strong','',d[0]+'.'+d[1]),node('small','',d[2]));
+ due.append(node('small','',d[0]+'.'+d[1]+'.'+d[2].slice(-2)));
  tile.append(due,doneButton(r,'tasks-action tasks-complete tasks-lane-complete'));const failure=failures.get(r.task_id);if(failure)tile.append(node('p','tasks-error',failure));tiles.append(tile)}
  c.append(head,tiles);return c
 }
