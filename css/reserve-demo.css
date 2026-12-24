@@ -133,7 +133,7 @@
 .reserve-field-pair{grid-template-columns:repeat(2,minmax(0,1fr));max-width:100%;min-width:0}
 .reserve-form-date{max-width:100%;min-width:0;box-sizing:border-box;overflow:hidden}
 
-/* Temporary live read-only mode. Bookings never persist in the browser or Supabase. */
+/* Booking states and legacy overlapping reservations. */
 .reserve-host.reserve-loading .reserve-grid-scroll{opacity:.52;pointer-events:none}
 .reserve-host.reserve-loading .reserve-grid-scroll .reserve-slot-btn{cursor:default}
 .reserve-slot-btn.overlap{background:#f1e5d2;color:#986f38}
@@ -143,3 +143,5 @@
 .reserve-read-value{display:flex;align-items:center;min-height:44px;min-width:0;max-width:100%;border:1px solid #dce0e4;border-radius:9px;background:white;color:#30343b;font-size:16px;font-weight:400;padding:10px 11px;white-space:pre-wrap;overflow-wrap:anywhere}
 .reserve-read-status{border-radius:9px;min-height:40px;padding:10px;text-align:center;font-weight:650;font-size:14px;box-sizing:border-box}
 .reserve-read-status.pending{background:#dce7f4;color:#456280}.reserve-read-status.visited{background:#d9eadf;color:#3e765c}.reserve-read-status.missed{background:#f2dcdc;color:#a5535a}
+
+#reserveAddButton[hidden]{display:none!important}.reserve-dialog button:disabled,.reserve-dialog input:disabled,.reserve-dialog select:disabled,.reserve-dialog textarea:disabled{opacity:.55;cursor:default}.reserve-form-date .reserve-date-text{pointer-events:none}.reserve-grid td.reserve-end:not(.active-column){background:#f6f7f8}

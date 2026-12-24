@@ -1,4 +1,4 @@
-/* Billiards statistics: aggregate-only data returned by the live Google Sheets bridge. */
+/* Billiards statistics: aggregate-only data returned by the Supabase analytics service. */
 (()=>{'use strict';
 const A=window.smbAnalytics;
 const API='https://gntmfiuqvjyfhgjrqxim.supabase.co/functions/v1/smb-billiards-analytics',KEY='sb_publishable_KQoT4zIA2JnrmUBaCJ15Qw_teZx82cd';
@@ -37,7 +37,7 @@ function report(){
  const chartSeries=series.map(([key,label,color])=>({label,color,values:rows.map(r=>r[key]===null?null:{value:r[key],partial:r.partial[key]})}));
  const c=rows.length>1?A.chartCard({title:'Бронирование бильярда',extra:cardClass,controls:A.legend(chartSeries),chart:A.line({labels:rows.map(r=>selectedYear==='all'?r.label:names[full.indexOf(r.label)]),series:chartSeries,aria:'Источники бронирования',container:host})}):section('Бронирование бильярда');
  c.append(statsTable([selectedYear==='all'?'Год':'Месяц','С сайта','В системе','В зале'],rows.map(r=>[r.label,...series.map(([key])=>{if(r.partial[key]){partial=true;return fmt(r[key])+'*'}return fmt(r[key])})]),2));
- c.append(node('p','billiard-stat-muted smb-analytics-note','В системе — все записи, включая удалённые. С сайта и в зале — исходный отчёт.'+(partial?' * Неполные данные за год.':'')+(selectedYear==='all'&&selectedMonth==='all'?' Итоги за доступные месяцы.':'')));return c;
+ c.append(node('p','billiard-stat-muted smb-analytics-note','В системе — все записи, включая отменённые. С сайта и в зале — исходный отчёт.'+(partial?' * Неполные данные за год.':'')+(selectedYear==='all'&&selectedMonth==='all'?' Итоги за доступные месяцы.':'')));return c;
 }
 function heatmap(s){const c=section('Часы пик'),map=node('div','billiard-heatmap');if(s.peak)c.append(node('div','billiard-peak',days[s.peak.weekday]+' · '+String(s.peak.hour).padStart(2,'0')+':00 · '+pct(s.peak.percent)));map.append(node('span',''));for(let h=11;h<22;h++)map.append(node('span','billiard-heat-axis',String(h)));for(let d=0;d<7;d++){map.append(node('span','billiard-heat-axis',days[d]));for(let h=0;h<11;h++){const n=s.heat[d][h],cell=node('span','billiard-heat-cell',n==null?'—':Math.round(n));cell.style.background=n==null?'#f1f3f5':'rgba(66,127,99,'+(n?0.10+.73*n/100:.035)+')';if(n>57)cell.style.color='#fff';cell.title=days[d]+' · '+(h+11)+':00 · '+pct(n);map.append(cell)}}c.append(map,node('p','billiard-stat-muted smb-analytics-note','Загрузка по броням, % от 12 столов в каждом часе. Только прошедшие дни.'));return c}
 function ranking(s){return A.ranking({title:'Популярность столов',extra:cardClass,entity:'Стол №',container:host,note:'Загрузка в часах бронирования.',items:s.table.map(t=>({label:t.table,value:t.hours,primary:hours(t.hours),secondary:fmt(t.count)+' броней',tone:t.table===4?'green':t.table<=6?'blue':'rose'}))})}
