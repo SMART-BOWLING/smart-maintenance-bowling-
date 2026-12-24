@@ -48,3 +48,5 @@
 @media(max-width:365px){.billiard-stat-card{padding:9px}.billiard-heatmap{gap:2px;grid-template-columns:22px repeat(11,minmax(0,1fr))}.billiard-heat-cell{font-size:8px}.billiard-stat-metric strong{font-size:19px}}
 
 .billiard-year-graph{margin:2px 0 12px;min-width:0}.billiard-year-graph svg{display:block;width:100%;height:auto;max-height:320px;overflow:visible}.billiard-year-legend{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:7px 13px;margin:2px 0 5px;color:#596775;font-size:11px}.billiard-year-legend-item{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}.billiard-year-legend-item i{display:block;width:14px;height:3px;border-radius:2px}
+
+.billiard-filter-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}.billiard-filter-grid .billiard-stat-select{display:grid;grid-template-columns:1fr;gap:5px;margin:0;min-width:0}.billiard-filter-grid .billiard-stat-select select{font-size:15px}.billiard-report:has(th:nth-child(5)) th:first-child{width:17%}
