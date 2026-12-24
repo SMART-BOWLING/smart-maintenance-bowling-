@@ -108,3 +108,15 @@ body.auth-checking .app{visibility:hidden;pointer-events:none}body.auth-checking
 .smb-center-staff-control-row{gap:10px;padding-right:13px;align-items:center}
 
 .profile-field select.profile-existing-employee{width:100%;min-width:0;max-width:100%;min-height:44px;box-sizing:border-box;padding:12px;border:1px solid #dde1e7;border-radius:9px;background-color:white;font:inherit;font-size:16px;color:#30353c}
+
+/* Owner-only delegation, grouped per assigned club. */
+.smb-staff-delegation,.smb-staff-center-grants{min-width:0;border:1px solid #dfe2e7;border-radius:10px;background:#fff;overflow:hidden}
+.smb-staff-delegation>summary,.smb-staff-center-grants>summary{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 12px;min-height:44px;box-sizing:border-box;font-weight:650;cursor:pointer;list-style:none;color:#30353c}
+.smb-staff-delegation>summary::-webkit-details-marker,.smb-staff-center-grants>summary::-webkit-details-marker{display:none}
+.smb-staff-delegation>summary::after,.smb-staff-center-grants>summary::after{content:"";width:18px;height:18px;flex:none;background:var(--smb-select-chevron) center/18px no-repeat}
+.smb-staff-delegation[open]>summary::after,.smb-staff-center-grants[open]>summary::after{transform:rotate(180deg)}
+.smb-staff-delegation-body{display:grid;gap:10px;padding:0 10px 10px;border-top:1px solid #dfe2e7}
+.smb-staff-delegation-note{font-size:12px;line-height:1.45;margin:8px 2px 0;color:#65717f}
+.smb-staff-delegation-groups{display:grid;gap:8px}
+.smb-staff-center-grants>.profile-permissions{padding:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));background:#f4f5f7}
+#profileStaffSettings[hidden]{display:none!important}

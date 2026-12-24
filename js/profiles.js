@@ -22,7 +22,7 @@ async function personalToken(){if(!personalSession)throw Error("Войдите �
 }
 async function readPersonal(token){const r=await fetch(BASE+"/rest/v1/monitoring_users?select=access_role,profile_payload&active=eq.true&limit=1",{headers:{apikey:KEY,Authorization:"Bearer "+token}});if(!r.ok)throw Error("Сервер не подтвердил права доступа.");
  const result=await r.json(),row=Array.isArray(result)?result[0]:result;let p=row?.profile_payload;if(typeof p==="string")try{p=JSON.parse(p)}catch{}
- if(!p?.personal){const q=await request("/rest/v1/rpc/smb_my_profile_row",{},token);p=Array.isArray(q)?q[0]:q}
+ if(!p?.personal){const q=await request("/rest/v1/rpc/smb_my_profile",{},token);p=Array.isArray(q)?q[0]:q}
  if(!p?.personal||!p.enabled)throw Error("Администратор не предоставил доступ или доступ заблокирован.");
  return p;
 }
@@ -37,7 +37,7 @@ async function finishGoogle(){const epoch=++personalEpoch;personalPending=true;r
 async function restorePersonal(){const s=savedPersonal();if(!s?.access_token||!s.refresh_token||!s.login)return;const epoch=++personalEpoch;personalPending=true;personalSession=s;try{const data=await readPersonal(await personalToken());if(epoch!==personalEpoch)return;personalData=data;adopt()}catch(e){if(epoch===personalEpoch){personalData=null;persistPersonal(null);personalError=e.message}}finally{if(epoch===personalEpoch){personalPending=false;resync?.()}}}
 async function logoutPersonal(){const old=personalSession;personalEpoch++;personalPending=false;personalData=null;persistPersonal(null);personalError="";try{frame?.contentWindow?.gameClearPersonal?.()}catch{}resync?.();if(old?.access_token)try{await request("/auth/v1/logout?scope=local",{},old.access_token)}catch{}}
 async function refreshPersonal(){if(!personalSession||!personalData||personalPending||personalLoading)return;personalLoading=true;const epoch=personalEpoch;try{const p=await readPersonal(await personalToken());if(epoch===personalEpoch&&JSON.stringify(p)!==JSON.stringify(personalData)){personalData=p;adopt()}}catch(e){if(epoch===personalEpoch){if(/доступ|права|сеанс|expired|refresh token|session/i.test(e.message))await logoutPersonal()}}finally{personalLoading=false}}
-let frame=null,resync=null,mode=recovery?"reset":"google",busy=false,dialog=null,account=null,signature="",autoLogout=false;
+let frame=null,resync=null,mode=recovery?"reset":"google",busy=false,dialog=null,account=null,signature="",autoLogout=false,staffMode=false,staffDialogSignature="";
 const emailOK=v=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)&&v.length<=254;
 const legacyOK=v=>/^[a-z0-9][a-z0-9_-]{0,39}$/i.test(v)||/^[a-z0-9][a-z0-9_-]{0,39}@pinspotter\.example\.com$/i.test(v);
 function message(text,error=false){const el=$("profileMessage");if(!el)return;el.hidden=!text;el.textContent=text;el.classList.toggle("profile-error",error)}
@@ -81,7 +81,7 @@ function handleSubmit(){
  else if(current==="reset"){await request("/auth/v1/user",{password:pw},recovery,"PUT");try{await request("/auth/v1/logout?scope=global",{},recovery)}catch{}recovery="";setMode("google");message("Пароль изменён. Для входа можно использовать Google или старый пароль.");}
  }catch(e){message(e.message||"Не удалось выполнить запрос.",true)}finally{busy=false;btn.classList.remove("profile-busy");$("sitePassword").value="";resync?.()}})();return true
 }
-function install(host,gameFrame,sync){frame=gameFrame;resync=sync;$("profileFirst").onclick=()=>{if(!busy)setMode(mode==="identifier"?"google":mode==="forgot"?"login":"identifier",true)};$("profileForgot").onclick=()=>{if(!busy)setMode("forgot",true)};$("profileOwnerPassword").onclick=()=>{if(!busy)setMode("identifier",true)};$("profileCenters").onclick=openCenters;
+function install(host,gameFrame,sync){frame=gameFrame;resync=sync;$("profileFirst").onclick=()=>{if(!busy)setMode(mode==="identifier"?"google":mode==="forgot"?"login":"identifier",true)};$("profileForgot").onclick=()=>{if(!busy)setMode("forgot",true)};$("profileOwnerPassword").onclick=()=>{if(!busy)setMode("identifier",true)};$("profileCenters").onclick=openCenters;if($("profileStaffOpen"))$("profileStaffOpen").onclick=openStaffManagement;
  $("profileOwnerSetupButton").onclick=()=>{if(personalSession)logoutPersonal();else frame.contentWindow.gameLogout();setMode("register");resync?.()};setMode(mode);if(recoveryError)message(recoveryError,true);
  frame.addEventListener("load",()=>{if(personalData)adopt()});
  if(recovery){const old=savedPersonal();persistPersonal(null);if(old?.access_token)request("/auth/v1/logout?scope=local",{},old.access_token).catch(()=>{})}else if(googleCode)finishGoogle();else restorePersonal();
@@ -90,10 +90,10 @@ function allowed(a,key){return !a?.profile||a.profile.enabled&&(a.profile.owner|
 function pageAllowed(a,page){if(page==="settings")return true;if(page==="reserve"||page==="bowling-centers")return !!a?.login&&a.profile?.enabled===true&&(a.profile.owner||(a.profile.permissions.includes(page+".read")&&(page!=="reserve"||a.clubs?.find(c=>c.id===a.active)?.name==="LUCKY STRIKE KH")));if(!a?.login)return false;if(page==="game"&&!["blockbuster","skymall"].includes(a.active))return false;if(!a.profile)return true;return allowed(a,page+".read")&&(a.clubs.length>0||["parts","videos","notebook"].includes(page))}
 function guardRoute(a,route,origin){if(!a?.login||!a.profile)return false;if(route==="instructions"&&origin&&((origin.source==="tasks"&&allowed(a,"tasks.read"))||(origin.source==="all-tasks"&&allowed(a,"all-tasks.read"))))return false;if(!pageAllowed(a,route)){location.hash="settings";return true}return false}
 function sync(a,auth,active){const wasLogged=!!account?.login;account=a;if(!$("profileCenters"))return;if(wasLogged&&!a?.login&&!setup&&!recovery&&!busy){$("siteLoginName").value="";setMode("google");}
- $("profileAdminSettings").hidden=!a?.profile?.owner||!a.profile.enabled;$("profileOwnerSetup").hidden=!setup||!a?.login||a.profile?.owner;
+ $("profileAdminSettings").hidden=!a?.profile?.owner||!a.profile.enabled;if($("profileStaffSettings"))$("profileStaffSettings").hidden=!Object.keys(staffGrantScope(a)).length;$("profileOwnerSetup").hidden=!setup||!a?.login||a.profile?.owner;
  if(recovery&&a?.login&&!autoLogout){autoLogout=true;if(personalSession)logoutPersonal();else frame.contentWindow.gameLogout();setMode("reset");return}
  if(!a?.login&&auth&&!auth.busy&&!auth.checking&&location.hash!=="#settings"){location.hash="settings";return}
- if(dialog&&(!a?.profile?.owner||!a.profile.enabled))closeAdmin();
+ if(dialog&&(staffMode?(!a?.login||staffDialogSignature!==staffSignature(a)):(!a?.profile?.owner||!a.profile.enabled)))closeAdmin();
  for(const [page,id] of Object.entries(menu))$(id)?.classList.toggle("profile-hidden",!a?.login||!!a?.profile&&!pageAllowed(a,page));
  const s=JSON.stringify([a?.login,a?.profile,a?.active,location.hash]);if(s!==signature){signature=s;document.body.classList.toggle("profile-restricted",!!a?.profile&&!a.profile.owner);document.body.dataset.profilePermissions=(a?.profile?.permissions||[]).join(" ");document.body.dataset.profilePage=location.hash.slice(1);scheduleControlUpdate();}
 }
@@ -186,12 +186,72 @@ function editCenter(row){if(!dialog)return;const d=dialog,body=pageHead(row?"Д�
 }
 
 function makeStatus(text){return text?node("p","profile-status",text):node("p","profile-status")}
-function closeAdmin(){clearCenterMap();if(dialog){dialog.close();dialog.remove();dialog=null}}
+function closeAdmin(){clearCenterMap();staffMode=false;staffDialogSignature="";if(dialog){dialog.close();dialog.remove();dialog=null}}
 async function openAdmin(){if(!account?.profile?.owner)return;closeAdmin();dialog=node("dialog","profile-admin-dialog");dialog.setAttribute("aria-label","Пользователи");dialog.addEventListener("cancel",e=>{e.preventDefault();closeAdmin()});document.body.append(dialog);dialog.showModal();await listAdmin();}
 function squareIcon(kind,label,fn,add=false){const b=button("",fn,"profile-square"+(add?" profile-primary":""));const glyph={back:'<path d="m15 18-6-6 6-6"/>',close:'<path d="m6 6 12 12M18 6 6 18"/>',add:'<path d="M12 5v14M5 12h14"/>',edit:'<path d="m14.5 5.5 4 4M4 20l4.5-1 12-12a1.4 1.4 0 0 0 0-2l-1.5-1.5a1.4 1.4 0 0 0-2 0l-12 12L4 20Z"/>',power:'<path d="M12 3v9M6.2 6.4a8 8 0 1 0 11.6 0"/>',trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 10v7M14 10v7"/>'};b.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">'+glyph[kind]+'</svg>';b.setAttribute("aria-label",label);b.title=label;return b}
 function pageHead(title,back,extra){clearCenterMap();const header=node("header","profile-admin-head");header.append(squareIcon(back?"back":"close",back?"Назад":"Закрыть",back||closeAdmin),node("strong","",title));if(extra)header.append(extra);dialog.replaceChildren(header);const body=node("div","profile-admin-body");dialog.append(body);return body}
 async function listAdmin(){if(!dialog)return;const d=dialog,body=pageHead("Пользователи",null,squareIcon("add","Новый пользователь",()=>editAdmin(null),true));body.append(makeStatus(""));const add=d.querySelector(".profile-admin-head button:last-child");if(add)add.disabled=true;try{const [rows,clubs]=await Promise.all([rpc("smb_admin_profiles"),rpc("smb_admin_centers")]);if(dialog!==d||!body.isConnected)return;centers.splice(0,centers.length,...clubs.map(c=>c.code));if(add)add.disabled=false;body.replaceChildren();for(const row of rows){const b=button(" ",()=>row.owner?null:editAdmin(row),"profile-user-card");b.replaceChildren();const title=node("strong","",row.email);const status=node("span","profile-badge "+(row.enabled?"profile-green":"profile-red"),row.owner?"Главный профиль":row.enabled?row.google_linked?"Google":row.registered?"Активен":"Ожидает входа":"Заблокирован");b.append(title,status);if(row.comment)b.append(node("small","profile-user-comment",row.comment));b.append(node("small","profile-user-centers",row.clubs.join(" • ")||"Нет доступных клубов"));if(row.owner)b.disabled=true;body.append(b)}}catch(e){body.replaceChildren(makeStatus(e.message))}}
 function check(text,value,checked){const label=node("label","profile-check"),i=node("input");i.type="checkbox";i.value=value;i.checked=checked;label.append(i,node("span","",text));return label}
+// Delegation is separate from ordinary page permissions. Shared store, global directory
+// and administration stay owner-managed; grants are configured per assigned club.
+const staffModules=new Set(["stock","orders","equipment","shopping","balls","frames","lanes","instructions","tasks","all-tasks","notebook"]);
+function staffGrantScope(a=account){if(!a?.login||!a.profile?.enabled||a.profile.owner)return {};const clubs=new Set((a.clubs||[]).map(c=>c.name));return Object.fromEntries(Object.entries(a.profile.staff_grants||{}).filter(([c,v])=>clubs.has(c)&&Array.isArray(v)&&v.length))}
+const staffSignature=a=>JSON.stringify([a?.login,staffGrantScope(a)]);
+function grantCatalog(center){return Object.entries(modules).filter(([name])=>staffModules.has(name)||name==="reserve"&&center==="LUCKY STRIKE KH"||name==="game"&&["BLOCKBUSTER","SKYMALL"].includes(center)).flatMap(([name,keys])=>keys.map(k=>name+"."+k))}
+function delegationLabel(name,k){return (name==="stock"?({create:"Создание позиции",receive:"Пополнение количества",take:"Взятие"})[k]:name==="orders"?({create:"Создание заявки",receive:"Приёмка заказа"})[k]:name==="reserve"?({create:"Создание брони",edit:"Изменение и статус",delete:"Отмена брони"})[k]:null)||actions[k]||k}
+function staffPermissionGrid(allow,initial,onChange=()=>{}){
+ const permitted=new Set(allow),chosen=new Set(initial||[]),grid=node("div","profile-permissions");
+ const values=()=>[...grid.querySelectorAll("input:checked")].map(x=>x.value);
+ for(const [name,keys] of Object.entries(modules)){const valid=keys.filter(k=>permitted.has(name+"."+k));if(!valid.length)continue;const card=node("section","profile-permission-card"),list=node("div","profile-permission-options");card.append(node("strong","",names[name]));let read=null;
+  for(const k of valid){const key=name+"."+k,l=check(delegationLabel(name,k),key,chosen.has(key)),i=l.firstChild;if(k==="read")read=i;list.append(l);i.onchange=()=>{if(k==="read"&&!i.checked){for(const b of list.querySelectorAll("input"))b.checked=false}else if(k!=="read"&&i.checked&&read)read.checked=true;onChange(values())}}
+  card.append(list);grid.append(card)
+ }return {grid,values}
+}
+function ownerDelegationControl(row,clubBox){
+ const details=node("details","smb-staff-delegation"),summary=node("summary","","Управление сотрудниками"),shell=node("div","smb-staff-delegation-body"),groups=node("div","smb-staff-delegation-groups");
+ const draft=new Map(Object.entries(row?.staff_grants||{}).map(([c,rights])=>[c,Array.isArray(rights)?[...rights]:[]]));
+ details.append(summary,shell);shell.append(node("p","smb-staff-delegation-note","Отдельные права, которые сотрудник может выдавать другим. Общие разделы и назначение управляющих остаются у владельца."),groups);
+ const selected=()=>[...clubBox.querySelectorAll("input:checked")].map(x=>x.value);
+ const updateSummary=()=>{const n=selected().filter(c=>(draft.get(c)||[]).length).length;summary.textContent="Управление сотрудниками"+(n?" ("+n+")":"")};
+ function render(){
+  const selectedClubs=selected();groups.replaceChildren();if(!selectedClubs.length)groups.append(node("p","smb-staff-delegation-note","Сначала выберите боулинг-центр."));
+  for(const center of selectedClubs){
+   const group=node("details","smb-staff-center-grants"),heading=node("summary"),updateHeading=()=>{const n=(draft.get(center)||[]).length;heading.textContent=center+(n?" · "+n:"")};
+   const picker=staffPermissionGrid(grantCatalog(center),draft.get(center)||[],v=>{draft.set(center,v);updateHeading();updateSummary()});
+   updateHeading();group.append(heading,picker.grid);groups.append(group);
+  }updateSummary()
+ }
+ clubBox.addEventListener("change",render);render();
+ return{details,values:()=>Object.fromEntries(selected().filter(c=>(draft.get(c)||[]).length).map(c=>[c,draft.get(c)]))}
+}
+async function openStaffManagement(){
+ if(!Object.keys(staffGrantScope()).length)return;closeAdmin();staffMode=true;staffDialogSignature=staffSignature(account);
+ dialog=node("dialog","profile-admin-dialog");dialog.setAttribute("aria-label","Управление сотрудниками");dialog.addEventListener("cancel",e=>{e.preventDefault();closeAdmin()});document.body.append(dialog);dialog.showModal();await listStaffManagement()
+}
+async function listStaffManagement(selectedCenter=null){
+ if(!dialog||!staffMode)return;const d=dialog,body=pageHead("Сотрудники",null);body.append(makeStatus(""));try{
+  const data=await rpc("smb_staff_context");if(dialog!==d||!staffMode||!body.isConnected)return;
+  const clubs=Object.keys(data.grants||{});if(!clubs.length){closeAdmin();return}
+  const center=clubs.includes(selectedCenter)?selectedCenter:clubs.length===1?clubs[0]:null;
+  if(center){showStaffCenter(data,center);return}
+  body.replaceChildren(...clubs.map(c=>{const b=button("",()=>showStaffCenter(data,c),"profile-user-card");b.append(node("strong","",c),node("span","profile-badge profile-green",String((data.employees||[]).filter(x=>x.center===c).length)));return b}))
+ }catch(err){if(dialog===d&&body.isConnected)body.replaceChildren(node("p","profile-status profile-error",err.message||"Нет доступа"))}
+}
+function showStaffCenter(data,center){
+ if(!dialog||!staffMode||!data.grants?.[center])return;const many=Object.keys(data.grants).length>1,back=many?()=>listStaffManagement():null;
+ const body=pageHead(center,back,squareIcon("add","Добавить сотрудника",()=>editManagedEmployee(data,center),true));const list=(data.employees||[]).filter(x=>x.center===center);
+ for(const p of list){const b=button("",()=>editManagedEmployee(data,center,p),"profile-user-card");b.append(node("strong","",p.label||p.email),node("span","profile-badge "+(p.enabled?"profile-green":"profile-red"),!p.enabled?"Отключён":p.registered?"Активен":"Ожидает входа"));if(p.label)b.append(node("small","profile-user-comment",p.email));body.append(b)}
+ if(!list.length)body.append(node("div","smb-center-empty","Нет добавленных сотрудников"));
+}
+function editManagedEmployee(data,center,row=null){
+ if(!dialog||!staffMode||!data.grants?.[center])return;const d=dialog,back=()=>listStaffManagement(center),body=pageHead(row?"Права сотрудника":"Добавить сотрудника",back),form=node("form","profile-form"),email=node("input"),label=node("input"),enabled=node("input"),status=makeStatus("");
+ email.type="email";email.required=true;email.maxLength=254;email.value=row?.email||"";email.readOnly=!!row;email.autocapitalize="none";email.placeholder="name@example.com";label.type="text";label.value=row?.label||"";label.maxLength=200;label.placeholder="Имя сотрудника";enabled.type="checkbox";enabled.checked=row?.enabled??true;
+ const field=(t,input)=>{const l=node("label","profile-field",t);l.append(input);return l},active=node("label","profile-check profile-enabled");active.append(enabled,node("span","","Доступ разрешён"));
+ const picker=staffPermissionGrid(data.grants[center],row?.permissions||[]);form.append(field("Email",email),field("Имя / комментарий",label),active,node("h3","",center),node("h3","","Страницы и функции"),picker.grid,status);
+ const save=node("button","profile-primary profile-save","Сохранить");save.type="submit";form.append(save);body.append(form);
+ form.onsubmit=async e=>{e.preventDefault();if(save.disabled)return;save.disabled=true;status.textContent="";try{await rpc("smb_staff_save_employee",{p_center:center,p_email:email.value.trim().toLowerCase(),p_label:label.value.trim(),p_permissions:picker.values(),p_enabled:enabled.checked,p_create:!row});if(dialog===d&&staffMode)await back()}catch(err){if(dialog===d&&body.isConnected){status.textContent=err.message||"Не удалось сохранить";save.disabled=false}}};
+}
+
 function editAdmin(row,selectedCenter=null,back=listAdmin,candidates=null){if(!dialog)return;const d=dialog,body=pageHead(candidates?"Добавить сотрудника":row?"Права пользователя":"Новый пользователь",back);const form=node("form","profile-form"),email=node("input"),comment=node("textarea"),enabled=node("input"),status=makeStatus("");
  email.type="email";email.required=true;email.maxLength=254;email.placeholder="name@example.com";email.value=row?.email||"";email.readOnly=!!row;email.autocapitalize="none";comment.placeholder="Например, механик SKYMALL";comment.value=row?.comment||"";comment.maxLength=1000;comment.rows=2;enabled.type="checkbox";enabled.checked=row?.enabled??true;
  const field=(label,input)=>{const l=node("label","profile-field",label);l.append(input);return l};
@@ -201,8 +261,8 @@ function editAdmin(row,selectedCenter=null,back=listAdmin,candidates=null){if(!d
  const permissions=node("div","profile-permissions"),chosen=new Set(row?.permissions||[]);
  for(const [name,keys] of Object.entries(modules)){const block=node("section","profile-permission-card");const title=node("strong","",names[name]);block.append(title);const list=node("div","profile-permission-options");let read=null;
  for(const k of keys){const key=name+"."+k,l=check((name==="stock"||name==="store"?({create:"Создание позиции",receive:"Пополнение количества",take:"Взятие"})[k]:name==="orders"?({create:"Создание заявки",receive:"Приёмка заказа"})[k]:name==="reserve"?({create:"Создание брони",edit:"Изменение и статус",delete:"Отмена брони"})[k]:null)||actions[k]||k,key,chosen.has(key)),i=l.firstChild;if(k==="read")read=i;list.append(l);i.onchange=()=>{if(k==="read"&&!i.checked){for(const box of list.querySelectorAll("input"))box.checked=false;}else if(k!=="read"&&i.checked&&read)read.checked=true;}}block.append(list);permissions.append(block)}
- form.append(permissions,status);if(row?.registered&&row.password_fallback&&row.enabled&&!row.owner){const reset=button("Сбросить пароль",()=>showRecovery(row,selectedCenter,back),"profile-secondary profile-save");form.append(reset)}const save=node("button","profile-primary profile-save","Сохранить");save.type="submit";form.append(save);body.append(form);
- form.onsubmit=async e=>{e.preventDefault();if(candidates&&!row){const match=centerUsers.find(u=>String(u.email).toLowerCase()===email.value.trim().toLowerCase());if(match){status.textContent=candidates.includes(match)?"Этот пользователь уже существует. Выберите его в списке «Пользователь».":"Этот пользователь уже добавлен или является администратором.";return}}save.disabled=true;status.textContent="";try{await rpc("smb_admin_save_profile",{p_email:email.value.trim().toLowerCase(),p_comment:comment.value,p_clubs:[...clubBox.querySelectorAll("input:checked")].map(e=>e.value),p_permissions:[...permissions.querySelectorAll("input:checked")].map(e=>e.value),p_enabled:enabled.checked});if(dialog===d)await back()}catch(err){status.textContent=err.message;save.disabled=false}};
+ const delegation=ownerDelegationControl(row,clubBox);form.append(permissions,delegation.details,status);if(row?.registered&&row.password_fallback&&row.enabled&&!row.owner){const reset=button("Сбросить пароль",()=>showRecovery(row,selectedCenter,back),"profile-secondary profile-save");form.append(reset)}const save=node("button","profile-primary profile-save","Сохранить");save.type="submit";form.append(save);body.append(form);
+ form.onsubmit=async e=>{e.preventDefault();if(candidates&&!row){const match=centerUsers.find(u=>String(u.email).toLowerCase()===email.value.trim().toLowerCase());if(match){status.textContent=candidates.includes(match)?"Этот пользователь уже существует. Выберите его в списке «Пользователь».":"Этот пользователь уже добавлен или является администратором.";return}}save.disabled=true;status.textContent="";try{await rpc("smb_admin_save_profile_with_grants",{p_email:email.value.trim().toLowerCase(),p_comment:comment.value,p_clubs:[...clubBox.querySelectorAll("input:checked")].map(e=>e.value),p_permissions:[...permissions.querySelectorAll("input:checked")].map(e=>e.value),p_enabled:enabled.checked,p_grants:delegation.values()});if(dialog===d)await back()}catch(err){status.textContent=err.message;save.disabled=false}};
 }
 async function showRecovery(row,selectedCenter=null,back=listAdmin){if(!dialog||!account?.profile?.owner||!row?.registered||row.owner||!row.enabled)return;const d=dialog,body=pageHead("Сброс пароля",()=>editAdmin(row,selectedCenter,back));const card=node("section","profile-permission-card profile-recovery-card");card.append(node("strong","",row.email),node("p","profile-status","Создать одноразовый код для этого сотрудника? Предыдущий код восстановления перестанет действовать."));const status=makeStatus("");const make=button("Создать код",async()=>{make.disabled=true;status.textContent="";try{const data=await request("/functions/v1/smb-staff-recovery",{email:row.email},await personalToken());if(dialog!==d||!body.isConnected)return;const code=node("div","profile-recovery-value",String(data.code));const copy=button("Копировать",async()=>{try{await navigator.clipboard.writeText(String(data.code));copy.textContent="Скопировано"}catch{const range=document.createRange();range.selectNodeContents(code);window.getSelection()?.removeAllRanges();window.getSelection()?.addRange(range);copy.textContent="Скопируйте выделенный код"}},"profile-primary");card.replaceChildren(node("strong","",row.email),node("p","profile-status","Передайте код только этому сотруднику. Он введёт его на странице восстановления и задаст новый пароль."),code,copy); }catch(e){status.textContent=e.message;make.disabled=false}},"profile-primary");card.append(make,status);body.append(card)}
 let controlQueued=false;function scheduleControlUpdate(){if(controlQueued)return;controlQueued=true;requestAnimationFrame(()=>{controlQueued=false;updateControls()})}
