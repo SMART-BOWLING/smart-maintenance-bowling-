@@ -1,4 +1,4 @@
-// Owner-only aggregate analytics from Supabase; historical source totals retained.
+// Permission-scoped aggregate analytics from Supabase; historical source totals retained.
 const ORIGIN="https://smart-bowling.github.io",KEY="sb_publishable_KQoT4zIA2JnrmUBaCJ15Qw_teZx82cd",BASE=Deno.env.get("SUPABASE_URL");
 const H={"Access-Control-Allow-Origin":ORIGIN,"Access-Control-Allow-Methods":"POST, OPTIONS","Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info","Vary":"Origin","Cache-Control":"no-store"};
 const reply=(x:any,status=200)=>new Response(JSON.stringify(x),{status,headers:{...H,"Content-Type":"application/json; charset=utf-8"}});
@@ -48,7 +48,7 @@ function aggregate(active:Row[],csv:string[][],today:string){
 Deno.serve(async(req:Request)=>{
  const origin=req.headers.get("origin");if(origin&&origin!==ORIGIN)return reply({error:"Доступ запрещён."},403);if(req.method==="OPTIONS")return new Response(null,{status:204,headers:H});if(req.method!=="POST")return reply({error:"Метод не поддерживается."},405);
  const authorization=req.headers.get("authorization");if(!authorization?.startsWith("Bearer "))return reply({error:"Войдите в SMB."},401);
- try{const auth=await fetch(BASE+"/rest/v1/rpc/smb_my_profile_row",{method:"POST",headers:{apikey:KEY,Authorization:authorization,"Content-Type":"application/json"},body:"{}",signal:AbortSignal.timeout(12000)});const arr=await auth.json().catch(()=>null),p=Array.isArray(arr)?arr[0]:arr;if(!auth.ok||!p?.personal||!p?.owner||p.enabled!==true)return reply({error:"Доступ только администратору SMB."},403);
+ try{const auth=await fetch(BASE+"/rest/v1/rpc/smb_my_profile_row",{method:"POST",headers:{apikey:KEY,Authorization:authorization,"Content-Type":"application/json"},body:"{}",signal:AbortSignal.timeout(12000)});const arr=await auth.json().catch(()=>null),p=Array.isArray(arr)?arr[0]:arr;if(!auth.ok||!p?.personal||p.enabled!==true||!(p.owner===true||Array.isArray(p.clubs)&&p.clubs.includes("LUCKY STRIKE KH")&&Array.isArray(p.permissions)&&p.permissions.includes("reserve.read")&&p.permissions.includes("reserve.analytics")))return reply({error:"Нет доступа к статистике бильярда."},403);
  const headers={apikey:KEY,Authorization:authorization};const rows:any[]=[];
  for(let offset=0;;offset+=500){const r=await fetch(BASE+"/rest/v1/smb_billiard_bookings?select=id,date,table_no,start_min,end_min,status,deleted,phone&order=id.asc&limit=500&offset="+offset,{headers,signal:AbortSignal.timeout(15000)});if(!r.ok)throw Error("database unavailable");const page=await r.json();if(!Array.isArray(page))throw Error("invalid page");rows.push(...page);if(page.length<500)break}
  const active:Row[]=rows.filter(x=>!x.deleted).map(x=>({date:x.date,table:x.table_no,start:x.start_min,end:x.end_min,status:x.status,phone:phone(x.phone)}));

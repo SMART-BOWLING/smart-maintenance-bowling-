@@ -1,4 +1,4 @@
-// Authenticated owner-only reservation CRUD. Supabase is the source of truth.
+// Authenticated, explicitly authorized reservation CRUD. Supabase is the source of truth.
 const ORIGIN="https://smart-bowling.github.io",KEY="sb_publishable_KQoT4zIA2JnrmUBaCJ15Qw_teZx82cd",BASE=Deno.env.get("SUPABASE_URL")!;
 const H={"Access-Control-Allow-Origin":ORIGIN,"Access-Control-Allow-Methods":"POST, OPTIONS","Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info","Vary":"Origin","Cache-Control":"no-store"};
 const reply=(v:unknown,status=200)=>new Response(JSON.stringify(v),{status,headers:{...H,"Content-Type":"application/json; charset=utf-8"}});
@@ -12,9 +12,10 @@ Deno.serve(async(req:Request)=>{
  const authorization=req.headers.get("authorization");if(!authorization?.startsWith("Bearer "))return reply({error:"Войдите в SMB."},401);
  const headers={apikey:KEY,Authorization:authorization,"Content-Type":"application/json"};
  try{
- const auth=await fetch(BASE+"/rest/v1/rpc/smb_my_profile_row",{method:"POST",headers,body:"{}",signal:AbortSignal.timeout(12000)});const arr=await auth.json().catch(()=>null),profile=Array.isArray(arr)?arr[0]:arr;if(!auth.ok||!profile?.personal||!profile.owner||profile.enabled!==true)return reply({error:"Доступ только администратору SMB."},403);
+ const auth=await fetch(BASE+"/rest/v1/rpc/smb_my_profile_row",{method:"POST",headers,body:"{}",signal:AbortSignal.timeout(12000)});const arr=await auth.json().catch(()=>null),profile=Array.isArray(arr)?arr[0]:arr;const can=(permission:string)=>!!profile?.personal&&profile.enabled===true&&(profile.owner===true||Array.isArray(profile.clubs)&&profile.clubs.includes("LUCKY STRIKE KH")&&Array.isArray(profile.permissions)&&profile.permissions.includes("reserve.read")&&profile.permissions.includes("reserve."+permission));if(!auth.ok||!can("read"))return reply({error:"Нет доступа к бронированию бильярда."},403);
  const raw=await req.text();if(raw.length>16000)return reply({error:"Слишком длинный запрос."},400);let b:any;try{b=JSON.parse(raw)}catch{return reply({error:"Некорректный запрос."},400)}
  if(!b||!["get","create","create_batch","update","cancel"].includes(b.action))return reply({error:"Некорректное действие."},400);
+ const right=b.action==="get"?"read":b.action==="cancel"?"delete":b.action==="update"?"edit":"create";if(!can(right))return reply({error:"Нет права на это действие."},403);
  if(b.action==="get"){if(!dateOk(b.date))return reply({error:"Некорректная дата."},400);const rows:any[]=[];for(let offset=0;;offset+=500){const q=new URLSearchParams({select:"id,date,table_no,start_min,end_min,name,phone,comment,status,updated_at",date:"eq."+b.date,deleted:"eq.false",order:"table_no,start_min,id",limit:"500",offset:String(offset)});const r=await fetch(BASE+path+"?"+q,{headers,signal:AbortSignal.timeout(15000)});if(!r.ok)throw Error("read");const page=await r.json();rows.push(...page);if(page.length<500)break}return reply({bookings:rows.map(format)})}
  if(b.action==="create_batch"){
   if(!Array.isArray(b.ranges)||b.ranges.length<1||b.ranges.length>128)return reply({error:"Выберите от 1 до 128 интервалов."},400);
