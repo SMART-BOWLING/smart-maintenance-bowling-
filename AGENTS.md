@@ -1,0 +1,4 @@
+# Smart Maintenance Bowling repository guidance
+
+## Analytics UI
+When adding or revising statistics or charts, follow [the shared analytics design standard](docs/analytics-design.md). Use `js/analytics.js` and `css/analytics.css` instead of creating page-specific chart engines or new palettes. Existing Frame History, Lane FPE, Billiards and Ball Inventory are the reference implementations. Preserve each page's data semantics, access controls and drill-down interactions. Test phone and desktop sizes; never replace missing values with zero or compare partial periods as complete.

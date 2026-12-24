@@ -1,0 +1,18 @@
+# SMB Analytics design standard
+All charts and analytics use `js/analytics.js` + `css/analytics.css`, loaded once in index.html. Do not implement separate SVG axes, palettes, graph geometry, legend or styles in a page-specific script.
+ 
+## Layout
+- One compact white card per question; 12px padding / 12px radius on mobile, 16px padding desktop. Quiet neutral background, one heading, without decorative banners.
+- The time filter (when relevant) belongs at the top of the report, not independently repeated per chart. Controls should use a consistent rounded border; if selecting multiple years, use the same selectable chips.
+- KPIs use a joined neutral panel, dark tabular numbers, muted labels, consistent metric sizes. Use `smb-analytics-card`, `smb-analytics-title`, `smb-analytics-kpis`, `smb-analytics-kpi`, `smb-analytics-note`.
+- One vertical page scroll. Time plots have identical axes, scale formatting, plot margins, height, grid, line weights and markers. Desktop expands responsively. Compact axes use «тыс.» and «млн».
+ 
+## Charts
+`smbAnalytics.line({container,labels,series,aria,selected,onSelect,accessibleLabels,threshold,minUpper})` accepts series with label, color, values: number, null, or {value,partial,pointColor,description}. A missing value is null, not zero. Partial periods use a dashed segment and hollow marker. Threshold zones only when an operational norm is meaningful, e.g. FPE 1500.
+`smbAnalytics.bar({container,labels,values,color,aria,onSelect,accessibleLabels})` for a distribution (e.g. ball weights). Actual counts on bars; click/keyboard drill.
+`smbAnalytics.legend(series)` gives a common legend; `smbAnalytics.yearColor(year)` guarantees the same year has the same color across sections.
+Use green for the primary metric, blue for comparison, amber for a third series. Muted red only for negative/status indicators; colors and labels together communicate meaning.
+Graph clicks select the period/drill down if useful; never silently change data. Only data aggregation stays page-specific; no changes to auth or database.
+ 
+## Verification
+Compare at 360px phone and wide desktop; test missing periods, partial months, selection/drill, keyboard and touch, single vs multiple years. Billiards, Frame history, lane FPE, and ball inventory are reference integrations.

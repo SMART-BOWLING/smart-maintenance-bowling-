@@ -1,0 +1,43 @@
+/* SMB analytics: one visual grammar for all reports. See docs/analytics-design.md. */
+(()=>{'use strict';
+const NS='http://www.w3.org/2000/svg';
+const C=Object.freeze({green:'#537f6c',blue:'#6684a1',amber:'#b18b55',purple:'#917ba6',rose:'#b5767c',teal:'#719b98',slate:'#8190a4',grid:'#dfe4e8',muted:'#74808d',text:'#35404d',selection:'#eef1f4',goodBg:'#eaf2ed',badBg:'#f7e9e9',good:'#4d8069',bad:'#b36368',norm:'#93784a',bar:'#80a596'});
+const palette=[C.green,C.amber,C.purple,C.rose,C.teal,C.slate,C.blue];
+const months=['Янв','Фев','Мар','Апр','Май','Июн','Июл','Авг','Сен','Окт','Ноя','Дек'];
+const yearColor=y=>palette[((Number(y)-2026)%palette.length+palette.length)%palette.length];
+const svgNode=(tag,attrs={},txt)=>{const e=document.createElementNS(NS,tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,String(v));if(txt!==undefined)e.textContent=String(txt);return e};
+const html=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=String(txt);return e};
+const fmt=n=>Number(n).toLocaleString('ru-RU',{maximumFractionDigits:1});
+const compact=n=>n>=1000000?fmt(n/1000000)+' млн':n>=1000?fmt(n/1000)+' тыс.':fmt(n);
+function scale(max,min=1){const m=Math.max(min,max,1),raw=Math.max(1,m/5),power=10**Math.floor(Math.log10(raw)),step=([1,2,2.5,5,10].find(x=>x>=raw/power)||10)*power;return {step,upper:Math.ceil(m/step)*step}}
+const value=p=>typeof p==='number'&&Number.isFinite(p)?p:p&&typeof p.value==='number'&&Number.isFinite(p.value)?p.value:null;
+function makePlot(opts,max){
+ const labels=opts.labels,length=Math.max(labels.length,1),desktop=(window.innerWidth||360)>=768;
+ const W=desktop?Math.max(640,Math.min(1600,(opts.container?.clientWidth||window.innerWidth||800)-28)):360,H=desktop?Math.max(350,Math.min(440,Math.round((window.innerHeight||720)*.53))):266,L=desktop?67:50,R=desktop?22:13,T=18,B=34,pw=W-L-R,ph=H-T-B,dx=pw/length,x=i=>L+dx*(i+.5);
+ const {step,upper}=scale(max,opts.minUpper||1),y=v=>T+ph*(1-v/upper),font=desktop?12:10.5;
+ const svg=svgNode('svg',{class:'smb-analytics-svg',viewBox:'0 0 '+W+' '+H,role:opts.onSelect?'group':'img','aria-label':opts.aria||'График'});svg.style.aspectRatio=W+'/'+H;
+ const threshold=opts.threshold;
+ if(threshold&&threshold.zones){svg.append(svgNode('rect',{x:L,y:T,width:pw,height:Math.max(0,y(threshold.value)-T),fill:C.goodBg}),svgNode('rect',{x:L,y:y(threshold.value),width:pw,height:Math.max(0,y(0)-y(threshold.value)),fill:C.badBg}))}
+ for(let k=0;k<Math.round(upper/step)+1;k++){const v=k*step,yy=y(v);svg.append(svgNode('line',{x1:L,y1:yy,x2:W-R,y2:yy,stroke:C.grid,'stroke-width':1}),svgNode('text',{x:L-6,y:yy+3,'text-anchor':'end',fill:C.muted,'font-size':font},(opts.axisFormat||compact)(v)))}
+ if(Number.isInteger(opts.selected)&&opts.selected>=0&&opts.selected<length){svg.append(svgNode('rect',{x:x(opts.selected)-dx/2,y:T,width:dx,height:ph,fill:'#71879a','fill-opacity':'.09',rx:4}),svgNode('line',{x1:x(opts.selected),y1:T,x2:x(opts.selected),y2:T+ph,stroke:'#acb8c3','stroke-dasharray':'3 4'}))}
+ if(threshold){svg.append(svgNode('line',{x1:L,y1:y(threshold.value),x2:W-R,y2:y(threshold.value),stroke:C.norm,'stroke-width':1.5,'stroke-dasharray':'5 4'}));if(threshold.label)svg.append(svgNode('text',{x:W-R-5,y:y(threshold.value)-6,'text-anchor':'end',fill:C.norm,'font-weight':650,'font-size':font},threshold.label))}
+ function finish(){labels.forEach((label,i)=>{const selected=i===opts.selected;if(label)svg.append(svgNode('text',{x:x(i),y:H-13,'text-anchor':'middle','font-size':desktop?13:10,'font-weight':selected?700:400,fill:selected?C.text:C.muted},label));if(opts.onSelect){const hit=svgNode('rect',{x:L+dx*i,y:0,width:dx,height:H,fill:'#fff','fill-opacity':0,'pointer-events':'all',class:'smb-analytics-hit',role:'button',tabindex:0,'aria-label':opts.accessibleLabels?.[i]||label||String(i+1)});if(Number.isInteger(opts.selected))hit.setAttribute('aria-pressed',String(selected));const pick=()=>opts.onSelect(i);hit.addEventListener('click',pick);hit.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick()}});svg.append(hit)}});return svg}
+ return {svg,x,y,dx,desktop,font,finish};
+}
+function line(opts){
+ const max=Math.max(1,...opts.series.flatMap(s=>s.values.map(value).filter(v=>v!==null)),opts.threshold?.value||0);
+ const p=makePlot(opts,max),{svg,x,y}=p;
+ for(const s of opts.series){const color=s.color||C.green,arr=s.values;
+  for(let i=1;i<arr.length;i++){const a=value(arr[i-1]),b=value(arr[i]);if(a===null||b===null)continue;const path=svgNode('line',{x1:x(i-1),y1:y(a),x2:x(i),y2:y(b),stroke:color,'stroke-width':2.25,'stroke-linecap':'round'});if(arr[i-1]?.partial||arr[i]?.partial)path.setAttribute('stroke-dasharray','4 3');svg.append(path)}
+  arr.forEach((point,i)=>{const v=value(point);if(v===null)return;const c=point?.pointColor||color,selected=i===opts.selected,r=selected?4.3:opts.labels.length>18?2.5:3.4;const dot=svgNode('circle',{cx:x(i),cy:y(v),r,fill:point?.partial?'#fff':c,stroke:c,'stroke-width':selected?2:1.4});dot.append(svgNode('title',{},point?.description||((opts.accessibleLabels?.[i]||opts.labels[i]||String(i+1))+' · '+s.label+' — '+fmt(v))));svg.append(dot)})
+ }
+ return p.finish();
+}
+function bar(opts){
+ const max=Math.max(1,...opts.values.map(value).filter(v=>v!==null)),p=makePlot(opts,max),{svg,x,y,dx,font}=p;
+ opts.values.forEach((point,i)=>{const v=value(point);if(v===null)return;const w=Math.max(3,Math.min(dx*.58,44)),color=point?.pointColor||opts.color||C.bar,bar=svgNode('rect',{x:x(i)-w/2,y:y(v),width:w,height:Math.max(0,y(0)-y(v)),rx:3,fill:color});bar.append(svgNode('title',{},(opts.accessibleLabels?.[i]||opts.labels[i])+': '+fmt(v)));svg.append(bar,svgNode('text',{x:x(i),y:y(v)-6,'text-anchor':'middle','font-size':font,'font-weight':600,fill:C.text},fmt(v)))});
+ return p.finish();
+}
+function legend(series){const row=html('div','smb-analytics-legend');for(const item of series){const x=html('span','smb-analytics-legend-item'),d=html('i');d.style.background=item.color||C.green;x.append(d,html('span','',item.label));row.append(x)}return row}
+window.smbAnalytics=Object.freeze({colors:C,yearColor,months,compact,scale,line,bar,legend});
+})();

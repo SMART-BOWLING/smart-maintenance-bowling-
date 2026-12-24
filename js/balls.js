@@ -137,16 +137,11 @@ function returnToTable(){if(mutation||entry)return;view='table';detailId=null;se
 function chart(){
  const rows=items.filter(x=>ballStatus(x)[0]===chartStage),groups=new Map();let unknown=0;
  for(const row of rows){const w=Number(row.weight);if(!Number.isFinite(w)||w<=0){unknown++;continue}groups.set(w,(groups.get(w)||0)+1)}
- const values=[...groups].sort((a,b)=>a[0]-b[0]),tone=stages.find(s=>s[0]===chartStage)?.[2]||'stock',box=node('section','balls-chart-card');
- const head=node('div','balls-chart-header');head.append(node('span','balls-chart-title','Количество шаров'),node('strong','balls-chart-total',rows.length));box.append(head);
+ const values=[...groups].sort((a,b)=>a[0]-b[0]),tone=stages.find(s=>s[0]===chartStage)?.[2]||'stock',box=node('section','balls-chart-card smb-analytics-card');
+ const head=node('div','balls-chart-header');head.append(node('h2','smb-analytics-title','Количество шаров'),node('strong','balls-chart-total',rows.length));box.append(head);
  if(!values.length){box.append(message(rows.length?'Вес шаров не указан':'Нет шаров в этом статусе'));grid.append(box);return}
- const peak=Math.max(...values.map(x=>x[1])),step=Math.max(1,Math.ceil(peak/5)),max=Math.ceil(peak/step)*step;
- const scroll=node('div','balls-chart-scroll'),frame=node('div','balls-chart-frame');frame.style.minWidth=Math.max(0,values.length*26+34)+'px';
- const axis=node('div','balls-chart-axis'),plot=node('div','balls-chart-plot'),lines=node('div','balls-chart-lines');plot.style.gridTemplateColumns='repeat('+values.length+',minmax(0,1fr))';
- for(let k=0;k<=max;k+=step){const pos=k/max*100,tick=node('span','balls-chart-tick',k),line=node('span','balls-chart-line');tick.style.bottom=pos+'%';line.style.bottom=pos+'%';axis.append(tick);lines.append(line)}
- plot.append(lines);
- values.forEach(([w,n])=>{const col=node('button','balls-chart-column balls-chart-'+tone);col.type='button';col.setAttribute('aria-label',w+' lbs, '+n+' шаров; открыть таблицу');col.title=w+' lbs · '+n;const bar=node('span','balls-chart-bar'),count=node('span','balls-chart-count',n),weight=node('span','balls-chart-weight',w);bar.style.height=(100*n/max)+'%';bar.append(count);col.append(bar,weight);col.onclick=()=>drill(chartStage,w);plot.append(col)});
- frame.append(axis,plot);scroll.append(frame);box.append(scroll,node('div','balls-chart-caption','Вес (lbs)'));if(unknown)box.append(node('div','balls-chart-note','Вес не указан: '+unknown));grid.append(box);
+ const A=window.smbAnalytics,colors={stock:A.colors.green,play:A.colors.amber,off:A.colors.rose},plot=A.bar({labels:values.map(([w])=>String(w)),accessibleLabels:values.map(([w,n])=>w+' lbs, '+n+' шаров; открыть таблицу'),values:values.map(([,n])=>n),aria:'Количество шаров по весу',color:colors[tone]||A.colors.green,container:grid,onSelect:i=>drill(chartStage,values[i][0])});
+ const scroll=node('div','smb-analytics-bars');if(values.length>14){plot.style.minWidth=(values.length*22+56)+'px';scroll.style.overflowX='auto'}scroll.append(plot);box.append(scroll,node('div','balls-chart-caption smb-analytics-note','Вес (lbs)'));if(unknown)box.append(node('div','balls-chart-note smb-analytics-note','Вес не указан: '+unknown));grid.append(box);
 }
 const textCompare=new Intl.Collator('ru',{numeric:true,sensitivity:'base'});
 const icon=path=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">'+path+'</svg>';
