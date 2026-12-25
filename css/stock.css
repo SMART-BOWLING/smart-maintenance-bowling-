@@ -198,3 +198,17 @@ body.lane-settings-loading::after{opacity:1!important;background:var(--smb-loadi
 
 /* Scanner remains visible alongside close-search; only history is hidden. */
 .stock-page.stock-search-open #stockActions .stock-barcode-button{display:grid!important}
+
+/* Compact club inventory catalog: common header, photo left, independent operations right.
+   Read-only and single-action roles are adapted by the existing permission classes. */
+.stock-card-compact{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:10px 12px;align-items:center}
+.stock-card-compact>.stock-card-head{grid-column:1/-1;padding-bottom:10px;border-bottom:1px solid #e4e8eb}
+.stock-card-compact>.stock-preview{grid-column:1;aspect-ratio:auto;height:108px;min-width:0;width:100%;border-radius:7px}
+.stock-card-compact>.stock-preview img{object-fit:contain;object-position:center}
+.stock-card-compact>.stock-operations{grid-column:2;display:flex;flex-direction:column;align-items:stretch;justify-content:center;align-self:stretch;gap:8px;border:0;padding:0;min-width:0}
+.stock-card-compact>.stock-operations>.stock-operation{flex:0 0 auto;width:100%;min-height:44px;padding:8px 5px;font-size:13px;line-height:1.2;box-sizing:border-box}
+.stock-card-compact:has(>.stock-operations>.stock-operation.profile-action-hidden)>.stock-preview{height:94px}
+.stock-card-compact:not(:has(>.stock-operations>.stock-operation:not(.profile-action-hidden)))>.stock-preview{grid-column:1/-1;height:94px}
+.stock-card-compact .stock-image-missing{font-size:11px;padding:8px;gap:5px}
+.stock-card-compact .stock-image-missing svg{width:24px;height:24px}
+@media(max-width:350px){.stock-card-compact{gap:8px 8px;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}.stock-card-compact>.stock-operations>.stock-operation{font-size:12px;padding:8px 3px}}
