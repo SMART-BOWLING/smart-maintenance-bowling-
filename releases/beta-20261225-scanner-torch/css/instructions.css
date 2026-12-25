@@ -1,0 +1,22 @@
+#instructionsHost[hidden],#instructionsCrumbs[hidden],#instructionsActions[hidden]{display:none!important}
+.instructions-host{flex:1;min-width:0;min-height:0;overflow:auto;background:var(--background);overscroll-behavior:contain}
+.instructions-wrap{max-width:none;width:100%;margin:0;padding:16px 20px calc(20px + var(--safe-bottom));box-sizing:border-box}
+.instruction-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,400px),1fr));gap:10px;align-items:start}
+.instruction-list .parts-state{grid-column:1/-1}
+.instruction-list-card{display:flex;align-items:center;gap:10px;min-width:0;padding:12px;background:#fff;border:1px solid var(--line);border-radius:10px}
+.instruction-open{display:flex;align-items:center;gap:12px;flex:1;min-width:0;padding:0;background:transparent;border:0;text-align:left;color:var(--text);font:inherit;cursor:pointer;touch-action:manipulation}
+.instruction-open strong{min-width:0;font-size:15px;line-height:1.4;font-weight:650;overflow-wrap:anywhere}
+.instruction-book{display:grid;place-items:center;flex:0 0 42px;width:42px;height:42px;border-radius:8px;background:var(--smb-neutral-bg,#edf0f4);color:var(--smb-neutral-color,#5f6d7c)}.instruction-book svg{width:22px;height:22px}
+.instruction-row-actions{display:flex;align-items:center;gap:6px;flex:none}
+.instruction-icon{display:grid;place-items:center;flex:none;width:var(--smb-action-size,40px);height:var(--smb-action-size,40px);border:0;border-radius:var(--smb-action-radius,8px);padding:0;background:var(--smb-action-bg,#edf0f4);color:var(--smb-action-color,#5f6d7c);cursor:pointer;touch-action:manipulation}.instruction-icon svg{width:var(--smb-action-icon,22px);height:var(--smb-action-icon,22px)}
+.instruction-detail-wrap{display:grid;gap:10px;align-content:start}.instruction-step-card{background:#fff;border:1px solid var(--line);border-radius:10px;min-width:0;padding:14px;display:grid;gap:12px}
+.instruction-step-text{margin:0;color:var(--text);font-size:16px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
+.instruction-step-footer{display:flex;justify-content:space-between;align-items:center;gap:8px}.instruction-step-type{font-size:12px;color:#75808d}
+.instruction-photo{display:grid;place-items:center;position:relative;overflow:hidden;width:100%;height:clamp(240px,48vw,500px);border:0;border-radius:7px;padding:0;background:#fff;cursor:zoom-in}
+.instruction-photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:center;display:block}.instruction-photo:disabled{background:#f5f7f9;cursor:default}.instruction-photo-placeholder{color:#85909a;font-size:13px}
+.instruction-video{width:100%;max-height:560px;background:#111;border-radius:8px}.instruction-video-link{display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:8px;background:#edf1f4;color:#52616f;text-decoration:none;font-weight:600}
+.instructions-host .stock-entry-field[hidden],.instructions-host .stock-entry-photo-frame[hidden]{display:none!important}
+.instruction-textarea{display:block;width:100%;min-height:170px;resize:vertical;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:#f7f8fa;color:var(--text);font:inherit;font-size:16px;line-height:1.5;box-sizing:border-box}
+#instructionsCrumbs .eq-top-search{flex:1 1 0}#instructionsCrumbs input::-webkit-search-cancel-button{-webkit-appearance:none;display:none}
+body.instructions-loading::after{opacity:1!important;background:var(--smb-loading-tint)!important;backdrop-filter:blur(var(--smb-loading-blur))!important;-webkit-backdrop-filter:blur(var(--smb-loading-blur))!important}
+@media(max-width:650px){.instructions-wrap{padding:10px 8px calc(16px + var(--safe-bottom))}.instruction-list{grid-template-columns:1fr;gap:9px}.instruction-list-card{padding:11px;gap:7px}.instruction-open{gap:8px}.instruction-book{width:34px;height:34px;flex-basis:34px}.instruction-book svg{width:20px;height:20px}.instruction-open strong{font-size:14px}.instruction-row-actions{gap:5px}.instruction-step-card{padding:12px;gap:10px}.instruction-step-text{font-size:15px}.instruction-photo{height:clamp(225px,65vw,340px)}}
