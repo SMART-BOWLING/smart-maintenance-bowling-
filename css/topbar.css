@@ -124,3 +124,6 @@ body.manual-page .app>.topbar{display:none}
 .marker-panel .action-icon.copy-icon.copied,.eq-copy-button.copied{background:var(--smb-add-bg);color:var(--smb-add-color)}
 
 #settingsCrumbs[hidden]{display:none!important}
+
+/* Hidden actions and breadcrumb containers must not occupy header space. */
+.topbar [hidden]{display:none!important}

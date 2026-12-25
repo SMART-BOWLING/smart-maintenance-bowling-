@@ -1,5 +1,5 @@
 /* The video section matches the Manuals list and shared top bar. */
-#videoHost[hidden],#videoRefreshButton[hidden],.smb-video-error[hidden],.smb-video-area video[hidden]{display:none!important}
+#videoHost[hidden],#videoCrumbs[hidden],#videoPartsButton[hidden],#videoRefreshButton[hidden],.smb-video-error[hidden],.smb-video-area video[hidden]{display:none!important}
 .video-host{flex:1;min-width:0;min-height:0;overflow:auto;background:#fff;overscroll-behavior:contain}
 .smb-video-list{display:grid;gap:var(--smb-list-gap);background:var(--smb-list-bg);padding:var(--smb-list-pad-y) var(--smb-list-pad-x)}
 .smb-video-card{width:100%;min-width:0;min-height:var(--smb-row-height);display:flex;align-items:center;gap:var(--smb-row-inner);padding:var(--smb-row-pad-y) var(--smb-row-pad-x);border:1px solid var(--smb-card-border);border-radius:var(--smb-row-radius);background:var(--smb-card-bg);color:var(--text);text-align:left;cursor:pointer}
