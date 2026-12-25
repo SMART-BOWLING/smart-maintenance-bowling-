@@ -108,7 +108,7 @@ function equipmentChartCard(s,settings,onPart,container){
  function draw(){
   const labels=rows.map(g=>g.label.match(/^LANE (\d+)$/i)?.[1]||'НМ');
   const values=rows.map(g=>v?(g.qty>0&&!g.priced?null:{value:g.cost/100,pointColor:g.missing?'#b4956d':A.colors.green}):g.qty);
-  holder.replaceChildren(A.bar({labels,values,container,selected,selectedColor:A.colors.green,color:A.colors.green,showValues:false,axisFormat:v?(x=>'$'+fmt(x)):undefined,aria:v?'Оценочная стоимость установленных деталей по дорожкам и оборудованию':'Установленные детали по дорожкам и оборудованию',accessibleLabels:rows.map(g=>g.label+' · '+(v?estimateText(g):fmt(g.qty)+' шт.')),labelColors:rows.map(g=>v&&g.missing?'#a16d37':'#75818d'),onSelect:i=>{selected=i;settings.equipmentSelectedKey=rows[i].key;draw()}}));
+  holder.replaceChildren(A.bar({labels,values,container,selected,color:A.colors.green,showValues:false,axisFormat:v?(x=>'$'+fmt(x)):undefined,aria:v?'Оценочная стоимость установленных деталей по дорожкам и оборудованию':'Установленные детали по дорожкам и оборудованию',accessibleLabels:rows.map(g=>g.label+' · '+(v?estimateText(g):fmt(g.qty)+' шт.')),labelColors:rows.map(g=>v&&g.missing?'#a16d37':'#75818d'),onSelect:i=>{selected=i;settings.equipmentSelectedKey=rows[i].key;draw()}}));
   detail.replaceChildren(selected>=0?equipmentParts(rows[selected],onPart,!!v):node('p','smb-analytics-note','Выберите столбец, чтобы посмотреть запчасти.'));
  }
  if(rows.length){draw();c.append(holder,detail);c.append(node('p','smb-analytics-note',v?'НМ — натирочная машина. Оценка по текущим ценам. Коричневый цвет — не все цены известны.':'НМ — натирочная машина.'))}else c.append(node('div','smb-analytics-empty','Нет данных об оборудовании.'));
