@@ -33,7 +33,7 @@ let queueDB=null,queueOwner='',queueVersion=0,queueBusy=false,localJobs=[],accep
 function openQueue(){
  if(queueDB)return queueDB;queueDB=new Promise((resolve,reject)=>{
   if(!window.indexedDB){reject(Error('Браузер не поддерживает сохранение очереди фото.'));return}
-  const req=indexedDB.open('smb-notebook-pending-v1',1);
+  const req=indexedDB.open(window.smbBeta?'smb-notebook-pending-beta-v1':'smb-notebook-pending-v1',1);
   req.onupgradeneeded=()=>{const store=req.result.createObjectStore('uploads',{keyPath:'upload_id'});store.createIndex('owner','owner')};
   req.onsuccess=()=>{const db=req.result;db.onversionchange=()=>{db.close();queueDB=null};resolve(db)};req.onerror=()=>reject(req.error||Error('Не удалось открыть временное хранилище фото'));
  });queueDB.catch(()=>{queueDB=null});return queueDB;

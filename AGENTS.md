@@ -5,3 +5,7 @@ When adding or revising statistics or charts, follow [the shared analytics desig
 
 ## Interface icons
 Use consistent line-style SVG icons for all controls. Do not use emoji or Unicode characters that acquire emoji presentation on iOS.
+
+
+## Release workflow
+See [Beta release workflow](docs/beta-release-workflow.md). Do not publish feature changes to the active release without the owner pressing Publish; use beta branch and an immutable candidate.
