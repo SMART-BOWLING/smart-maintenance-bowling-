@@ -1,0 +1,1 @@
+alter table smb_private.stock_reference_prices drop constraint stock_reference_prices_bowling_center_check, add constraint stock_reference_prices_bowling_center_check check (bowling_center in ('SKYMALL','BLOCKBUSTER','LUCKY STRIKE KH'));

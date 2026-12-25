@@ -26,7 +26,7 @@ let pendingOrderPart=null,stockOrderOrigin=null,pendingOrderCreation=null,storeM
 const stockTable=center=>center==='STORE'?'store_parts_stock':'club_parts_stock';
 const stockTitle=()=>storeMode?'Магазин':'Запчасти';
 let referencePrices=null;
-const canSeePrices=center=>center==='SKYMALL'&&window.siteAccount?.()?.profile?.owner===true&&window.siteAccount?.()?.profile?.enabled===true;
+const canSeePrices=center=>['SKYMALL','BLOCKBUSTER','LUCKY STRIKE KH'].includes(center)&&window.siteAccount?.()?.profile?.owner===true&&window.siteAccount?.()?.profile?.enabled===true;
 const priceKey=value=>String(value??'').toUpperCase().replace(/[^A-Z0-9]/g,'');
 const usd=value=>'≈ $'+Number(value).toLocaleString('ru-RU',{maximumFractionDigits:2});
 async function readReferencePrices(t,center,signal){

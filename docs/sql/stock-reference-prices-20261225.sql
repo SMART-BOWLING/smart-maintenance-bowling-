@@ -1,5 +1,5 @@
 create table if not exists smb_private.stock_reference_prices (
- bowling_center text not null check (bowling_center='SKYMALL'),
+ bowling_center text not null check (bowling_center in ('SKYMALL','BLOCKBUSTER','LUCKY STRIKE KH')),
  normalized_number text not null check (length(normalized_number) between 1 and 80),
  unit_usd numeric(12,2) not null check(unit_usd>=0),
  supplier_sku text not null,
