@@ -285,3 +285,5 @@ button.stock-value-row{cursor:pointer}
 
 /* Cap club inventory on desktop; keep store and narrow widths unchanged. */
 @media(min-width:960px){body[data-profile-page="stock"] #stockHost .stock-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+.stock-equipment-selection{margin-top:10px}.stock-equipment-selection .stock-equipment-detail{border-top:1px solid #e1e5e9;padding-top:10px}.stock-equipment-detail .stock-value-subtitle{margin:0 0 8px}.stock-equipment-detail .smb-analytics-kpis{margin-bottom:12px}.stock-equipment-plot{margin-top:12px}

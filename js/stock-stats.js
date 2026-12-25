@@ -19,6 +19,21 @@ function estimatedCost(label,qty,prices){
 }
 const combine=(rows)=>rows.reduce((s,r)=>({cost:s.cost+r.cost,priced:s.priced+r.priced,missing:s.missing+r.missing,analog:s.analog+r.analog}),{cost:0,priced:0,missing:0,analog:0});
 function estimateText(row){return row.priced?money(row.cost)+(row.missing?' + ?':''):row.missing?'Нет цены':money(0)}
+function orderedEquipment(groups,equipment=[]){
+ const configured=(equipment||[]).map(e=>destination({equipment_id:typeof e==='string'?e:e.equipment_id},false));
+ const configuredKeys=new Set(configured.filter(e=>!e.missing).map(e=>e.key));
+ const isInstalled=g=>configuredKeys.has(g.key)||/^(?:LANE \d+(?:-\d+)?|Ball Return \d+(?:-\d+)?|Ball Lift \d+(?:-\d+)?|натирочная машина)$/i.test(g.label);
+ const installed=groups.filter(isInstalled),other=groups.filter(g=>!isInstalled(g)),map=new Map(installed.map(g=>[g.key,g]));
+ const laneNo=g=>Number(g.label.match(/^LANE (\d+)$/i)?.[1]||0);
+ const count=Math.min(200,Math.max(0,...configured.map(laneNo),...installed.map(laneNo)));
+ const blank=label=>({...destination({equipment_id:label},false),qty:0,count:0,parts:[],cost:0,priced:0,missing:0,analog:0});
+ const main=Array.from({length:count},(_,i)=>map.get('equipment:lane '+(i+1))||blank('LANE '+(i+1)));
+ // Always show the club's lane machine at the end, even with no recorded расход.
+ const machineKey='equipment:натирочная машина';
+ if(count||configuredKeys.has(machineKey)||map.has(machineKey))main.push(map.get(machineKey)||blank('Натирочная машина'));
+ const mainKeys=new Set(main.map(g=>g.key)),extra=installed.filter(g=>!mainKeys.has(g.key)).sort((a,b)=>a.label.localeCompare(b.label,'ru',{numeric:true}));
+ return {main,extra,installed,other};
+}
 function aggregate(items,ledger,year='all',month='all',now=key(new Date()),{store=false,prices=null,equipment=[]}={}){
  const stock=new Map(items.map(r=>[r.part_id,r])),known=items.filter(r=>number(r.stock_quantity)!=null),inStock=known.filter(r=>number(r.stock_quantity)>0),empty=known.filter(r=>number(r.stock_quantity)<=0),total=inStock.reduce((n,r)=>n+number(r.stock_quantity),0),unknown=items.length-known.length;
  const valid=ledger.map(r=>({...r,day:key(r.occurred_at),qty:number(r.quantity)})).filter(r=>r.day&&r.day<=now&&r.qty!=null&&r.qty>0),start=valid.map(r=>r.day).sort()[0]||null;
@@ -33,16 +48,13 @@ function aggregate(items,ledger,year='all',month='all',now=key(new Date()),{stor
  if(prices){
   const values=inStock.map(r=>({id:r.part_id,label:r.part_number,remaining:number(r.stock_quantity),...estimatedCost(r.part_number,number(r.stock_quantity),prices)}));
   for(const g of breakdown){g.parts=g.parts.map(p=>({...p,...estimatedCost(p.label,p.qty,prices)}));Object.assign(g,combine(g.parts))}
-  const stockValue=combine(values),periodValue=combine(breakdown);
-  const equipmentKeys=new Set((equipment||[]).map(e=>destination({equipment_id:typeof e==='string'?e:e.equipment_id},false).key));
-  const isInstalled=g=>equipmentKeys.has(g.key)||/^(?:LANE \d+(?:-\d+)?|Ball Return \d+(?:-\d+)?|Ball Lift \d+(?:-\d+)?|натирочная машина)$/i.test(g.label);
-  const installed=breakdown.filter(isInstalled),other=breakdown.filter(g=>!isInstalled(g)),installedValue=combine(installed),otherValue=combine(other);
+  const stockValue=combine(values),periodValue=combine(breakdown),{installed,other}=orderedEquipment(breakdown,equipment),installedValue=combine(installed),otherValue=combine(other);
   valuation={...stockValue,periodValue,installed,other,installedValue,otherValue,values:values.sort((a,b)=>b.cost-a.cost||a.label.localeCompare(b.label,'ru',{numeric:true})),date:[...prices.values()].map(x=>x.quoted_on).filter(Boolean).sort().at(-1)||''};
  }
- return {inStock:inStock.length,empty:empty.length,total,unknown,received,taken,popular,breakdown,start,now,days,months,valuation};
+ return {inStock:inStock.length,empty:empty.length,total,unknown,received,taken,popular,breakdown,start,now,days,months,valuation,equipment:store?null:orderedEquipment(breakdown,equipment)};
 }
-function breakdownCard(groups,settings,onPart,store,takenLabel,showCost=false){
- const card=A.section(store?'Покупатели':'Расход по оборудованию');
+function breakdownCard(groups,settings,onPart,store,takenLabel,showCost=false,title=''){
+ const card=A.section(title||(store?'Покупатели':'Расход по оборудованию'));
  if(!groups.length){card.append(node('div','smb-analytics-empty',store?'Нет продаж за выбранный период.':'Нет расхода за выбранный период.'));return card}
  const t=node('table','smb-analytics-table-common stock-stats-breakdown'+(showCost?' stock-cost-mode':'')),head=node('thead'),h=node('tr');[store?'Покупатель':'Оборудование',store?'Продаж':'Операций',takenLabel+', шт.',...(showCost?['Оценка, $']:[])].forEach(v=>h.append(node('th','',v)));head.append(h);t.append(head);
  const body=node('tbody'),rows=[];
@@ -75,12 +87,28 @@ function stockValuationCard(s,onPart){
  c.append(node('p','smb-analytics-note','Bowling Vision'+(v.date?' · '+v.date.split('-').reverse().join('.'):'')+'. Текущие оценочные цены за штуку, без доставки. Неизвестные цены не включены.'));
  return c
 }
-function equipmentValuationCard(s){
- const v=s.valuation,c=A.section('Стоимость установленных запчастей'),p=v.installedValue;
- c.append(A.metrics([A.metric('Оценка за период',estimateText(p),fmt(p.priced)+' из '+fmt(p.priced+p.missing)+' шт. оценены'),A.metric('Без цены',fmt(p.missing)+' шт.',p.analog?'По аналогам: '+fmt(p.analog)+' шт.':'')]));
- const g=v.installed.slice().sort((a,b)=>b.cost-a.cost||a.label.localeCompare(b.label,'ru',{numeric:true}));
- if(g.length)c.append(valueBars(g));else c.append(node('div','smb-analytics-empty','Нет установленных запчастей за выбранный период.'));
- c.append(node('p','smb-analytics-note','Запчасти, взятые на оборудование. Оценка по актуальным ценам, не фактическая стоимость закупки.'));
+function equipmentParts(g,onPart,showCost){
+ const detail=node('div','stock-equipment-detail');detail.append(node('h3','stock-value-subtitle',g.label));
+ const info=[A.metric('Установлено',fmt(g.qty)+' шт.',fmt(g.count)+' операций')];
+ if(showCost)info.push(A.metric('Стоимость',estimateText(g),g.missing?'Без цены: '+fmt(g.missing)+' шт.':''));
+ detail.append(A.metrics(info));
+ if(!g.parts.length){detail.append(node('div','smb-analytics-empty','Нет установленных запчастей за выбранный период.'));return detail}
+ const t=node('table','smb-analytics-table-common stock-stats-group-parts'),thead=node('thead'),head=node('tr');
+ ['Запчасть','Установлено, шт.',...(showCost?['Оценка, $']:[])].forEach(x=>head.append(node('th','',x)));thead.append(head);t.append(thead);const body=node('tbody');
+ for(const p of g.parts){const row=node('tr'),name=node('th','stock-stats-part-cell');name.scope='row';if(onPart&&p.id){const link=node('button','stock-stats-part-link',p.label);link.type='button';link.onclick=()=>onPart(p);name.append(link)}else name.textContent=p.label;row.append(name,node('td','',fmt(p.qty)));if(showCost)row.append(node('td','stock-cost-value',estimateText(p)));body.append(row)}t.append(body);detail.append(t);return detail
+}
+function equipmentChartCard(s,settings,onPart,container){
+ const v=s.valuation,c=A.section(v?'Стоимость установленных запчастей':'Установленные запчасти по оборудованию'),rows=s.equipment.main;
+ if(v){const p=v.installedValue;c.append(A.metrics([A.metric('Оценка за период',estimateText(p),fmt(p.priced)+' из '+fmt(p.priced+p.missing)+' шт. оценены'),A.metric('Без цены',fmt(p.missing)+' шт.',p.analog?'По аналогам: '+fmt(p.analog)+' шт.':'')]))}
+ const holder=node('div','smb-analytics-popularity-plot stock-equipment-plot'),detail=node('div','stock-equipment-selection');detail.setAttribute('aria-live','polite');
+ let selected=rows.findIndex(g=>g.key===settings.equipmentSelectedKey);
+ function draw(){
+  const labels=rows.map(g=>g.label.match(/^LANE (\d+)$/i)?.[1]||'НМ');
+  const values=rows.map(g=>v?(g.qty>0&&!g.priced?null:{value:g.cost/100,pointColor:g.missing?'#b4956d':A.colors.green}):g.qty);
+  holder.replaceChildren(A.bar({labels,values,container,selected,selectedColor:A.colors.green,color:A.colors.green,showValues:false,axisFormat:v?(x=>'$'+fmt(x)):undefined,aria:v?'Оценочная стоимость установленных деталей по дорожкам и оборудованию':'Установленные детали по дорожкам и оборудованию',accessibleLabels:rows.map(g=>g.label+' · '+(v?estimateText(g):fmt(g.qty)+' шт.')),labelColors:rows.map(g=>v&&g.missing?'#a16d37':'#75818d'),onSelect:i=>{selected=i;settings.equipmentSelectedKey=rows[i].key;draw()}}));
+  detail.replaceChildren(selected>=0?equipmentParts(rows[selected],onPart,!!v):node('p','smb-analytics-note','Выберите столбец, чтобы посмотреть запчасти.'));
+ }
+ if(rows.length){draw();c.append(holder,detail);c.append(node('p','smb-analytics-note',v?'НМ — натирочная машина. Оценка по текущим ценам. Коричневый цвет — не все цены известны.':'НМ — натирочная машина.'))}else c.append(node('div','smb-analytics-empty','Нет данных об оборудовании.'));
  return c
 }
 function otherValuationCard(s){
@@ -104,10 +132,11 @@ function render(container,items,ledger,settings,onChange,onPart,{store=false,pri
  else {title=chartLabel+' запчастей по дням';const n=new Date(Date.UTC(Number(year),Number(month),0)).getUTCDate();labels=Array.from({length:n},(_,i)=>i===0||(i+1)%5===0||i===n-1?String(i+1):'');access=labels.map((_,i)=>mm(i+1)+'.'+month+'.'+year);series=[{label:takenLabel,color:A.yearColor(year),values:labels.map((_,i)=>{const k=year+'-'+month+'-'+mm(i+1);return !s.start||k<s.start||k>s.now?null:s.days.get(k)||0})}]}
  const any=series.some(x=>x.values.some(v=>v!=null));const chart=any?A.line({labels,series,container,accessibleLabels:access,aria:title,onSelect:choose,selectLabel}):node('div','smb-analytics-empty','Нет данных за выбранный период');
  container.append(A.chartCard({title,controls:A.yearChoices(years,year,setYear),chart,note:series.some(x=>x.values.some(v=>v?.partial))?A.partialNote:undefined}));
- if(s.valuation){container.append(equipmentValuationCard(s));if(s.valuation.other.length)container.append(otherValuationCard(s))}
- container.append(breakdownCard(s.breakdown,settings,onPart,store,takenLabel,!!s.valuation));
+ if(store)container.append(breakdownCard(s.breakdown,settings,onPart,true,takenLabel,false));
+ else{container.append(equipmentChartCard(s,settings,onPart,container));if(s.equipment.extra.length)container.append(breakdownCard(s.equipment.extra,settings,onPart,false,'Установлено',!!s.valuation,'Прочее оборудование'));}
+
  const rank=A.section(store?'Продажи по запчастям':'Расход по запчастям');if(!s.popular.length)rank.append(node('div','smb-analytics-empty',store?'Нет продаж за выбранный период.':'Нет расхода за выбранный период.'));else{const t=node('table','smb-analytics-table-common stock-stats-popular'),thead=node('thead'),h=node('tr');['Запчасть',takenLabel+', шт.','Остаток'].forEach(v=>h.append(node('th','',v)));thead.append(h);t.append(thead);const body=node('tbody');for(const r of s.popular){const tr=node('tr');const th=node('th');th.scope='row';if(onPart&&r.id){const link=node('button','stock-stats-part-link',r.label);link.type='button';link.setAttribute('aria-label','Открыть запчасть '+r.label);link.onclick=()=>onPart(r);th.className='stock-stats-part-cell';th.append(link)}else th.textContent=r.label;tr.append(th,node('td','smb-analytics-total',fmt(r.qty)),node('td',r.remaining!=null&&r.remaining<=0?'smb-analytics-down':'',fmt(r.remaining)));body.append(tr)}t.append(body);rank.append(t)}
- container.append(rank);
+ container.append(rank);if(!store&&s.valuation?.other.length)container.append(otherValuationCard(s));
 }
 window.smbStockStats={aggregate,render};
 })();
