@@ -181,7 +181,7 @@ async function loadStockStats(){
  st.loading=true;st.error='';matte(true);renderStockStats();
  const timer=setTimeout(()=>{if(!current())return;aborter?.abort();st.loading=false;st.error='Сервер долго не отвечает. Нажмите обновить.';matte(false);renderStockStats()},25000);
  try{const t=await document.getElementById('gameFrame').contentWindow.gameManualToken();if(!t)throw Error('Войдите в аккаунт заново.');if(!current())return;
- const [inventory,ledger]=await Promise.all([fetchRows(t,stockTable(center),{select:'part_id,part_number,bowling_center,stock_quantity',bowling_center:'eq.'+center,order:'part_number.asc,part_id.asc'},signal),fetchRows(t,'part_operations',{select:'operation_id,occurred_at,part_id,bowling_center,operation_type,quantity',bowling_center:'eq.'+center,order:'occurred_at.asc,operation_id.asc'},signal)]);
+ const [inventory,ledger]=await Promise.all([fetchRows(t,stockTable(center),{select:'part_id,part_number,bowling_center,stock_quantity',bowling_center:'eq.'+center,order:'part_number.asc,part_id.asc'},signal),fetchRows(t,'part_operations',{select:'operation_id,occurred_at,part_id,bowling_center,operation_type,quantity,equipment_id'+(center==='STORE'?',buyer':''),bowling_center:'eq.'+center,order:'occurred_at.asc,operation_id.asc'},signal)]);
  if(!current())return;st.inventory=inventory.filter(r=>r.bowling_center===center&&r.part_number);st.ledger=ledger.filter(r=>r.bowling_center===center)
  }catch(e){if(current())st.error=e.message||'Не удалось загрузить операции'}finally{clearTimeout(timer);if(current()){st.loading=false;matte(false);renderStockStats()}}
 }

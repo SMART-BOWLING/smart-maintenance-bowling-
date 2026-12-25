@@ -243,3 +243,12 @@ body.lane-settings-loading::after{opacity:1!important;background:var(--smb-loadi
 /* Keep all six store actions visible on narrow phones without changing other pages. */
 @media(max-width:390px){.topbar #stockActions.stock-store-actions:has(>button:nth-child(6)){--smb-action-size:32px;--smb-action-gap:3px;--smb-action-icon:19px}.stock-page .topbar:has(#stockActions.stock-store-actions>button:nth-child(6)) #stockCrumbs .eq-crumb-root{font-size:14px}}
 @media(max-width:340px){.stock-page .topbar:has(#stockActions.stock-store-actions>button:nth-child(6)) #menuButton{width:40px;flex-basis:40px}.topbar #stockActions.stock-store-actions:has(>button:nth-child(6)){--smb-action-size:30px;--smb-action-icon:18px}}
+
+/* Buyer/equipment rows expand in place with independently clickable parts. */
+.stock-stats-breakdown th:first-child{width:48%}
+.stock-stats-breakdown th.stock-stats-part-cell,.stock-stats-group-parts th.stock-stats-part-cell{padding:0}
+.stock-stats-group-link{appearance:none;width:100%;min-height:40px;display:flex;align-items:center;justify-content:space-between;gap:5px;padding:10px 8px;background:transparent;border:0;color:inherit;font:inherit;cursor:pointer;text-align:left}
+.stock-group-label{min-width:0;overflow-wrap:anywhere}.stock-group-chevron{flex:none;display:grid;place-items:center;color:#738293}.stock-group-open .stock-group-chevron{transform:rotate(90deg)}
+.stock-stats-breakdown-detail[hidden]{display:none!important}.stock-stats-breakdown .stock-stats-breakdown-cell{padding:8px;background:#f6f7f8}
+.stock-stats-group-parts{width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0;border:1px solid var(--analytics-grid);border-radius:6px;overflow:hidden;background:white}
+.stock-stats-group-parts th:first-child{width:70%}.stock-stats-group-parts td{color:var(--analytics-green);font-weight:650}.stock-stats-group-parts th,.stock-stats-group-parts td{font-size:inherit}.stock-stats-group-parts tbody th{background:#fff}
