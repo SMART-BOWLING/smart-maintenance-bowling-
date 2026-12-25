@@ -230,3 +230,8 @@ body.lane-settings-loading::after{opacity:1!important;background:var(--smb-loadi
 .stock-export-progress,.stock-export-error{font-size:13px;color:#687580;margin:0;line-height:1.4}
 .stock-export-error{color:#a95d65}.stock-export-download{display:flex;align-items:center;justify-content:center;box-sizing:border-box;text-decoration:none}
 @media(max-width:650px){.stock-export-wrap{padding:10px 8px calc(16px + var(--safe-bottom))}}
+
+/* Compact stock report uses the shared analytics card/filter/chart layout. */
+.stock-stats-wrap{width:100%;padding:16px 20px calc(20px + var(--safe-bottom));box-sizing:border-box;display:grid;gap:12px;align-content:start}
+.stock-stats-popular th:first-child{width:44%}
+@media(max-width:650px){.stock-stats-wrap{padding:10px 8px calc(16px + var(--safe-bottom));gap:10px}}

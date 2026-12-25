@@ -24,3 +24,6 @@ Use `smbAnalytics.ranking` for popularity and utilization distributions. Both bi
 
 
 Lane FPE uses the same global year/month filters, KPI grid, year colors, comparison table and per-lane vertical chart. The 1,500 norm stays on FPE charts; the ratio is weighted (sum of matched frames / sum of matched errors), not an average of monthly ratios. Missing daily frames or lane breakdowns are never invented; zero errors produces no finite ratio. Selecting a lane exposes its error-history link for the selected period, and error types are combined from the preserved per-month breakdowns.
+
+
+Stock analytics uses the shared year/month filter and line plot, current inventory KPIs, receipt/usage totals from documented operations, and a compact list of the ten most consumed items with current remaining quantity. Stocktaking adjustments are excluded from usage/receipt. The current stock is independent of the selected historical period. Separate `stock.analytics` permission controls report visibility.
