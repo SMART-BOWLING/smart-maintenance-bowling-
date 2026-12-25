@@ -2,10 +2,11 @@
 (()=>{
 'use strict';
 const BASE="https://gntmfiuqvjyfhgjrqxim.supabase.co",KEY="sb_publishable_KQoT4zIA2JnrmUBaCJ15Qw_teZx82cd";
-const host=document.getElementById('videoHost'),refresh=document.getElementById('videoRefreshButton');
+const host=document.getElementById('videoHost'),refresh=document.getElementById('videoRefreshButton'),crumbs=document.getElementById('videoCrumbs'),partsButton=document.getElementById('videoPartsButton');
 const node=(tag,cls,text)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(text!==undefined)el.textContent=String(text);return el};
 const glyph='<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/></svg>',closeGlyph='<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m6 6 12 12M18 6 6 18"/></svg>';
-let visible=false,identity='',requestId=0,aborter=null,viewer=null;
+let visible=false,identity='',requestId=0,aborter=null,viewer=null,navSignature='';
+function header(){const canManual=!!window.siteManualLibraryParent?.(),canParts=!!window.siteManualGroupAllowed?.('parts'),signature=String(canManual)+'|'+String(canParts);if(navSignature===signature&&crumbs.children.length)return;navSignature=signature;crumbs.replaceChildren();const root=node(canManual?'button':'span','eq-crumb-link','Мануалы');if(canManual){root.type='button';root.onclick=()=>window.siteOpenManualGroupPage?.('manuals')}const current=node('span','eq-crumb-current','Видеомануалы');current.setAttribute('aria-current','page');crumbs.append(root,node('span','eq-crumb-sep','›'),current);partsButton.hidden=!visible||canManual||!canParts;partsButton.onclick=()=>window.siteOpenManualGroupPage?.('parts')}
 function httpsUrl(value){try{const url=new URL(String(value));return url.protocol==='https:'?url.href:null}catch{return null}}
 function message(title,detail){const box=node('div','parts-state');box.append(node('strong','',title));if(detail)box.append(node('p','',detail));return box}
 function closeViewer(){
@@ -49,8 +50,8 @@ async function load(){
 }
 function reset(){cancel();closeViewer();refresh.disabled=true;host.replaceChildren()}
 function sync(account,auth,isVisible){
- if(!isVisible){if(visible){visible=false;identity='';reset()}return}
- visible=true;
+ if(!isVisible){partsButton.hidden=true;if(visible){visible=false;identity='';reset();navSignature='';crumbs.replaceChildren()}return}
+ visible=true;header();
  if(!auth||auth.checking){if(identity!=='checking'){identity='checking';reset();host.replaceChildren();matte(true)}return}
  if(!account?.login){if(identity!=='signed-out'){identity='signed-out';reset();const box=message('Войдите в аккаунт','Для просмотра видео требуется вход.');const b=node('button','eq-button','Перейти в настройки');b.type='button';b.onclick=()=>{location.hash='settings'};box.append(b);host.replaceChildren(box)}return}
  const next=String(account.login);if(identity===next)return;identity=next;reset();load();

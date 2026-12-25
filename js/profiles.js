@@ -94,7 +94,7 @@ function sync(a,auth,active){const wasLogged=!!account?.login;account=a;if(!$("p
  if(recovery&&a?.login&&!autoLogout){autoLogout=true;if(personalSession)logoutPersonal();else frame.contentWindow.gameLogout();setMode("reset");return}
  if(!a?.login&&auth&&!auth.busy&&!auth.checking&&location.hash!=="#settings"){location.hash="settings";return}
  if(dialog&&(staffMode?(!a?.login||staffDialogSignature!==staffSignature(a)):(!a?.profile?.owner||!a.profile.enabled)))closeAdmin();
- for(const [page,id] of Object.entries(menu))$(id)?.classList.toggle("profile-hidden",!a?.login||!!a?.profile&&!(pageAllowed(a,page)||(page==="tasks"&&(pageAllowed(a,"all-tasks")||pageAllowed(a,"instructions")))||(page==="manuals"&&pageAllowed(a,"parts"))));
+ for(const [page,id] of Object.entries(menu))$(id)?.classList.toggle("profile-hidden",!a?.login||!!a?.profile&&!(pageAllowed(a,page)||(page==="tasks"&&(pageAllowed(a,"all-tasks")||pageAllowed(a,"instructions")))||(page==="manuals"&&(pageAllowed(a,"parts")||pageAllowed(a,"videos")))));
  const s=JSON.stringify([a?.login,a?.profile,a?.active,location.hash]);if(s!==signature){signature=s;document.body.classList.toggle("profile-restricted",!!a?.profile&&!a.profile.owner);document.body.dataset.profilePermissions=(a?.profile?.permissions||[]).join(" ");document.body.dataset.profilePage=location.hash.slice(1);scheduleControlUpdate();}
 }
 

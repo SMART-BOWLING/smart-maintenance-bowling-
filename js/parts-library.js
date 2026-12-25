@@ -4,6 +4,7 @@
 const BASE="https://gntmfiuqvjyfhgjrqxim.supabase.co",KEY="sb_publishable_KQoT4zIA2JnrmUBaCJ15Qw_teZx82cd";
 const host=document.getElementById('partsHost'),crumbs=document.getElementById('partsCrumbs'),actions=document.getElementById('partsActions');
 const icons={
+ video:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/>',
  copy:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
  check:'<path d="m5 12 4 4L19 6"/>',
  scheme:'<rect x="3" y="3" width="7" height="6" rx="1"/><rect x="14" y="3" width="7" height="6" rx="1"/><rect x="8.5" y="15" width="7" height="6" rx="1"/><path d="M6.5 9v3h11V9M12 12v3"/>',
@@ -49,7 +50,7 @@ function header(loading=false,enabled=true){
  else{if(enabled){const back=window.siteManualLibraryParent?.()?node('button','eq-crumb-link','Мануалы'):node('span','eq-crumb-link','Мануалы');if(back.tagName==='BUTTON'){back.type='button';back.onclick=()=>window.siteReturnToManualsFromParts?.()}crumbs.append(back,node('span','eq-crumb-sep','›'))}const title=node('span',enabled?'eq-crumb-current':'eq-crumb-root','Библиотека запчастей');title.setAttribute('aria-current','page');crumbs.append(title)}
  if(!enabled)return;
  const searchButton=button(searchOpen?'Закрыть поиск':'Поиск запчасти',searchOpen?'close':'search',()=>toggleSearch(!searchOpen));searchButton.setAttribute('aria-expanded',String(searchOpen));searchButton.disabled=loading;
- const refresh=button('Обновить','refresh',load,'smb-header-action eq-tone-refresh');refresh.disabled=loading;actions.append(searchButton,refresh);
+ const refresh=button('Обновить','refresh',load,'smb-header-action eq-tone-refresh');refresh.disabled=loading;actions.append(searchButton);if(!searchOpen&&!window.siteManualLibraryParent?.()&&window.siteManualGroupAllowed?.('videos')){const video=button('Видеомануалы','video',()=>window.siteOpenManualGroupPage?.('videos'),'smb-header-action eq-tone-history');video.disabled=loading;actions.append(video)}actions.append(refresh);
 }
 function toggleSearch(on){searchOpen=on;if(!on)query='';header();draw();if(on)crumbs.querySelector('input')?.focus()}
 function matte(on){document.body.classList.toggle('parts-loading',Boolean(on))}
