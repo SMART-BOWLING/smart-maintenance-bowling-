@@ -296,3 +296,5 @@ button.stock-value-row{cursor:pointer}
 @media(max-width:650px){.stock-share-mode th:first-child{width:43%}.stock-share-mode .stock-stats-group-link{grid-template-columns:minmax(0,1fr) 42px 12px;gap:3px;min-height:44px}.stock-group-share-label{font-size:10px}.stock-share-mode .stock-group-label{font-size:11px}}
 
 .stock-value-amounts{display:flex;align-items:baseline;justify-content:flex-end;gap:12px;flex-wrap:wrap;text-align:right;min-width:0}.stock-value-quantity{color:#75818d;font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}.stock-value-amounts .stock-cost-value{white-space:nowrap}@media(max-width:460px){.stock-value-amounts{flex-direction:column;align-items:flex-end;gap:2px}.stock-value-quantity{font-size:11px}}
+
+.stock-equipment-filter{max-width:340px;margin:0 0 10px}.stock-equipment-summary:not(:empty){margin-top:8px}.stock-equipment-selection:empty,.stock-equipment-summary:empty{display:none}@media(max-width:650px){.stock-equipment-filter{max-width:none;width:100%;box-sizing:border-box}}
