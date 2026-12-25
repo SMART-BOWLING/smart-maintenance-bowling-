@@ -282,3 +282,6 @@ button.stock-value-row{cursor:pointer}
 .stock-card-head:has(>.stock-price-badge){gap:6px}
 @media(max-width:400px){.stock-card-head>.stock-price-badge{font-size:12px;padding:5px 6px}.stock-card-head:has(>.stock-price-badge){gap:5px}.stock-card-head:has(>.stock-price-badge) .stock-number{font-size:15px}}
 @media(max-width:340px){.stock-card-head:has(>.stock-price-badge){gap:4px}.stock-card-head>.stock-price-badge{padding:4px 5px;font-size:11px;min-width:0}.stock-card-head:has(>.stock-price-badge) .stock-number{font-size:14px}}
+
+/* Cap club inventory on desktop; keep store and narrow widths unchanged. */
+@media(min-width:960px){body[data-profile-page="stock"] #stockHost .stock-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
