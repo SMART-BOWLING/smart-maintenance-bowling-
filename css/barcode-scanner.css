@@ -20,3 +20,7 @@
 .barcode-scanner-button:disabled{opacity:.5;cursor:default}.barcode-scanner-dialog [hidden]{display:none!important}
 
 .barcode-scanner-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:center;display:block;background:#15212a}
+
+.barcode-scanner-head-actions{display:flex;align-items:center;gap:8px;flex:none}
+.barcode-scanner-torch[aria-pressed="true"]{background:var(--smb-positive-bg,#e1ede6);color:var(--smb-positive-color,#497963)}
+.barcode-scanner-torch:disabled{cursor:wait;opacity:.72}
