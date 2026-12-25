@@ -62,15 +62,7 @@ function breakdownCard(groups,settings,onPart,store,takenLabel,showCost=false,ti
  function syncExpanded(){for(const entry of rows){const open=entry.key===settings.expandedGroup;entry.detail.hidden=!open;entry.button.setAttribute('aria-expanded',String(open));entry.button.classList.toggle('stock-group-open',open)}}
  for(const [i,g] of groups.entries()){
   const row=node('tr'),th=node('th','stock-stats-part-cell'),button=node('button','stock-stats-group-link');th.scope='row';button.type='button';button.append(node('span','stock-group-label',g.label));if(showShare){
-   const share=shares[i],track=node('span','stock-group-share-track');
-   track.setAttribute('aria-hidden','true');const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 100 40');svg.setAttribute('preserveAspectRatio','none');
-   const dot=point=>6+Math.max(0,Math.min(100,point))*0.88;
-   if(share!=null){
-    const x=dot(share),prev=i>0&&shares[i-1]!=null?dot(shares[i-1]):null,next=i+1<shares.length&&shares[i+1]!=null?dot(shares[i+1]):null;
-    const path=document.createElementNS('http://www.w3.org/2000/svg','path');path.setAttribute('d',(prev==null?'M '+x+' 20':'M '+((prev+x)/2)+' 0 L '+x+' 20')+(next==null?'':' L '+((next+x)/2)+' 40'));path.setAttribute('fill','none');path.setAttribute('stroke','#688f82');path.setAttribute('stroke-width','2');path.setAttribute('vector-effect','non-scaling-stroke');svg.append(path);
-    const mark=document.createElementNS('http://www.w3.org/2000/svg','circle');mark.setAttribute('cx',String(x));mark.setAttribute('cy','20');mark.setAttribute('r','2.2');mark.setAttribute('fill',g.missing&&showCost?'#b4956d':'#688f82');svg.append(mark);
-   }
-   track.append(svg);const label=node('span','stock-group-share-label',share==null?'—':(share>0&&share<0.1?'<0,1':share.toLocaleString('ru-RU',{maximumFractionDigits:1}))+'%');label.title=(showCost?'Доля известной стоимости':'Доля установленных запчастей')+(share==null?' · цена неизвестна':'');button.append(track,label);
+   const share=shares[i];const label=node('span','stock-group-share-label',share==null?'—':(share>0&&share<0.1?'<0,1':share.toLocaleString('ru-RU',{maximumFractionDigits:1}))+'%');label.title=(showCost?'Доля известной стоимости':'Доля установленных запчастей')+(share==null?' · цена неизвестна':'');button.append(label);
   }const arrow=node('span','stock-group-chevron');arrow.setAttribute('aria-hidden','true');arrow.innerHTML='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>';button.append(arrow);th.append(button);
   row.append(th,node('td','',fmt(g.count)),node('td','smb-analytics-total',fmt(g.qty)));if(showCost){const cost=node('td','stock-cost-value',estimateText(g));if(g.missing)cost.title='Без цены: '+fmt(g.missing)+' шт.';row.append(cost)}
   const detail=node('tr','stock-stats-breakdown-detail'),cell=node('td','stock-stats-breakdown-cell');cell.colSpan=showCost?4:3;
