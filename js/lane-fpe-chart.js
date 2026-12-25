@@ -48,7 +48,7 @@ function render(container,frames,errors,settings,onChange){
  {label:'Ошибки',value:groups[0].records[i]?.errors,color:A.colors.rose},
  {label:'На ошибку',value:groups[0].records[i]?.ratio,color:groups[0].pointColors?.[i]||groups[0].color,partial:groups[0].records[i]?.partial}
  ]:groups.map(g=>{const v=g.records[i];return {label:g.label,value:v?.ratio??v?.errors,formatted:fmt(v?.ratio)+' / '+fmt(v?.errors)+' ош.',color:g.color,partial:v?.partial}});
- const chart=!labels.length?node('div','smb-analytics-empty',lookup[year+'-'+month]?.archive?'Доступен только месячный итог.':'Нет ежедневных данных за этот месяц.'):A.line({labels,accessibleLabels:access,series,container,aria:title,minUpper:NORM+500,threshold:{value:NORM,label:'Норма 1 500',color:'#b14657'},tooltipRows,onSelect:choose,selectLabel:allM?'Показать месяц':'Показать год'});
+ const chart=!labels.length?node('div','smb-analytics-empty',lookup[year+'-'+month]?.archive?'Доступен только месячный итог.':'Нет ежедневных данных за этот месяц.'):A.line({labels,accessibleLabels:access,series,container,aria:title,minUpper:NORM+500,threshold:{value:NORM,color:'#b14657'},tooltipRows,onSelect:choose,selectLabel:allM?'Показать месяц':'Показать год'});
  container.append(A.chartCard({title,controls:A.yearChoices(list,year,setYear),chart,note:series.some(x=>x.values.some(v=>v?.partial))?A.partialNote:undefined}));
  const tableCard=A.section(allY?'Показатели по годам':allM?'Показатели по месяцам':'Показатели за месяц'),table=node('table','smb-analytics-table-common'),head=node('thead'),hr=node('tr');
  for(const label of [allY?'Год':'Месяц','Ошибки','На ошибку'])hr.append(node('th','',label));head.append(hr);table.append(head);const body=node('tbody');
