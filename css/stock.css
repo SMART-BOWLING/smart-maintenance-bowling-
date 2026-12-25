@@ -294,3 +294,5 @@ button.stock-value-row{cursor:pointer}
 .stock-share-mode .stock-stats-group-link{display:grid;grid-template-columns:minmax(0,1fr) 55px 16px;align-items:center;gap:6px;position:relative;min-height:42px;padding-top:0;padding-bottom:0}
 .stock-group-share-label{font-variant-numeric:tabular-nums;text-align:right;color:#47745f;font-weight:600;white-space:nowrap;font-size:12px}
 @media(max-width:650px){.stock-share-mode th:first-child{width:43%}.stock-share-mode .stock-stats-group-link{grid-template-columns:minmax(0,1fr) 42px 12px;gap:3px;min-height:44px}.stock-group-share-label{font-size:10px}.stock-share-mode .stock-group-label{font-size:11px}}
+
+.stock-value-amounts{display:flex;align-items:baseline;justify-content:flex-end;gap:12px;flex-wrap:wrap;text-align:right;min-width:0}.stock-value-quantity{color:#75818d;font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}.stock-value-amounts .stock-cost-value{white-space:nowrap}@media(max-width:460px){.stock-value-amounts{flex-direction:column;align-items:flex-end;gap:2px}.stock-value-quantity{font-size:11px}}

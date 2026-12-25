@@ -72,10 +72,10 @@ function breakdownCard(groups,settings,onPart,store,takenLabel,showCost=false,ti
  }
  if(!groups.some(g=>g.key===settings.expandedGroup))settings.expandedGroup=null;syncExpanded();t.append(body);card.append(t);if(showShare)card.append(node('p','smb-analytics-note',showCost?'% — доля известной стоимости установленных запчастей. Детали без цены не входят в расчёт долей.':'% — доля установленного количества.'));return card;
 }
-function valueBars(rows,{onPick=null}={}){
+function valueBars(rows,{onPick=null,showQuantity=false}={}){
  const box=node('div','stock-value-bars'),max=Math.max(1,...rows.map(r=>r.cost));
  for(const r of rows){const el=node(onPick?'button':'div','stock-value-row');if(onPick){el.type='button';el.onclick=()=>onPick(r)}
-  const info=node('span','stock-value-row-info'),label=node('strong','',r.label),value=node('span','stock-cost-value',estimateText(r));info.append(label,value);
+  const info=node('span','stock-value-row-info'),label=node('strong','',r.label),value=node('span','stock-cost-value',estimateText(r));info.append(label);if(showQuantity){const amounts=node('span','stock-value-amounts'),qty=node('span','stock-value-quantity',fmt(r.remaining)+' шт. × '+money(r.cost/r.priced));amounts.append(qty,value);info.append(amounts)}else info.append(value);
   const track=node('span','stock-value-track'),bar=node('span','stock-value-fill');bar.style.width=(100*r.cost/max)+'%';track.append(bar);
   if(r.missing)el.setAttribute('aria-label',r.label+', '+estimateText(r)+', без цены '+fmt(r.missing)+' шт.');el.append(info,track);
   if(r.missing)el.append(node('small','stock-value-missing','Без цены: '+fmt(r.missing)+' шт.'));
@@ -86,7 +86,7 @@ function stockValuationCard(s,onPart){
  const v=s.valuation,c=A.section('Стоимость склада');
  c.append(A.metrics([A.metric('Оценка остатков',estimateText(v),fmt(v.priced)+' из '+fmt(s.total)+' шт. оценены'),A.metric('Без цены',fmt(v.missing)+' шт.',v.analog?'По аналогам: '+fmt(v.analog)+' шт.':'')]));
  const top=v.values.filter(x=>x.priced&&x.cost>0).slice(0,8);
- if(top.length)c.append(node('h3','stock-value-subtitle','Самые дорогие остатки · 8 позиций'),valueBars(top,{onPick:onPart}));
+ if(top.length)c.append(node('h3','stock-value-subtitle','Самые дорогие остатки · '+fmt(top.length)+' поз.'),valueBars(top,{onPick:onPart,showQuantity:true}));
  c.append(node('p','smb-analytics-note','Bowling Vision'+(v.date?' · '+v.date.split('-').reverse().join('.'):'')+'. Текущие оценочные цены за штуку, без доставки. Неизвестные цены не включены.'));
  return c
 }
