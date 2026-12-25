@@ -46,7 +46,7 @@ function draw(){
 function header(loading=false,enabled=true){
  crumbs.replaceChildren();actions.replaceChildren();document.body.classList.toggle('parts-search-open',enabled&&searchOpen);
  if(enabled&&searchOpen){const search=node('label','eq-top-search');const input=node('input');input.type='search';input.value=query;input.placeholder='Номер запчасти';input.setAttribute('aria-label','Поиск по номеру запчасти');input.disabled=loading;input.oninput=()=>{query=input.value;draw()};input.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();toggleSearch(false)}};search.append(input);const title=node('span','eq-crumb-root eq-search-title','Библиотека запчастей');title.setAttribute('aria-current','page');crumbs.append(title,search)}
- else{const title=node('span','eq-crumb-root','Библиотека запчастей');title.setAttribute('aria-current','page');crumbs.append(title)}
+ else{if(enabled){const back=window.siteManualLibraryParent?.()?node('button','eq-crumb-link','Мануалы'):node('span','eq-crumb-link','Мануалы');if(back.tagName==='BUTTON'){back.type='button';back.onclick=()=>window.siteReturnToManualsFromParts?.()}crumbs.append(back,node('span','eq-crumb-sep','›'))}const title=node('span',enabled?'eq-crumb-current':'eq-crumb-root','Библиотека запчастей');title.setAttribute('aria-current','page');crumbs.append(title)}
  if(!enabled)return;
  const searchButton=button(searchOpen?'Закрыть поиск':'Поиск запчасти',searchOpen?'close':'search',()=>toggleSearch(!searchOpen));searchButton.setAttribute('aria-expanded',String(searchOpen));searchButton.disabled=loading;
  const refresh=button('Обновить','refresh',load,'smb-header-action eq-tone-refresh');refresh.disabled=loading;actions.append(searchButton,refresh);
