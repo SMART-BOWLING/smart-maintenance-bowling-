@@ -239,3 +239,7 @@ body.lane-settings-loading::after{opacity:1!important;background:var(--smb-loadi
 .stock-stats-popular th.stock-stats-part-cell{padding:0}
 .stock-stats-part-link{appearance:none;width:100%;min-height:40px;display:block;text-align:left;background:transparent;border:0;color:inherit;font:inherit;cursor:pointer;padding:10px 9px;overflow-wrap:anywhere}
 .stock-stats-part-link:active{background:rgba(92,113,135,.11)}
+
+/* Keep all six store actions visible on narrow phones without changing other pages. */
+@media(max-width:390px){.topbar #stockActions.stock-store-actions:has(>button:nth-child(6)){--smb-action-size:32px;--smb-action-gap:3px;--smb-action-icon:19px}.stock-page .topbar:has(#stockActions.stock-store-actions>button:nth-child(6)) #stockCrumbs .eq-crumb-root{font-size:14px}}
+@media(max-width:340px){.stock-page .topbar:has(#stockActions.stock-store-actions>button:nth-child(6)) #menuButton{width:40px;flex-basis:40px}.topbar #stockActions.stock-store-actions:has(>button:nth-child(6)){--smb-action-size:30px;--smb-action-icon:18px}}

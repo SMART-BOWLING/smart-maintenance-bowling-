@@ -145,7 +145,7 @@ async function prepareStoreExport(){
  }catch(e){if(valid()){st.progress='';st.error=e.message||'Не удалось сформировать Excel'}}finally{if(valid()){st.busy=false;renderStoreExport()}}
 }
 
-const canStockStats=()=>!storeMode&&(!window.siteCan||window.siteCan('stock.analytics'));
+const canStockStats=()=>!window.siteCan||(window.siteCan((storeMode?'store':'stock')+'.read')&&window.siteCan((storeMode?'store':'stock')+'.analytics'));
 function openStockStats(){if(!visible||!identity||!grid||!canStockStats()||selected||clubHistory||newPart||takeForm)return;
  listScroll=host.scrollTop;listSearchOpen=searchOpen;searchOpen=false;photoObserver?.disconnect();photoObserver=null;grid=null;stockStats={identity,center:selectedCenter,settings:{},loading:false,ledger:null,inventory:null,error:''};loadStockStats();host.scrollTop=0
 }
@@ -163,17 +163,17 @@ function returnFromStatsPart(){
 }
 function statsOriginCrumbs(taking=false){
  if(!hasStatsOrigin())return false;
- const sep=()=>node('span','eq-crumb-sep','›'),root=node('button','eq-crumb-link','Запчасти'),stats=node('button','eq-crumb-link','Статистика');root.type=stats.type='button';root.disabled=stats.disabled=stockDeleting||!!takeForm?.busy;
+ const sep=()=>node('span','eq-crumb-sep','›'),root=node('button','eq-crumb-link',stockTitle()),stats=node('button','eq-crumb-link','Статистика');root.type=stats.type='button';root.disabled=stats.disabled=stockDeleting||!!takeForm?.busy;
  root.onclick=()=>taking?closeTake(true):backToList(true);stats.onclick=returnFromStatsPart;
  const part=node(taking?'button':'span',taking?'eq-crumb-link':'eq-crumb-current',selected.part_number);crumbs.append(root,sep(),stats,sep(),part);
- if(taking){part.type='button';part.disabled=root.disabled;part.onclick=()=>closeTake(false);const current=node('span','eq-crumb-current',takeForm.receipt?'Добавить':'Взять');current.setAttribute('aria-current','page');crumbs.append(sep(),current)}else part.setAttribute('aria-current','page');return true;
+ if(taking){part.type='button';part.disabled=root.disabled;part.onclick=()=>closeTake(false);const current=node('span','eq-crumb-current',takeForm.receipt?'Добавить':storeMode?'Продать':'Взять');current.setAttribute('aria-current','page');crumbs.append(sep(),current)}else part.setAttribute('aria-current','page');return true;
 }
 function closeStockStats(){if(!stockStats)return;stockStats=null;cancel();searchOpen=listSearchOpen;const wrap=node('div','stock-wrap');grid=node('div','stock-grid');wrap.append(grid);host.replaceChildren(wrap);header();draw();host.scrollTop=listScroll}
 function renderStockStats(){
  const st=stockStats;if(!st||!canStockStats())return;header(st.loading);const wrap=node('div','stock-stats-wrap');host.replaceChildren(wrap);
  if(st.error){wrap.append(message('Не удалось загрузить статистику',st.error));return}
  if(st.loading||!st.ledger||!st.inventory)return;
- window.smbStockStats.render(wrap,st.inventory,st.ledger,st.settings,()=>{host.scrollTop=0;renderStockStats()},openStatsPart);if(st.restoreScroll!=null){host.scrollTop=st.restoreScroll;delete st.restoreScroll}
+ window.smbStockStats.render(wrap,st.inventory,st.ledger,st.settings,()=>{host.scrollTop=0;renderStockStats()},openStatsPart,{store:storeMode});if(st.restoreScroll!=null){host.scrollTop=st.restoreScroll;delete st.restoreScroll}
 }
 async function loadStockStats(){
  const st=stockStats;if(!st||!visible||!canStockStats()||st.identity!==identity||st.loading)return;cancel();const id=requestId,center=selectedCenter;aborter=new AbortController();const signal=aborter.signal;
@@ -181,13 +181,13 @@ async function loadStockStats(){
  st.loading=true;st.error='';matte(true);renderStockStats();
  const timer=setTimeout(()=>{if(!current())return;aborter?.abort();st.loading=false;st.error='Сервер долго не отвечает. Нажмите обновить.';matte(false);renderStockStats()},25000);
  try{const t=await document.getElementById('gameFrame').contentWindow.gameManualToken();if(!t)throw Error('Войдите в аккаунт заново.');if(!current())return;
- const [inventory,ledger]=await Promise.all([fetchRows(t,'club_parts_stock',{select:'part_id,part_number,bowling_center,stock_quantity',bowling_center:'eq.'+center,order:'part_number.asc,part_id.asc'},signal),fetchRows(t,'part_operations',{select:'operation_id,occurred_at,part_id,bowling_center,operation_type,quantity',bowling_center:'eq.'+center,order:'occurred_at.asc,operation_id.asc'},signal)]);
+ const [inventory,ledger]=await Promise.all([fetchRows(t,stockTable(center),{select:'part_id,part_number,bowling_center,stock_quantity',bowling_center:'eq.'+center,order:'part_number.asc,part_id.asc'},signal),fetchRows(t,'part_operations',{select:'operation_id,occurred_at,part_id,bowling_center,operation_type,quantity',bowling_center:'eq.'+center,order:'occurred_at.asc,operation_id.asc'},signal)]);
  if(!current())return;st.inventory=inventory.filter(r=>r.bowling_center===center&&r.part_number);st.ledger=ledger.filter(r=>r.bowling_center===center)
  }catch(e){if(current())st.error=e.message||'Не удалось загрузить операции'}finally{clearTimeout(timer);if(current()){st.loading=false;matte(false);renderStockStats()}}
 }
 function header(loading=false,enabled=true){
- crumbs.replaceChildren();crumbs.classList.remove('order-origin-crumbs');actions.replaceChildren();document.body.classList.toggle('stock-search-open',!selected&&!clubHistory&&!newPart&&!takeForm&&enabled&&searchOpen);
- if(stockStats&&enabled){const root=node('button','eq-crumb-link','Запчасти');root.type='button';root.onclick=closeStockStats;crumbs.append(root,node('span','eq-crumb-sep','›'),node('span','eq-crumb-current','Статистика'));const refresh=button('Обновить','refresh',loadStockStats,'smb-header-action eq-tone-refresh');refresh.disabled=loading;actions.append(refresh);return}
+ crumbs.replaceChildren();crumbs.classList.remove('order-origin-crumbs');actions.replaceChildren();actions.classList.toggle('stock-store-actions',storeMode);document.body.classList.toggle('stock-search-open',!selected&&!clubHistory&&!newPart&&!takeForm&&enabled&&searchOpen);
+ if(stockStats&&enabled){const root=node('button','eq-crumb-link',stockTitle());root.type='button';root.onclick=closeStockStats;crumbs.append(root,node('span','eq-crumb-sep','›'),node('span','eq-crumb-current','Статистика'));const refresh=button('Обновить','refresh',loadStockStats,'smb-header-action eq-tone-refresh');refresh.disabled=loading;actions.append(refresh);return}
  if(storeExport&&enabled){const root=node('button','eq-crumb-link','Магазин');root.type='button';root.onclick=closeStoreExport;crumbs.append(root,node('span','eq-crumb-sep','›'),node('span','eq-crumb-current','Excel'));return}
  if(takeForm&&enabled){if(orderOriginCrumbs(true)||statsOriginCrumbs(true))return;const s=takeForm,root=node('button','eq-crumb-link',stockTitle());root.type='button';root.disabled=s.busy;root.onclick=()=>closeTake(true);const sep=()=>node('span','eq-crumb-sep','›');const part=node('button','eq-crumb-link',s.item.part_number);part.type='button';part.disabled=s.busy;part.onclick=()=>closeTake(false);const current=node('span','eq-crumb-current',s.receipt?'Добавить':storeMode?'Продать':'Взять');current.setAttribute('aria-current','page');crumbs.append(root,sep(),part,sep(),current);return}
  if(newPart&&enabled){if(newPart.orderReceipt){const ctx=newPart.orderReceipt;crumbs.classList.add('order-origin-crumbs');const root=node('button','eq-crumb-link order-origin-root','Заказ запчастей');root.type='button';root.disabled=newPart.busy;root.onclick=()=>closeNewPart('list');const order=node('button','eq-crumb-link order-origin-number',ctx.partNumber);order.type='button';order.disabled=newPart.busy;order.onclick=()=>closeNewPart('detail');const current=node('span','eq-crumb-current','Новая запчасть');current.setAttribute('aria-current','page');crumbs.append(root,node('span','eq-crumb-sep','›'),order,node('span','eq-crumb-sep','›'),current);return}const root=node('button','eq-crumb-link',stockTitle());root.type='button';root.onclick=closeNewPart;root.disabled=newPart.busy;const sep=node('span','eq-crumb-sep','›');sep.setAttribute('aria-hidden','true');const current=node('span','eq-crumb-current','Новая запчасть');current.setAttribute('aria-current','page');crumbs.append(root,sep,current);return}

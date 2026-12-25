@@ -27,3 +27,5 @@ Lane FPE uses the same global year/month filters, KPI grid, year colors, compari
 
 
 Stock analytics uses the shared year/month filter and line plot, current inventory KPIs, receipt/usage totals from documented operations, and a list of all items consumed during the selected period, sorted by descending consumed quantity, with current remaining quantity. Stocktaking adjustments are excluded from usage/receipt. The current stock is independent of the selected historical period. Separate `stock.analytics` permission controls report visibility.
+
+Store analytics reuses the stock report with the global STORE inventory and STORE-only operation ledger. Store `Взято` means units sold; no revenue figures are calculated because prices are not stored in this ledger. The separate owner-managed `store.analytics` permission does not extend club manager delegation. Both warehouse and store analytics permissions are permitted by the profile constraint.
