@@ -1,0 +1,61 @@
+/* Club stock analytics from the existing inventory and operation ledger, without extra data. */
+(()=>{'use strict';
+const A=window.smbAnalytics,node=(t,c,v)=>{const e=document.createElement(t);if(c)e.className=c;if(v!==undefined)e.textContent=String(v);return e},fmt=n=>n==null?'—':Number(n).toLocaleString('ru-RU',{maximumFractionDigits:2});
+const calendar=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Kyiv',year:'numeric',month:'2-digit',day:'2-digit'}),key=d=>{const dt=new Date(d);if(!d||!Number.isFinite(dt.getTime()))return '';const p=Object.fromEntries(calendar.formatToParts(dt).map(x=>[x.type,x.value]));return p.year+'-'+p.month+'-'+p.day},mm=n=>String(n).padStart(2,'0'),number=v=>v===null||v===undefined||v===''||!Number.isFinite(Number(v))?null:Number(v);
+function destination(row,store){
+ const raw=String(store?(String(row.buyer||'').trim()||row.equipment_id||''):row.equipment_id||'').trim().replace(/\s+/g,' ');
+ if(!raw)return {key:'missing:',label:store?'Не указан':'Не указано',missing:true};
+ if(store){const digits=raw.replace(/[^0-9]/g,'');const phone=/^[+0-9(). -]+$/.test(raw)&&digits.length>=6;return {key:phone?'phone:'+(/^0[0-9]{9}$/.test(digits)?'38'+digits:digits):'name:'+raw.toLowerCase(),label:raw}}
+ const m=raw.match(/^(?:lane|pinspotter|p\s*\.?\s*s\s*\.?)\s*[-–]?\s*(\d{1,3})(?:\s*[-–]\s*(\d{1,3}))?$/i)||raw.match(/^(\d{1,3})\s*[-–]\s*(\d{1,3})$/);
+ const label=m?'LANE '+Number(m[1])+(m[2]?'-'+Number(m[2]):''):raw.toLowerCase()==='натирочная машина'?'Натирочная машина':raw;
+ return {key:'equipment:'+label.toLowerCase(),label};
+}
+function aggregate(items,ledger,year='all',month='all',now=key(new Date()),{store=false}={}){
+ const stock=new Map(items.map(r=>[r.part_id,r])),known=items.filter(r=>number(r.stock_quantity)!=null),inStock=known.filter(r=>number(r.stock_quantity)>0),empty=known.filter(r=>number(r.stock_quantity)<=0),total=inStock.reduce((n,r)=>n+number(r.stock_quantity),0),unknown=items.length-known.length;
+ const valid=ledger.map(r=>({...r,day:key(r.occurred_at),qty:number(r.quantity)})).filter(r=>r.day&&r.day<=now&&r.qty!=null&&r.qty>0),start=valid.map(r=>r.day).sort()[0]||null;
+ const inPeriod=r=>(year==='all'||r.day.slice(0,4)===String(year))&&(month==='all'||r.day.slice(5,7)===month);
+ const selected=valid.filter(inPeriod),parts=new Map(),days=new Map(),months=new Map(),groups=new Map();
+ let received=0,taken=0;for(const r of valid){if(r.operation_type==='Взято'){days.set(r.day,(days.get(r.day)||0)+r.qty);months.set(r.day.slice(0,7),(months.get(r.day.slice(0,7))||0)+r.qty)}}
+ for(const r of selected){if(r.operation_type==='Надходження')received+=r.qty;else if(r.operation_type==='Взято'){taken+=r.qty;parts.set(r.part_id,(parts.get(r.part_id)||0)+r.qty);const d=destination(r,store);let g=groups.get(d.key);if(!g){g={...d,qty:0,count:0,parts:new Map()};groups.set(d.key,g)}g.label=d.label;g.qty+=r.qty;g.count++;const part=g.parts.get(r.part_id)||{id:r.part_id,qty:0,count:0};part.qty+=r.qty;part.count++;g.parts.set(r.part_id,part)}}
+ const partLabel=id=>stock.get(id)?.part_number||String(id||'').split('|').slice(1).join('|')||'—',partResult=p=>({...p,label:partLabel(p.id),remaining:number(stock.get(p.id)?.stock_quantity)}),byQty=(a,b)=>b.qty-a.qty||a.label.localeCompare(b.label,'ru',{numeric:true});
+ const popular=[...parts].map(([id,qty])=>partResult({id,qty})).sort(byQty);
+ const breakdown=[...groups.values()].map(g=>({...g,parts:[...g.parts.values()].map(partResult).sort(byQty)})).sort((a,b)=>Number(!!a.missing)-Number(!!b.missing)||(store?b.count-a.count||b.qty-a.qty:b.qty-a.qty||b.count-a.count)||a.label.localeCompare(b.label,'ru',{numeric:true}));
+ return {inStock:inStock.length,empty:empty.length,total,unknown,received,taken,popular,breakdown,start,now,days,months};
+}
+function breakdownCard(groups,settings,onPart,store,takenLabel){
+ const card=A.section(store?'Покупатели':'Расход по оборудованию');
+ if(!groups.length){card.append(node('div','smb-analytics-empty',store?'Нет продаж за выбранный период.':'Нет расхода за выбранный период.'));return card}
+ const t=node('table','smb-analytics-table-common stock-stats-breakdown'),head=node('thead'),h=node('tr');[store?'Покупатель':'Оборудование',store?'Продаж':'Операций',takenLabel+', шт.'].forEach(v=>h.append(node('th','',v)));head.append(h);t.append(head);
+ const body=node('tbody'),rows=[];
+ function syncExpanded(){for(const entry of rows){const open=entry.key===settings.expandedGroup;entry.detail.hidden=!open;entry.button.setAttribute('aria-expanded',String(open));entry.button.classList.toggle('stock-group-open',open)}}
+ for(const g of groups){
+  const row=node('tr'),th=node('th','stock-stats-part-cell'),button=node('button','stock-stats-group-link');th.scope='row';button.type='button';button.append(node('span','stock-group-label',g.label));const arrow=node('span','stock-group-chevron');arrow.setAttribute('aria-hidden','true');arrow.innerHTML='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>';button.append(arrow);th.append(button);
+  row.append(th,node('td','',fmt(g.count)),node('td','smb-analytics-total',fmt(g.qty)));
+  const detail=node('tr','stock-stats-breakdown-detail'),cell=node('td','stock-stats-breakdown-cell');cell.colSpan=3;
+  const list=node('table','stock-stats-group-parts'),lh=node('thead'),lr=node('tr');lr.append(node('th','','Запчасть'),node('th','',takenLabel+', шт.'));lh.append(lr);list.append(lh);const lb=node('tbody');
+  for(const p of g.parts){const pr=node('tr'),name=node('th','stock-stats-part-cell');name.scope='row';if(onPart&&p.id){const link=node('button','stock-stats-part-link',p.label);link.type='button';link.setAttribute('aria-label','Открыть запчасть '+p.label);link.onclick=()=>onPart(p);name.append(link)}else name.textContent=p.label;pr.append(name,node('td','',fmt(p.qty)));lb.append(pr)}
+  list.append(lb);cell.append(list);detail.append(cell);rows.push({key:g.key,detail,button});button.onclick=()=>{settings.expandedGroup=settings.expandedGroup===g.key?null:g.key;syncExpanded()};body.append(row,detail);
+ }
+ if(!groups.some(g=>g.key===settings.expandedGroup))settings.expandedGroup=null;syncExpanded();t.append(body);card.append(t);return card;
+}
+function render(container,items,ledger,settings,onChange,onPart,{store=false}={}){
+ const takenLabel=store?'Продано':'Взято',chartLabel=store?'Продажи':'Расход';
+ const base=aggregate(items,ledger),current=base.now.slice(0,4);const years=base.start?Array.from({length:Math.max(1,Number(current)-Number(base.start.slice(0,4))+1)},(_,i)=>Number(base.start.slice(0,4))+i):[Number(current)];
+ let year=String(settings.year??current),month=String(settings.month??'all');if(year!=='all'&&!years.map(String).includes(year))year='all';if(month!=='all'&&!/^(0[1-9]|1[0-2])$/.test(month))month='all';settings.year=year;settings.month=month;
+ const setYear=y=>{settings.year=y;onChange()},setMonth=m=>{settings.month=m;onChange()},s=aggregate(items,ledger,year,month,base.now,{store}),m=A.metric;
+ container.append(A.periodFilters({years,year,month,onYear:setYear,onMonth:setMonth}));
+ const stock=A.section('Остатки сейчас');stock.append(A.metrics([m('В наличии',fmt(s.total)+' шт.',fmt(s.inStock)+' позиций'),m('Без остатка',fmt(s.empty)+' поз.',s.unknown?'Неизвестный остаток: '+fmt(s.unknown):'')]));container.append(stock);
+ const movement=A.section('Движение за период');movement.append(A.metrics([m('Поступило',fmt(s.received)+' шт.'),m(takenLabel,fmt(s.taken)+' шт.')]));container.append(movement);
+ const allY=year==='all',allM=month==='all',point=(y,i)=>{const k=y+'-'+mm(i+1),start=s.start?.slice(0,7);if(!start||k<start||k>s.now.slice(0,7))return null;return {value:s.months.get(k)||0,partial:k===s.now.slice(0,7)||k===start&&s.start.slice(8)!=='01'}};
+ let labels,series,title,access,choose,selectLabel;
+ if(allM){title=chartLabel+' запчастей по месяцам';labels=A.months;access=A.fullMonths;series=(allY?years:[Number(year)]).map(y=>({label:String(y),color:A.yearColor(y),values:labels.map((_,i)=>point(y,i))}));choose=i=>setMonth(mm(i+1));selectLabel='Показать месяц'}
+ else if(allY){title=chartLabel+' · '+A.fullMonths[Number(month)-1];labels=years.map(String);access=labels;series=[{label:takenLabel,color:A.colors.green,values:years.map(y=>{const v=point(y,Number(month)-1);return v?{...v,pointColor:A.yearColor(y)}:null})}];choose=i=>setYear(String(years[i]));selectLabel='Показать год'}
+ else {title=chartLabel+' запчастей по дням';const n=new Date(Date.UTC(Number(year),Number(month),0)).getUTCDate();labels=Array.from({length:n},(_,i)=>i===0||(i+1)%5===0||i===n-1?String(i+1):'');access=labels.map((_,i)=>mm(i+1)+'.'+month+'.'+year);series=[{label:takenLabel,color:A.yearColor(year),values:labels.map((_,i)=>{const k=year+'-'+month+'-'+mm(i+1);return !s.start||k<s.start||k>s.now?null:s.days.get(k)||0})}]}
+ const any=series.some(x=>x.values.some(v=>v!=null));const chart=any?A.line({labels,series,container,accessibleLabels:access,aria:title,onSelect:choose,selectLabel}):node('div','smb-analytics-empty','Нет данных за выбранный период');
+ container.append(A.chartCard({title,controls:A.yearChoices(years,year,setYear),chart,note:series.some(x=>x.values.some(v=>v?.partial))?A.partialNote:undefined}));
+ container.append(breakdownCard(s.breakdown,settings,onPart,store,takenLabel));
+ const rank=A.section(store?'Продажи по запчастям':'Расход по запчастям');if(!s.popular.length)rank.append(node('div','smb-analytics-empty',store?'Нет продаж за выбранный период.':'Нет расхода за выбранный период.'));else{const t=node('table','smb-analytics-table-common stock-stats-popular'),thead=node('thead'),h=node('tr');['Запчасть',takenLabel+', шт.','Остаток'].forEach(v=>h.append(node('th','',v)));thead.append(h);t.append(thead);const body=node('tbody');for(const r of s.popular){const tr=node('tr');const th=node('th');th.scope='row';if(onPart&&r.id){const link=node('button','stock-stats-part-link',r.label);link.type='button';link.setAttribute('aria-label','Открыть запчасть '+r.label);link.onclick=()=>onPart(r);th.className='stock-stats-part-cell';th.append(link)}else th.textContent=r.label;tr.append(th,node('td','smb-analytics-total',fmt(r.qty)),node('td',r.remaining!=null&&r.remaining<=0?'smb-analytics-down':'',fmt(r.remaining)));body.append(tr)}t.append(body);rank.append(t)}
+ container.append(rank);
+}
+window.smbStockStats={aggregate,render};
+})();
