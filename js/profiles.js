@@ -94,7 +94,7 @@ function sync(a,auth,active){const wasLogged=!!account?.login;account=a;if(!$("p
  if(recovery&&a?.login&&!autoLogout){autoLogout=true;if(personalSession)logoutPersonal();else frame.contentWindow.gameLogout();setMode("reset");return}
  if(!a?.login&&auth&&!auth.busy&&!auth.checking&&location.hash!=="#settings"){location.hash="settings";return}
  if(dialog&&(staffMode?(!a?.login||staffDialogSignature!==staffSignature(a)):(!a?.profile?.owner||!a.profile.enabled)))closeAdmin();
- for(const [page,id] of Object.entries(menu))$(id)?.classList.toggle("profile-hidden",!a?.login||!!a?.profile&&!(pageAllowed(a,page)||(page==="tasks"&&pageAllowed(a,"all-tasks"))));
+ for(const [page,id] of Object.entries(menu))$(id)?.classList.toggle("profile-hidden",!a?.login||!!a?.profile&&!(pageAllowed(a,page)||(page==="tasks"&&(pageAllowed(a,"all-tasks")||pageAllowed(a,"instructions")))));
  const s=JSON.stringify([a?.login,a?.profile,a?.active,location.hash]);if(s!==signature){signature=s;document.body.classList.toggle("profile-restricted",!!a?.profile&&!a.profile.owner);document.body.dataset.profilePermissions=(a?.profile?.permissions||[]).join(" ");document.body.dataset.profilePage=location.hash.slice(1);scheduleControlUpdate();}
 }
 
@@ -268,7 +268,7 @@ async function showRecovery(row,selectedCenter=null,back=listAdmin){if(!dialog||
 let controlQueued=false;function scheduleControlUpdate(){if(controlQueued)return;controlQueued=true;requestAnimationFrame(()=>{controlQueued=false;updateControls()})}
 function updateControls(){if(!account?.profile||account.profile.owner){for(const b of document.querySelectorAll(".profile-action-hidden"))b.classList.remove("profile-action-hidden");return}const route=location.hash.slice(1);for(const b of document.querySelectorAll("button:not(.profile-square):not(.profile-primary):not(.profile-secondary)")){let label=(b.getAttribute("aria-label")||b.title||b.textContent||"").trim(),p=null;
  if(route==="stock"||route==="store"){if(label==="Статистика")p=route+".analytics";else if(b.dataset.stockPermission)p=b.dataset.stockPermission;else if(b.classList.contains("stock-new-button"))p=route+".create";else if(/^Добавить запчасть$/.test(label))p=route+".receive";else if(/^(Взять запчасть|Продать запчасть)$/.test(label))p=route+".take";else if(/^Удалить запчасть/.test(label))p=route+".delete";else if(/^(Найти на схеме|Схема|Открыть схему)/.test(label))p="manuals.read"}
- else if(route==="tasks"){if(b.classList.contains("tasks-complete"))p="tasks.complete";else if(/Все задачи/.test(label))p="all-tasks.read"}
+ else if(route==="tasks"){if(b.classList.contains("tasks-complete"))p="tasks.complete";else if(/Все задачи/.test(label))p="all-tasks.read";else if(label==="Инструкции")p="instructions.read"}
  else if(route==="all-tasks"&&/^(Добавить задачу|Новая задача|Создать задачу)$/.test(label))p="all-tasks.create";
  else if(route==="instructions"){if(/^Добавить (инструкцию|пункт)|^Новая инструкция/.test(label))p="instructions.create";else if(/^Редактировать (инструкцию|пункт)/.test(label))p="instructions.edit";else if(/^Удалить (инструкцию|пункт)/.test(label))p="instructions.delete"}
  else if(route==="equipment"){if(/^Добавить ремонт|^Добавить работу/.test(label))p="equipment.work-create";else if(/^Редактировать (работу|ремонт)/.test(label))p="equipment.work-edit";else if(/^Удалить (работу|ремонт)/.test(label))p="equipment.work-delete";else if(/^Добавить технику/.test(label))p="equipment.create";else if(/^Редактировать технику/.test(label))p="equipment.edit";else if(/^Удалить технику/.test(label))p="equipment.delete"}
