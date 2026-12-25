@@ -25,6 +25,14 @@ let selectedCenter='',visible=false,identity='',searchOpen=false,query='',items=
 let pendingOrderPart=null,stockOrderOrigin=null,pendingOrderCreation=null,storeMode=false,schemeReturn=null,storeExport=null,stockStats=null,returnToStats=null;
 const stockTable=center=>center==='STORE'?'store_parts_stock':'club_parts_stock';
 const stockTitle=()=>storeMode?'Магазин':'Запчасти';
+let referencePrices=null;
+const canSeePrices=center=>center==='SKYMALL'&&window.siteAccount?.()?.profile?.owner===true&&window.siteAccount?.()?.profile?.enabled===true;
+const priceKey=value=>String(value??'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+const usd=value=>'≈ $'+Number(value).toLocaleString('ru-RU',{maximumFractionDigits:2});
+async function readReferencePrices(t,center,signal){
+ if(!canSeePrices(center))return null;
+ try{const r=await fetch(BASE+'/rest/v1/rpc/stock_reference_prices',{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+t,'Content-Type':'application/json'},body:JSON.stringify({p_center:center}),signal,cache:'no-store'});if(!r.ok)return null;const data=await r.json();if(!Array.isArray(data)||!data.length)return null;const result=new Map();for(const row of data){const v=Number(row.unit_usd);if(row.unit_usd!=null&&row.normalized_number&&Number.isFinite(v)&&v>=0)result.set(row.normalized_number,{...row,unit_usd:v})}return result;}catch(e){if(signal?.aborted)throw e;return null}
+}
 let protectedPhotos=new Map(),photoObserver=null,photoEpoch=0;
 let historySort={key:'date',dir:-1},machineFilter=null,dateFilter=null,historyRows=null,historySection=null,historyError=null,sortDialog=null;
 function safeImage(value){try{const u=new URL(String(value));return u.protocol==='https:'?u.href:null}catch{return null}}
@@ -67,7 +75,9 @@ function stockAction(label,positive,item){
 function openPartScheme(item,detail){if(!visible||!identity||stockDeleting)return;const orderOrigin=detail&&hasOrderOrigin()?{...stockOrderOrigin}:null,clubOrigin=detail&&returnToClub?{sort:{...returnToClub.sort},machine:returnToClub.machine,date:returnToClub.date,scrollTop:returnToClub.scrollTop,scrollLeft:returnToClub.scrollLeft,refresh:true}:null;const origin={identity,source:storeMode?'store':'stock',partId:String(item.part_id),partNumber:String(item.part_number),detail:!!detail,query,searchOpen:detail?listSearchOpen:searchOpen,listScroll:detail?listScroll:host.scrollTop,detailScroll:detail?host.scrollTop:0,historyScrollX:detail?(historySection?.querySelector('.stock-history-scroll')?.scrollLeft||0):0,historySort:{...historySort},machineFilter,dateFilter,orderOrigin,clubOrigin,statsOrigin:detail&&hasStatsOrigin()?{...returnToStats,settings:{...returnToStats.settings}}:null};if(!window.siteOpenManualFromStock?.(origin))window.alert('Выберите боулинг-центр в настройках')}
 function card(item,detail=false,eager=false){
  const article=node('article','stock-card'+(detail?' stock-card-detail':' stock-card-compact')),head=node('div','stock-card-head'),details=node(detail?'span':'button','stock-card-details');if(!detail){details.type='button';details.setAttribute('aria-label','Открыть запчасть '+item.part_number);details.onclick=e=>{e.stopPropagation();openDetail(item)};head.onclick=()=>openDetail(item)}
- details.append(node('strong','stock-number',item.part_number));const copy=window.smbPartCardTools.copy(item.part_number),scheme=window.smbPartCardTools.scheme(()=>openPartScheme(item,detail));
+ details.append(node('strong','stock-number',item.part_number));
+ if(referencePrices&&canSeePrices(item.bowling_center)){const p=referencePrices.get(priceKey(item.part_number)),badge=node('span','stock-price-badge'+(p?'':' stock-price-unknown'),p?usd(p.unit_usd):'Цена неизвестна');badge.title=p?'Оценка за 1 шт. · Bowling Vision'+(p.source_kind==='analog'?' · аналог '+p.supplier_sku:'')+' · '+p.quoted_on:'Нет подтверждённой цены';badge.setAttribute('aria-label',badge.title+(p?' · '+usd(p.unit_usd):''));details.append(badge)}
+ const copy=window.smbPartCardTools.copy(item.part_number),scheme=window.smbPartCardTools.scheme(()=>openPartScheme(item,detail));
  const quantity=node('span','stock-quantity'),stock=Number(item.stock_quantity);const known=item.stock_quantity!==null&&item.stock_quantity!==undefined&&Number.isSafeInteger(stock);quantity.title=known?'В наличии: '+stock:'Остаток недоступен';quantity.setAttribute('aria-label',quantity.title);quantity.innerHTML=cube;quantity.append(node('strong','',known?String(stock):'—'));head.append(copy,details,quantity,scheme);
  const preview=node('button','stock-preview'),url=safeImage(item.image_url||item.library_image);preview.type='button';preview.setAttribute('aria-label',(detail?'Открыть фото запчасти ':'Открыть запчасть ')+item.part_number);if(!detail)preview.onclick=()=>openDetail(item);
  function missing(){preview.classList.remove('smb-photo-pending');preview.replaceChildren();const placeholder=node('span','stock-image-missing');placeholder.innerHTML=inlineIcon('<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/>');placeholder.append(node('span','','Фото пока недоступно'));preview.append(placeholder);preview.disabled=detail}
@@ -173,7 +183,7 @@ function renderStockStats(){
  const st=stockStats;if(!st||!canStockStats())return;header(st.loading);const wrap=node('div','stock-stats-wrap');host.replaceChildren(wrap);
  if(st.error){wrap.append(message('Не удалось загрузить статистику',st.error));return}
  if(st.loading||!st.ledger||!st.inventory)return;
- window.smbStockStats.render(wrap,st.inventory,st.ledger,st.settings,()=>{host.scrollTop=0;renderStockStats()},openStatsPart,{store:storeMode});if(st.restoreScroll!=null){host.scrollTop=st.restoreScroll;delete st.restoreScroll}
+ window.smbStockStats.render(wrap,st.inventory,st.ledger,st.settings,()=>{host.scrollTop=0;renderStockStats()},openStatsPart,{store:storeMode,prices:canSeePrices(st.center)?st.prices:null});if(st.restoreScroll!=null){host.scrollTop=st.restoreScroll;delete st.restoreScroll}
 }
 async function loadStockStats(){
  const st=stockStats;if(!st||!visible||!canStockStats()||st.identity!==identity||st.loading)return;cancel();const id=requestId,center=selectedCenter;aborter=new AbortController();const signal=aborter.signal;
@@ -181,8 +191,8 @@ async function loadStockStats(){
  st.loading=true;st.error='';matte(true);renderStockStats();
  const timer=setTimeout(()=>{if(!current())return;aborter?.abort();st.loading=false;st.error='Сервер долго не отвечает. Нажмите обновить.';matte(false);renderStockStats()},25000);
  try{const t=await document.getElementById('gameFrame').contentWindow.gameManualToken();if(!t)throw Error('Войдите в аккаунт заново.');if(!current())return;
- const [inventory,ledger]=await Promise.all([fetchRows(t,stockTable(center),{select:'part_id,part_number,bowling_center,stock_quantity',bowling_center:'eq.'+center,order:'part_number.asc,part_id.asc'},signal),fetchRows(t,'part_operations',{select:'operation_id,occurred_at,part_id,bowling_center,operation_type,quantity,equipment_id'+(center==='STORE'?',buyer':''),bowling_center:'eq.'+center,order:'occurred_at.asc,operation_id.asc'},signal)]);
- if(!current())return;st.inventory=inventory.filter(r=>r.bowling_center===center&&r.part_number);st.ledger=ledger.filter(r=>r.bowling_center===center)
+ const [inventory,ledger,prices]=await Promise.all([fetchRows(t,stockTable(center),{select:'part_id,part_number,bowling_center,stock_quantity',bowling_center:'eq.'+center,order:'part_number.asc,part_id.asc'},signal),fetchRows(t,'part_operations',{select:'operation_id,occurred_at,part_id,bowling_center,operation_type,quantity,equipment_id'+(center==='STORE'?',buyer':''),bowling_center:'eq.'+center,order:'occurred_at.asc,operation_id.asc'},signal),readReferencePrices(t,center,signal)]);
+ if(!current())return;st.inventory=inventory.filter(r=>r.bowling_center===center&&r.part_number);st.ledger=ledger.filter(r=>r.bowling_center===center);st.prices=prices;referencePrices=prices
  }catch(e){if(current())st.error=e.message||'Не удалось загрузить операции'}finally{clearTimeout(timer);if(current()){st.loading=false;matte(false);renderStockStats()}}
 }
 function header(loading=false,enabled=true){
@@ -514,11 +524,11 @@ async function loadDetail(item){
  try{
   const t=await document.getElementById('gameFrame').contentWindow.gameManualToken();if(!t)throw Error('Войдите в аккаунт заново.');
   const filters={part_id:'eq.'+partId,bowling_center:'eq.'+center};
-  const [fresh,ledger]=await Promise.all([
+  const [fresh,ledger,prices]=await Promise.all([
     fetchRows(t,stockTable(center),{select:'part_id,part_number,bowling_center,image_url,stock_quantity,has_own_photo,created_at',...filters},signal),
-    fetchRows(t,'part_operations',{select:'operation_id,occurred_at,time_known,part_id,bowling_center,operation_type,quantity,equipment_id,buyer',...filters,order:'occurred_at.desc,operation_id.desc'},signal)
+    fetchRows(t,'part_operations',{select:'operation_id,occurred_at,time_known,part_id,bowling_center,operation_type,quantity,equipment_id,buyer',...filters,order:'occurred_at.desc,operation_id.desc'},signal),readReferencePrices(t,center,signal)
   ]);
-  if(!current())return;
+  if(!current())return;referencePrices=prices;
   const found=fresh.find(x=>x.part_id===partId&&x.bowling_center===center),operations=ledger.filter(x=>x.part_id===partId&&x.bowling_center===center);
   if(!found){items=items.filter(x=>x.part_id!==partId);selected={...item,stock_quantity:operations.length?operations.reduce((sum,x)=>sum+signedQuantity(x),0):null};renderDetail(selected,operations,operations.length?null:'Запчасть больше недоступна.');return}
   selected={...item,...found};items=items.map(x=>x.part_id===partId?selected:x);
@@ -557,7 +567,7 @@ async function load(){
  try{
   const t=await document.getElementById('gameFrame').contentWindow.gameManualToken();
   if(!t)throw Error('Войдите в аккаунт заново.');
-  const rows=await fetchRows(t,stockTable(center),{select:'part_id,part_number,bowling_center,image_url,stock_quantity,has_own_photo,created_at',bowling_center:'eq.'+center,order:'created_at.desc.nullslast,part_number.asc'},signal);
+  const [rows,prices]=await Promise.all([fetchRows(t,stockTable(center),{select:'part_id,part_number,bowling_center,image_url,stock_quantity,has_own_photo,created_at',bowling_center:'eq.'+center,order:'created_at.desc.nullslast,part_number.asc'},signal),readReferencePrices(t,center,signal)]);
   // Only use a verified library image of the same part number when the old
   // AppSheet photo has not yet been transferred. Never expose legacy paths.
   // Start visible private thumbnails while the optional library lookup runs.
@@ -570,14 +580,14 @@ async function load(){
     for(const row of rows)if(!row.has_own_photo&&!safeImage(row.image_url))row.library_image=exact.get(String(row.part_number))||known.get(normalize(row.part_number))||null;
    }catch(e){if(signal.aborted)throw e}
   }
-  if(!visible||id!==requestId||selectedCenter!==center)return;items=rows.filter(x=>x?.part_number&&x.bowling_center===center).sort(compareStock);
+  if(!visible||id!==requestId||selectedCenter!==center)return;referencePrices=prices;items=rows.filter(x=>x?.part_number&&x.bowling_center===center).sort(compareStock);
   const wrap=node('div','stock-wrap');grid=node('div','stock-grid');wrap.append(grid);host.replaceChildren(wrap);const restore=schemeReturn?.identity===identity?schemeReturn:null;schemeReturn=null;if(restore){query=String(restore.query||'');searchOpen=!!restore.searchOpen;listSearchOpen=searchOpen;listScroll=Math.max(0,Number(restore.listScroll)||0)}header();draw();host.scrollTop=restore?listScroll:0;
   if(restore?.detail){const match=items.find(p=>String(p.part_id)===String(restore.partId)&&p.bowling_center===center);if(match){stockOrderOrigin=restore.orderOrigin||null;returnToClub=restore.clubOrigin||null;returnToStats=canStockStats()&&restore.statsOrigin?.identity===identity&&restore.statsOrigin?.center===center?restore.statsOrigin:null;historySort=restore.historySort||{key:'date',dir:-1};machineFilter=restore.machineFilter||null;dateFilter=restore.dateFilter||null;searchOpen=false;selected=match;grid=null;closeViewer();const pending=loadDetail(match),expected=requestId;pending.then(()=>{if(visible&&requestId===expected&&selected?.part_id===match.part_id){host.scrollTop=Math.max(0,Number(restore.detailScroll)||0);const s=historySection?.querySelector('.stock-history-scroll');if(s)s.scrollLeft=Math.max(0,Number(restore.historyScrollX)||0)}});return}}
   if(pendingOrderPart&&pendingOrderPart.identity===identity){const target=pendingOrderPart;pendingOrderPart=null;const match=items.find(p=>String(p.part_id)===target.partId&&p.bowling_center===center);if(match){stockOrderOrigin=target.origin;openDetail(match);return}window.alert('Запчасть больше не доступна в выбранном клубе.');}
  }catch(e){if(!visible||id!==requestId||signal.aborted)return;header();host.replaceChildren(message('Не удалось загрузить запчасти',e.message))}
  finally{if(visible&&id===requestId)matte(false)}
 }
-function reset(){stockStats=null;returnToStats=null;disposeStoreExport();window.smbBarcodeScanner?.close();cancel();stockOrderOrigin=null;stockDeleting=false;disposeNewPart();disposeTake();resetPrivatePhotos();closeHistoryMenu();historySection=null;historyRows=null;historyError=null;machineFilter=null;dateFilter=null;historySort={key:'date',dir:-1};closeViewer();items=[];grid=null;selected=null;clubHistory=false;returnToClub=null;listScroll=0;listSearchOpen=false;searchOpen=false;query='';document.body.classList.remove('stock-search-open')}
+function reset(){referencePrices=null;stockStats=null;returnToStats=null;disposeStoreExport();window.smbBarcodeScanner?.close();cancel();stockOrderOrigin=null;stockDeleting=false;disposeNewPart();disposeTake();resetPrivatePhotos();closeHistoryMenu();historySection=null;historyRows=null;historyError=null;machineFilter=null;dateFilter=null;historySort={key:'date',dir:-1};closeViewer();items=[];grid=null;selected=null;clubHistory=false;returnToClub=null;listScroll=0;listSearchOpen=false;searchOpen=false;query='';document.body.classList.remove('stock-search-open')}
 function openFromOrder(item,origin){
  if(window.siteCan&&!window.siteCan('stock.read'))return false;
  const account=window.siteAccount?.(),center=account?.clubs?.find(c=>c.id===account.active)?.name;if(!account?.login||!item?.part_id||item.bowling_center!==center)return false;

@@ -252,3 +252,25 @@ body.lane-settings-loading::after{opacity:1!important;background:var(--smb-loadi
 .stock-stats-breakdown-detail[hidden]{display:none!important}.stock-stats-breakdown .stock-stats-breakdown-cell{padding:8px;background:#f6f7f8}
 .stock-stats-group-parts{width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0;border:1px solid var(--analytics-grid);border-radius:6px;overflow:hidden;background:white}
 .stock-stats-group-parts th:first-child{width:70%}.stock-stats-group-parts td{color:var(--analytics-green);font-weight:650}.stock-stats-group-parts th,.stock-stats-group-parts td{font-size:inherit}.stock-stats-group-parts tbody th{background:#fff}
+
+
+/* Owner-only approximate replacement value, not a historic purchase cost. */
+.stock-price-badge{display:block;font-size:13px;font-weight:600;line-height:1.25;color:#47745f;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stock-price-badge.stock-price-unknown{color:#798491;font-size:12px;font-weight:500}
+.stock-value-subtitle{margin:16px 0 8px;font-size:15px;color:var(--text)}
+.stock-value-bars{display:grid;gap:12px;margin:12px 0}
+.stock-value-row{display:grid;gap:6px;min-width:0;width:100%;padding:0 0 8px;border:0;border-bottom:1px solid #e1e5e9;background:transparent;color:inherit;text-align:left;font:inherit;box-sizing:border-box}
+.stock-value-row:last-child{border-bottom:0;padding-bottom:0}
+button.stock-value-row{cursor:pointer}
+.stock-value-row-info{display:flex;justify-content:space-between;align-items:baseline;gap:10px;min-width:0}
+.stock-value-row-info strong{font-size:14px;font-weight:600;overflow-wrap:anywhere;min-width:0}
+.stock-cost-value{font-variant-numeric:tabular-nums;font-weight:600;color:#47745f;white-space:nowrap;font-size:inherit}
+.stock-value-track{display:block;height:10px;border-radius:4px;background:#edf0f3;overflow:hidden}
+.stock-value-fill{display:block;height:100%;border-radius:4px;background:#83a79a}
+.stock-value-missing{color:#a16d37;font-size:11px}
+.stock-stats-breakdown.stock-cost-mode th:first-child{width:39%}
+.stock-stats-breakdown.stock-cost-mode th,.stock-stats-breakdown.stock-cost-mode td{font-size:12px;padding:8px 5px}
+.stock-stats-breakdown.stock-cost-mode th.stock-stats-part-cell{padding:0}
+.stock-stats-breakdown.stock-cost-mode .stock-stats-group-link{font-size:inherit}
+.stock-stats-breakdown.stock-cost-mode .stock-stats-breakdown-cell{padding:7px}
+@media(min-width:760px){.stock-stats-breakdown.stock-cost-mode th,.stock-stats-breakdown.stock-cost-mode td{font-size:14px;padding:10px 8px}.stock-value-row-info strong{font-size:15px}}
