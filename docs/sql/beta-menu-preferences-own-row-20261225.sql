@@ -1,0 +1,1 @@
+alter policy beta_owner_only on public.beta_user_menu_preferences using ((select public.beta_access()) and (select auth.uid())=user_id) with check ((select public.beta_access()) and (select auth.uid())=user_id);
