@@ -1,0 +1,54 @@
+/* Shared content styles, based on the Manuals list. Keep GAME's own layout untouched. */
+:root{
+ --smb-list-pad-x:16px;--smb-list-pad-y:12px;--smb-list-gap:8px;
+ --smb-row-height:76px;--smb-row-radius:8px;
+ --smb-row-pad-x:12px;--smb-row-pad-y:14px;--smb-row-inner:12px;
+ --smb-row-icon-size:38px;--smb-row-glyph-size:21px;
+ --smb-row-title:14px;--smb-row-subtitle:11px;
+ --smb-card-bg:#fff;--smb-list-bg:#f7f8fa;--smb-card-border:#e3e5e8;--smb-icon-bg:#f0f3f7;--smb-icon-color:#526579;
+}
+@media(max-width:480px){
+ :root{--smb-list-pad-x:8px;--smb-list-pad-y:8px;--smb-list-gap:6px;
+ --smb-row-pad-x:8px;--smb-row-pad-y:12px;--smb-row-inner:8px;--smb-row-icon-size:32px;--smb-row-title:13px}
+}
+#gameRefreshButton[hidden]{display:none!important}
+#content:not(.gallery):not(.scheme-view),#equipmentHost .eq-list-wrap,#partsHost .parts-wrap{
+ width:100%;max-width:none;margin:0;background:var(--smb-list-bg);
+ padding:var(--smb-list-pad-y) var(--smb-list-pad-x);
+}
+#content:not(.gallery):not(.scheme-view){gap:var(--smb-list-gap)}
+#equipmentHost.eq-listing,#partsHost{background:#fff}
+#equipmentHost .eq-list-wrap>.eq-grid,#partsHost .parts-grid{gap:var(--smb-list-gap)}
+.manual,#equipmentHost .eq-copy-card{
+ box-sizing:border-box;min-height:var(--smb-row-height);min-width:0;
+ background:var(--smb-card-bg);border:1px solid var(--smb-card-border);border-radius:var(--smb-row-radius);
+ align-items:center;overflow:hidden;
+}
+.manual .open,#equipmentHost .eq-copy-card{
+ gap:var(--smb-row-inner);padding:var(--smb-row-pad-y) var(--smb-row-pad-x);text-align:left;
+}
+.manual .open{background:transparent}
+.manual-icon,#equipmentHost .eq-copy-card .eq-photo{
+ width:var(--smb-row-icon-size);height:var(--smb-row-icon-size);flex:none;display:grid;place-items:center;
+ border-radius:8px;background:var(--smb-icon-bg);color:var(--smb-icon-color);overflow:hidden;
+}
+.manual-icon svg,#equipmentHost .eq-copy-card .eq-photo .eq-icon{width:var(--smb-row-glyph-size);height:var(--smb-row-glyph-size)}
+.manual-info,#equipmentHost .eq-copy-card .eq-card-info{display:flex;flex-direction:column;gap:5px;flex:1;min-width:0}
+.manual .name,#equipmentHost .eq-copy-card .eq-card-name{font-size:var(--smb-row-title);font-weight:700;line-height:1.35;color:var(--text,#30343b);overflow-wrap:anywhere}
+.manual .center,#equipmentHost .eq-copy-card .eq-card-club,#equipmentHost .eq-copy-card .eq-card-id{
+ font-size:var(--smb-row-subtitle);line-height:1.3;color:#687580;letter-spacing:.035em;font-weight:400;
+}
+#equipmentHost .eq-copy-card .eq-id-row{gap:6px}
+#equipmentHost .eq-copy-card .eq-copy-button{width:22px;height:22px;border-radius:6px;background:var(--smb-icon-bg);color:var(--smb-icon-color)}
+#equipmentHost .eq-copy-card .eq-copy-button .eq-icon{width:14px;height:14px}
+#equipmentHost .eq-copy-card .eq-copy-button.copied{background:#e7f4eb;color:#287a46}
+#equipmentHost .eq-copy-card>.eq-icon:last-child{width:17px;height:17px;color:#687580}
+#equipmentHost .eq-search-count{margin-bottom:var(--smb-list-gap)}
+/* Image catalog retains its grid; surfaces and typography use the Manuals card style. */
+#partsHost .parts-card{background:var(--smb-card-bg);border:1px solid var(--smb-card-border);border-radius:var(--smb-row-radius);padding:var(--smb-row-pad-x);gap:var(--smb-list-gap)}
+#partsHost .parts-number{font-size:var(--smb-row-title);font-weight:700;line-height:1.35}
+/* The settings and detail cards reuse the same visual surfaces without changing their layout. */
+#settingsHost .settings-group,#equipmentHost .eq-detail-head,#equipmentHost .eq-stat,#equipmentHost .eq-history,#equipmentHost .eq-work-card{
+ border-color:var(--smb-card-border);border-radius:var(--smb-row-radius)
+}
+@media(min-width:821px){#equipmentHost .eq-work-card{border-radius:0}}
