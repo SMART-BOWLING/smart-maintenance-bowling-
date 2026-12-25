@@ -24,8 +24,9 @@ function makePlot(opts,max){
  if(threshold&&threshold.zones){svg.append(svgNode('rect',{x:L,y:T,width:pw,height:Math.max(0,y(threshold.value)-T),fill:C.goodBg}),svgNode('rect',{x:L,y:y(threshold.value),width:pw,height:Math.max(0,y(0)-y(threshold.value)),fill:C.badBg}))}
  for(let k=0;k<Math.round(upper/step)+1;k++){const v=k*step,yy=y(v);svg.append(svgNode('line',{x1:L,y1:yy,x2:W-R,y2:yy,stroke:C.grid,'stroke-width':1}),svgNode('text',{x:L-6,y:yy+3,'text-anchor':'end',fill:C.muted,'font-size':font},(opts.axisFormat||compact)(v)))}
  if(Number.isInteger(opts.selected)&&opts.selected>=0&&opts.selected<length){svg.append(svgNode('rect',{x:x(opts.selected)-dx/2,y:T,width:dx,height:ph,fill:'#71879a','fill-opacity':'.09',rx:4}),svgNode('line',{x1:x(opts.selected),y1:T,x2:x(opts.selected),y2:T+ph,stroke:'#acb8c3','stroke-dasharray':'3 4'}))}
- if(threshold){svg.append(svgNode('line',{x1:L,y1:y(threshold.value),x2:W-R,y2:y(threshold.value),stroke:threshold.color||C.norm,'stroke-width':1.5,'stroke-dasharray':'5 4'}));if(threshold.label)svg.append(svgNode('text',{x:W-R-5,y:y(threshold.value)-6,'text-anchor':'end',fill:threshold.color||C.norm,'font-weight':650,'font-size':font},threshold.label))}
  function finish(){
+  // Draw threshold after the data marks so neither bars nor points obscure it.
+  if(threshold){const color=threshold.color||C.norm,yy=y(threshold.value);svg.append(svgNode('line',{x1:L,y1:yy,x2:W-R,y2:yy,stroke:color,'stroke-width':1.5,'stroke-dasharray':'5 4','pointer-events':'none'}));if(threshold.label)svg.append(svgNode('text',{x:W-R-5,y:yy-6,'text-anchor':'end',fill:color,stroke:'#fff','stroke-width':3.5,'stroke-linejoin':'round','paint-order':'stroke fill','font-weight':650,'font-size':font,'pointer-events':'none'},threshold.label))}
   const inspect=typeof opts.tooltipRows==='function',wrap=inspect?html('div','smb-analytics-interactive-plot'):null;
   let popup,guide;const hits=[];
   if(inspect){

@@ -72,7 +72,7 @@ function renderChart(){
  function plot(){
  const v=stats[selected];const left=node('div','lanes-chart-lane-detail');left.append(node('strong','','LANE '+v.lane),button('lanes-detail-history','История ошибок',()=>openHistory(v.lane,period,period?null:scope.match)));
  const right=node('div','smb-analytics-popularity-value');right.append(node('strong',ratioTone(v),ratioText(v)),node('small','',v.frameDays?v.monthErrors+' ош.':'Нет данных о фреймах'));if(v.pendingErrors)right.append(node('small','lanes-pending-errors','Без фреймов: '+v.pendingErrors));detail.replaceChildren(left,right);
- holder.replaceChildren(A.bar({labels:stats.map(x=>String(x.lane)),values:stats.map(x=>x.ratio==null?null:{value:x.ratio,pointColor:x.ratio>=1500?A.colors.bar:A.colors.bad}),selected,showValues:false,minUpper:2000,threshold:{value:1500,label:'Норма 1 500',zones:true},container:bodyArea,aria:'Фреймы на ошибку по дорожкам',accessibleLabels:stats.map(x=>'LANE '+x.lane+' · '+ratioText(x)),onSelect:i=>{selected=i;plot()}}));
+ holder.replaceChildren(A.bar({labels:stats.map(x=>String(x.lane)),values:stats.map(x=>x.ratio==null?null:{value:x.ratio,pointColor:x.ratio>=1500?A.colors.bar:A.colors.bad}),selected,showValues:false,minUpper:2000,threshold:{value:1500,label:'Норма 1 500',color:'#b14657'},container:bodyArea,aria:'Фреймы на ошибку по дорожкам',accessibleLabels:stats.map(x=>'LANE '+x.lane+' · '+ratioText(x)),onSelect:i=>{selected=i;plot()}}));
  }
  plot();card.append(detail,holder,node('p','smb-analytics-note','Только записи с разбивкой по дорожкам. Нажмите номер дорожки, чтобы увидеть её показатели. Пустой столбец означает, что отношение не рассчитано.'));
  }
