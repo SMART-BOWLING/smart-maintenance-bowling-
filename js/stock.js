@@ -4,6 +4,7 @@
 const BASE="https://gntmfiuqvjyfhgjrqxim.supabase.co",KEY="sb_publishable_KQoT4zIA2JnrmUBaCJ15Qw_teZx82cd";
 const host=document.getElementById('stockHost'),crumbs=document.getElementById('stockCrumbs'),actions=document.getElementById('stockActions');
 const icons={
+ export:'<path d="M6 3h8l4 4v14H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM14 3v5h5M8 12l4 5m0-5-4 5M14 12h3m-3 5h3"/>',
  barcode:'<path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3M21 16v3a2 2 0 0 1-2 2h-3M7 8v8m3-8v8m4-8v8m3-8v8"/>',
  search:'<circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/>',
  refresh:'<path d="M20 11a8 8 0 1 0-2.3 6M20 4v7h-7"/>',
@@ -20,7 +21,7 @@ function button(label,kind,fn,cls='smb-header-action eq-tone-search'){const b=no
 function message(title,description){const e=node('div','parts-state');e.append(node('strong','',title));if(description)e.append(node('p','',description));return e}
 const centers={skymall:'SKYMALL',blockbuster:'BLOCKBUSTER',ls_kh:'LUCKY STRIKE KH'};
 let selectedCenter='',visible=false,identity='',searchOpen=false,query='',items=[],requestId=0,aborter=null,viewer=null,grid=null,selected=null,clubHistory=false,returnToClub=null,listScroll=0,listSearchOpen=false,newPart=null,takeForm=null,stockDeleting=false;
-let pendingOrderPart=null,stockOrderOrigin=null,pendingOrderCreation=null,storeMode=false,schemeReturn=null;
+let pendingOrderPart=null,stockOrderOrigin=null,pendingOrderCreation=null,storeMode=false,schemeReturn=null,storeExport=null;
 const stockTable=center=>center==='STORE'?'store_parts_stock':'club_parts_stock';
 const stockTitle=()=>storeMode?'Магазин':'Запчасти';
 let protectedPhotos=new Map(),photoObserver=null,photoEpoch=0;
@@ -103,8 +104,48 @@ function orderOriginCrumbs(taking=false){
  else{part.setAttribute('aria-current','page');crumbs.append(part)}
  return true
 }
+
+// Store-only catalog export: no buyer data or inventory writes.
+const mayExportStore=()=>storeMode&&(!window.siteCan||window.siteCan('store.read'));
+function disposeStoreExport(){const st=storeExport;storeExport=null;if(!st)return;st.controller?.abort();if(st.url)URL.revokeObjectURL(st.url)}
+function openStoreExport(){if(!visible||!identity||!grid||!mayExportStore()||selected||clubHistory||newPart||takeForm)return;
+ listScroll=host.scrollTop;listSearchOpen=searchOpen;searchOpen=false;photoObserver?.disconnect();photoObserver=null;grid=null;storeExport={identity,withPhotos:true,busy:false,url:null,rows:items.length,progress:'',error:'',photoCount:null};renderStoreExport();host.scrollTop=0
+}
+function closeStoreExport(){if(!storeExport)return;disposeStoreExport();searchOpen=listSearchOpen;const wrap=node('div','stock-wrap');grid=node('div','stock-grid');wrap.append(grid);host.replaceChildren(wrap);header();draw();host.scrollTop=listScroll}
+function renderStoreExport(){
+ const st=storeExport;if(!st)return;header();const wrap=node('div','stock-export-wrap'),card=node('section','smb-analytics-card stock-export-card');
+ card.append(node('h2','smb-analytics-title','Экспорт в Excel'));const metrics=node('div','smb-analytics-kpis');const m=node('div','smb-analytics-kpi');m.append(node('small','','Позиций'),node('strong','',String(st.rows)));metrics.append(m);card.append(metrics);
+ const choice=node('label','stock-export-choice'),description=node('div');description.append(node('strong','','Включить фотографии'),node('small','','Изображения будут внутри файла, а не ссылками.'));const input=node('input');input.type='checkbox';input.checked=st.withPhotos;input.disabled=st.busy;input.setAttribute('aria-label','Включить фотографии');input.onchange=()=>{if(st.busy||storeExport!==st)return;st.withPhotos=input.checked;if(st.url)URL.revokeObjectURL(st.url);st.url=null;st.error=st.progress='';st.photoCount=null;renderStoreExport()};choice.append(description,input);card.append(choice);
+ if(st.progress)card.append(node('p','stock-export-progress',st.progress));if(st.error)card.append(node('p','stock-export-error',st.error));
+ if(st.url){const link=node('a','stock-entry-save stock-export-download','Скачать Excel');link.href=st.url;link.download=st.filename;card.append(link);if(st.photoCount!==null)card.append(node('p','smb-analytics-note','Встроено фото: '+st.photoCount+' из '+st.rows+'. Для отсутствующих фотографий указана причина.'))}
+ else{const make=node('button','stock-entry-save','Сформировать Excel');make.type='button';make.disabled=st.busy||!st.rows;make.onclick=prepareStoreExport;card.append(make)}wrap.append(card);host.replaceChildren(wrap)
+}
+async function prepareStoreExport(){
+ const st=storeExport;if(!st||st.busy||!mayExportStore()||!window.smbStoreExport)return;
+ st.busy=true;st.error='';st.progress='Получение актуального остатка…';st.controller=new AbortController();const signal=st.controller.signal,valid=()=>visible&&mayExportStore()&&storeExport===st&&identity===st.identity&&!signal.aborted;
+ renderStoreExport();
+ try{const t=await document.getElementById('gameFrame').contentWindow.gameManualToken();if(!t||!valid())throw Error('Войдите в аккаунт заново.');
+  const fresh=(await fetchRows(t,'store_parts_stock',{select:'part_id,part_number,bowling_center,image_url,stock_quantity,has_own_photo,created_at',bowling_center:'eq.STORE',order:'part_number.asc,part_id.asc'},signal)).filter(r=>r.bowling_center==='STORE'&&r.part_number);if(!valid())return;if(!fresh.length)throw Error('Магазин пока пуст');
+  st.rows=fresh.length;const photos=Array(fresh.length).fill(null);let done=0,photoCount=0,cursor=0;
+  if(st.withPhotos){
+   const fallback=new Map(items.filter(r=>r.library_image).map(r=>[String(r.part_number),safeImage(r.library_image)]));
+   if(fresh.some(r=>!r.has_own_photo&&!safeImage(r.image_url)&&!fallback.get(String(r.part_number)))){try{const lib=await fetchRows(t,'parts_library',{select:'part_number,image_url',order:'part_number.asc'},signal);for(const r of lib)fallback.set(String(r.part_number),safeImage(r.image_url))}catch(e){if(signal.aborted)throw e}}
+   st.progress='Фотографии: 0 из '+fresh.length;renderStoreExport();
+   async function work(){while(valid()){const i=cursor++;if(i>=fresh.length)return;const r=fresh[i];try{
+    let url=r.has_own_photo?await privatePhoto(r,'thumb',t):safeImage(r.image_url)||fallback.get(String(r.part_number));
+    if(url&&!r.has_own_photo&&/^https:\/\/res\.cloudinary\.com\/[^/]+\/image\/upload\//.test(url)){const thumb=url.replace('/image/upload/','/image/upload/c_limit,w_320,h_240,q_auto,f_jpg/');try{photos[i]=await window.smbStoreExport.jpeg(thumb,signal)}catch{photos[i]=await window.smbStoreExport.jpeg(url,signal)}}else photos[i]=await window.smbStoreExport.jpeg(url,signal);
+    if(photos[i]?.status==='ok')photoCount++
+   }catch(e){if(!valid())return;photos[i]={status:'unavailable'}}
+   if(!valid())return;done++;if(done===fresh.length||done%4===0){st.progress='Фотографии: '+done+' из '+fresh.length;renderStoreExport()}}}
+   await Promise.all(Array.from({length:Math.min(4,fresh.length)},work));if(!valid())return;st.photoCount=photoCount
+  }
+  st.progress='Формирование файла…';renderStoreExport();const d=new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Kyiv',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+  const bytes=window.smbStoreExport.build(fresh,{withPhotos:st.withPhotos,photos,day:d});if(!valid())return;st.url=URL.createObjectURL(new Blob([bytes],{type:window.smbStoreExport.MIME}));st.filename='Магазин_'+d+'.xlsx';st.progress='Файл готов'
+ }catch(e){if(valid()){st.progress='';st.error=e.message||'Не удалось сформировать Excel'}}finally{if(valid()){st.busy=false;renderStoreExport()}}
+}
 function header(loading=false,enabled=true){
  crumbs.replaceChildren();crumbs.classList.remove('order-origin-crumbs');actions.replaceChildren();document.body.classList.toggle('stock-search-open',!selected&&!clubHistory&&!newPart&&!takeForm&&enabled&&searchOpen);
+ if(storeExport&&enabled){const root=node('button','eq-crumb-link','Магазин');root.type='button';root.onclick=closeStoreExport;crumbs.append(root,node('span','eq-crumb-sep','›'),node('span','eq-crumb-current','Excel'));return}
  if(takeForm&&enabled){if(orderOriginCrumbs(true))return;const s=takeForm,root=node('button','eq-crumb-link',stockTitle());root.type='button';root.disabled=s.busy;root.onclick=()=>closeTake(true);const sep=()=>node('span','eq-crumb-sep','›');const part=node('button','eq-crumb-link',s.item.part_number);part.type='button';part.disabled=s.busy;part.onclick=()=>closeTake(false);const current=node('span','eq-crumb-current',s.receipt?'Добавить':storeMode?'Продать':'Взять');current.setAttribute('aria-current','page');crumbs.append(root,sep(),part,sep(),current);return}
  if(newPart&&enabled){if(newPart.orderReceipt){const ctx=newPart.orderReceipt;crumbs.classList.add('order-origin-crumbs');const root=node('button','eq-crumb-link order-origin-root','Заказ запчастей');root.type='button';root.disabled=newPart.busy;root.onclick=()=>closeNewPart('list');const order=node('button','eq-crumb-link order-origin-number',ctx.partNumber);order.type='button';order.disabled=newPart.busy;order.onclick=()=>closeNewPart('detail');const current=node('span','eq-crumb-current','Новая запчасть');current.setAttribute('aria-current','page');crumbs.append(root,node('span','eq-crumb-sep','›'),order,node('span','eq-crumb-sep','›'),current);return}const root=node('button','eq-crumb-link',stockTitle());root.type='button';root.onclick=closeNewPart;root.disabled=newPart.busy;const sep=node('span','eq-crumb-sep','›');sep.setAttribute('aria-hidden','true');const current=node('span','eq-crumb-current','Новая запчасть');current.setAttribute('aria-current','page');crumbs.append(root,sep,current);return}
  if(clubHistory&&enabled){const root=node('button','eq-crumb-link',stockTitle());root.type='button';root.onclick=backToList;const sep=node('span','eq-crumb-sep','›');sep.setAttribute('aria-hidden','true');const current=node('span','eq-crumb-current','Операции');current.setAttribute('aria-current','page');crumbs.append(root,sep,current);const refresh=button('Обновить','refresh',loadClubHistory,'smb-header-action eq-tone-refresh');refresh.disabled=loading;actions.append(refresh);return}
@@ -113,7 +154,7 @@ function header(loading=false,enabled=true){
  else{const title=node('span','eq-crumb-root',stockTitle());title.setAttribute('aria-current','page');crumbs.append(title)}
  if(!enabled)return;
  const searchButton=button(searchOpen?'Закрыть поиск':'Поиск запчасти',searchOpen?'close':'search',()=>toggleSearch(!searchOpen));searchButton.setAttribute('aria-expanded',String(searchOpen));searchButton.disabled=loading;
- const history=button('Операции клуба','history',openClubHistory,'smb-header-action eq-tone-history');history.disabled=loading;const refresh=button('Обновить','refresh',load,'smb-header-action eq-tone-refresh');refresh.disabled=loading;const add=button('Добавить запчасть','plus',openNewPart,'smb-header-action eq-tone-add stock-new-button');add.disabled=loading;if(searchOpen&&!storeMode){const scan=button('Сканировать штрихкод','barcode',openStockScanner,'smb-header-action eq-tone-search stock-barcode-button');scan.disabled=loading;actions.append(scan)}actions.append(searchButton,add,history,refresh);
+ const history=button('Операции клуба','history',openClubHistory,'smb-header-action eq-tone-history');history.disabled=loading;const refresh=button('Обновить','refresh',load,'smb-header-action eq-tone-refresh');refresh.disabled=loading;const add=button('Добавить запчасть','plus',openNewPart,'smb-header-action eq-tone-add stock-new-button');add.disabled=loading;if(searchOpen&&!storeMode){const scan=button('Сканировать штрихкод','barcode',openStockScanner,'smb-header-action eq-tone-search stock-barcode-button');scan.disabled=loading;actions.append(scan)}actions.append(searchButton,add,history);if(mayExportStore()&&!searchOpen){const report=button('Экспорт Excel','export',openStoreExport,'smb-header-action eq-tone-history');report.disabled=loading||!grid;actions.append(report)}actions.append(refresh);
 }
 function openStockScanner(){if(!visible||storeMode||selected||clubHistory||newPart||takeForm||!grid||!searchOpen)return;const who=identity;document.activeElement?.blur?.();window.smbBarcodeScanner?.open(value=>{if(!visible||storeMode||identity!==who||selected||clubHistory||newPart||takeForm)return;const text=String(value).trim(),key=normalize(text);if(!key)return;const exact=items.find(item=>normalize(item.part_number)===key);query=exact?String(exact.part_number):text;searchOpen=true;header();draw();host.scrollTop=0})}
 function toggleSearch(on){if(selected||clubHistory||newPart||takeForm)return;searchOpen=on;if(!on)query='';header();draw();if(on)crumbs.querySelector('input')?.focus()}
@@ -467,7 +508,7 @@ async function loadClubHistory(){
 }
 async function load(){
  if(!visible||!identity||!selectedCenter)return;
- if(newPart||takeForm)return;if(clubHistory){loadClubHistory();return}if(selected){loadDetail(selected);return}
+ if(newPart||takeForm||storeExport)return;if(clubHistory){loadClubHistory();return}if(selected){loadDetail(selected);return}
  cancel();const id=requestId,center=selectedCenter;aborter=new AbortController();const signal=aborter.signal;grid=null;header(true);matte(true);
  try{
   const t=await document.getElementById('gameFrame').contentWindow.gameManualToken();
@@ -492,7 +533,7 @@ async function load(){
  }catch(e){if(!visible||id!==requestId||signal.aborted)return;header();host.replaceChildren(message('Не удалось загрузить запчасти',e.message))}
  finally{if(visible&&id===requestId)matte(false)}
 }
-function reset(){window.smbBarcodeScanner?.close();cancel();stockOrderOrigin=null;stockDeleting=false;disposeNewPart();disposeTake();resetPrivatePhotos();closeHistoryMenu();historySection=null;historyRows=null;historyError=null;machineFilter=null;dateFilter=null;historySort={key:'date',dir:-1};closeViewer();items=[];grid=null;selected=null;clubHistory=false;returnToClub=null;listScroll=0;listSearchOpen=false;searchOpen=false;query='';document.body.classList.remove('stock-search-open')}
+function reset(){disposeStoreExport();window.smbBarcodeScanner?.close();cancel();stockOrderOrigin=null;stockDeleting=false;disposeNewPart();disposeTake();resetPrivatePhotos();closeHistoryMenu();historySection=null;historyRows=null;historyError=null;machineFilter=null;dateFilter=null;historySort={key:'date',dir:-1};closeViewer();items=[];grid=null;selected=null;clubHistory=false;returnToClub=null;listScroll=0;listSearchOpen=false;searchOpen=false;query='';document.body.classList.remove('stock-search-open')}
 function openFromOrder(item,origin){
  const account=window.siteAccount?.(),center=account?.clubs?.find(c=>c.id===account.active)?.name;if(!account?.login||!item?.part_id||item.bowling_center!==center)return false;
  const target={partId:String(item.part_id),identity:String(account.login)+'|'+center};
@@ -512,6 +553,6 @@ function sync(account,auth,isVisible,isStore=false){
  const center=storeMode?'STORE':account?.clubs?.find(c=>c.id===account.active)?.name;if(!center){if(identity!=='no-center'){identity='no-center';selectedCenter='';reset();header(false,false);host.replaceChildren(message('Клуб не выбран','Выберите клуб в настройках.'))}return}
  const next=String(account.login)+'|'+center;if(identity===next)return;if(pendingOrderPart&&pendingOrderPart.identity!==next)pendingOrderPart=null;if(pendingOrderCreation&&pendingOrderCreation.identity!==next)pendingOrderCreation=null;identity=next;selectedCenter=center;reset();host.replaceChildren();if(pendingOrderCreation){const ctx=pendingOrderCreation;pendingOrderCreation=null;openNewPart(ctx);return}load();
 }
-document.addEventListener('click',event=>{if(!visible||selected||clubHistory||newPart||takeForm||!searchOpen||crumbs.querySelector('.eq-top-search')?.contains(event.target)||actions.contains(event.target)||window.smbBarcodeScanner?.isOpen()||event.target.closest?.('.smb-part-card-action,.barcode-scanner-dialog'))return;setTimeout(()=>{if(visible&&searchOpen)toggleSearch(false)},0)},true);
+document.addEventListener('click',event=>{if(!visible||selected||clubHistory||newPart||takeForm||storeExport||!searchOpen||crumbs.querySelector('.eq-top-search')?.contains(event.target)||actions.contains(event.target)||window.smbBarcodeScanner?.isOpen()||event.target.closest?.('.smb-part-card-action,.barcode-scanner-dialog'))return;setTimeout(()=>{if(visible&&searchOpen)toggleSearch(false)},0)},true);
 window.smbStock={sync,openFromOrder,openOrderCreation,restoreScheme:origin=>{schemeReturn=origin},clearNavigation:()=>{pendingOrderPart=null;pendingOrderCreation=null;stockOrderOrigin=null;schemeReturn=null}};
 })();

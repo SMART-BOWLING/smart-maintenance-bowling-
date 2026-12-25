@@ -212,3 +212,21 @@ body.lane-settings-loading::after{opacity:1!important;background:var(--smb-loadi
 .stock-card-compact .stock-image-missing{font-size:11px;padding:8px;gap:5px}
 .stock-card-compact .stock-image-missing svg{width:24px;height:24px}
 @media(max-width:350px){.stock-card-compact{gap:8px 8px;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}.stock-card-compact>.stock-operations>.stock-operation{font-size:12px;padding:8px 3px}}
+
+/* Store Excel report uses the same compact settings and action surfaces. */
+.stock-export-wrap{max-width:620px;margin:0 auto;padding:16px 20px calc(20px + var(--safe-bottom));box-sizing:border-box}
+.stock-export-card{display:grid;gap:12px}
+.stock-export-card>.smb-analytics-title{margin:0}
+.stock-export-card>.smb-analytics-kpis{grid-template-columns:1fr}
+.stock-export-choice{min-width:0;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.stock-export-choice>div{display:grid;gap:5px;min-width:0}
+.stock-export-choice strong{font-size:15px;color:var(--text);font-weight:650}
+.stock-export-choice small{font-size:12px;color:#74808d;line-height:1.4}
+.stock-export-choice input{appearance:none;-webkit-appearance:none;position:relative;width:46px;height:28px;border:0;border-radius:20px;background:#cfd6dd;margin:0;flex:none;cursor:pointer;transition:background .15s}
+.stock-export-choice input:checked{background:#43806a}
+.stock-export-choice input:before{content:"";display:block;position:absolute;width:22px;height:22px;left:3px;top:3px;border-radius:50%;background:#fff;transition:transform .15s}
+.stock-export-choice input:checked:before{transform:translateX(18px)}
+.stock-export-choice input:disabled{opacity:.6;cursor:default}
+.stock-export-progress,.stock-export-error{font-size:13px;color:#687580;margin:0;line-height:1.4}
+.stock-export-error{color:#a95d65}.stock-export-download{display:flex;align-items:center;justify-content:center;box-sizing:border-box;text-decoration:none}
+@media(max-width:650px){.stock-export-wrap{padding:10px 8px calc(16px + var(--safe-bottom))}}
