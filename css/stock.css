@@ -235,3 +235,7 @@ body.lane-settings-loading::after{opacity:1!important;background:var(--smb-loadi
 .stock-stats-wrap{width:100%;padding:16px 20px calc(20px + var(--safe-bottom));box-sizing:border-box;display:grid;gap:12px;align-content:start}
 .stock-stats-popular th:first-child{width:44%}
 @media(max-width:650px){.stock-stats-wrap{padding:10px 8px calc(16px + var(--safe-bottom));gap:10px}}
+
+.stock-stats-popular th.stock-stats-part-cell{padding:0}
+.stock-stats-part-link{appearance:none;width:100%;min-height:40px;display:block;text-align:left;background:transparent;border:0;color:inherit;font:inherit;cursor:pointer;padding:10px 9px;overflow-wrap:anywhere}
+.stock-stats-part-link:active{background:rgba(92,113,135,.11)}
