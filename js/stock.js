@@ -240,9 +240,9 @@ async function preparePhoto(original){
   const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.85));if(!blob||blob.size>maxPhoto)throw Error();file=new File([blob],'photo.jpg',{type:'image/jpeg'});return file;
  }catch{throw Error('Фото слишком большое. Выберите снимок до 8 МБ.')}finally{URL.revokeObjectURL(local)}
 }
-function openNewPart(context=null){if(window.siteCan&&!window.siteCan((storeMode?'store':'stock')+'.create'))return;
+function openNewPart(context=null){
  if(!visible||!selectedCenter||selected||clubHistory||newPart)return;
- if(!context?.orderId||context.identity!==identity||context.club!==selectedCenter)context=null;
+ if(context){if(!validOrderCreation(context,window.siteAccount?.())||context.identity!==identity||context.club!==selectedCenter)return;}else if(window.siteCan&&!window.siteCan((storeMode?'store':'stock')+'.create'))return;
  cancel();listScroll=host.scrollTop;listSearchOpen=searchOpen;searchOpen=false;grid=null;
  const state={center:selectedCenter,identity,controller:new AbortController(),request:context?.requestId||crypto.randomUUID(),orderReceipt:context,library:[],libraryReady:false,libraryError:false,busy:false,preparing:false,dirty:false,file:null,objectUrl:null};
  newPart=state;header();const wrap=node('div','stock-entry-wrap'),form=node('form','stock-entry-form');
@@ -284,7 +284,7 @@ function openNewPart(context=null){if(window.siteCan&&!window.siteCan((storeMode
  own.addEventListener('change',()=>{state.dirty=true;update()});
  picker.onchange=async()=>{const original=picker.files?.[0];picker.value='';if(!original||state.busy)return;state.preparing=true;status.textContent='';update();try{const file=await preparePhoto(original);if(!still())return;if(state.objectUrl)URL.revokeObjectURL(state.objectUrl);state.file=file;state.objectUrl=URL.createObjectURL(file);state.dirty=true;}catch(e){if(still())status.textContent=e.message}finally{if(still()){state.preparing=false;update()}}};
  form.onsubmit=async e=>{
-  e.preventDefault();if(!still()||save.disabled)return;state.busy=true;status.textContent='';update();header(true);matte(true);
+  e.preventDefault();if(!still()||save.disabled||(state.orderReceipt?!validOrderCreation(state.orderReceipt,window.siteAccount?.()):window.siteCan&&!window.siteCan((storeMode?'store':'stock')+'.create')))return;state.busy=true;status.textContent='';update();header(true);matte(true);
   try{const t=await document.getElementById('gameFrame').contentWindow.gameManualToken();if(!t)throw Error('Войдите в аккаунт заново.');
    const body=new FormData();body.set('club',state.center);body.set('part_number',number.value.trim());body.set('quantity',qty.value);body.set('request_id',state.request);if(own.checked&&state.file)body.set('file',state.file,state.file.name||'photo.jpg');
    let action=state.center==='STORE'?'?action=store-create':'';if(state.orderReceipt){const ctx=state.orderReceipt;body.set('order_id',ctx.orderId);body.set('revision',String(ctx.revision));if(ctx.mode==='edit'){action='?action=order-edit-create';body.set('patch',JSON.stringify(ctx.patch))}else{action='?action=order-receive-create';body.set('received_at',ctx.receivedAt)}}
@@ -579,14 +579,22 @@ async function load(){
 }
 function reset(){stockStats=null;returnToStats=null;disposeStoreExport();window.smbBarcodeScanner?.close();cancel();stockOrderOrigin=null;stockDeleting=false;disposeNewPart();disposeTake();resetPrivatePhotos();closeHistoryMenu();historySection=null;historyRows=null;historyError=null;machineFilter=null;dateFilter=null;historySort={key:'date',dir:-1};closeViewer();items=[];grid=null;selected=null;clubHistory=false;returnToClub=null;listScroll=0;listSearchOpen=false;searchOpen=false;query='';document.body.classList.remove('stock-search-open')}
 function openFromOrder(item,origin){
+ if(window.siteCan&&!window.siteCan('stock.read'))return false;
  const account=window.siteAccount?.(),center=account?.clubs?.find(c=>c.id===account.active)?.name;if(!account?.login||!item?.part_id||item.bowling_center!==center)return false;
  const target={partId:String(item.part_id),identity:String(account.login)+'|'+center};
  if(origin?.identity===target.identity&&origin?.orderId)target.origin={identity:target.identity,partId:target.partId,orderId:String(origin.orderId),partNumber:String(origin.partNumber||item.part_number||'')};
  if(visible&&identity===target.identity){const found=items.find(p=>String(p.part_id)===target.partId&&p.bowling_center===center);if(found){stockOrderOrigin=target.origin||null;openDetail(found);return true}}
  pendingOrderPart=target;location.hash='stock';return true
 }
+function validOrderCreation(ctx,account){
+ const center=account?.clubs?.find(c=>c.id===account.active)?.name;
+ if(!account?.login||!center||!ctx?.orderId||!['receive','edit'].includes(ctx.mode)||ctx.identity!==String(account.login)+'|'+center||ctx.club!==center||!ctx.partNumber||!Number.isSafeInteger(ctx.quantity)||ctx.quantity<1||ctx.quantity>1000000)return false;
+ const permission=ctx.mode==='receive'?'orders.receive':'orders.edit';
+ return !account.profile||(account.profile.enabled&&(account.profile.owner||account.profile.permissions.includes('orders.read')&&account.profile.permissions.includes(permission)));
+}
+function hasOrderCreationAccess(account){return validOrderCreation(pendingOrderCreation||newPart?.orderReceipt,account)}
 function openOrderCreation(ctx){
- const account=window.siteAccount?.(),center=account?.clubs?.find(c=>c.id===account.active)?.name;if(!account?.login||!ctx?.orderId||ctx.identity!==String(account.login)+'|'+center||ctx.club!==center||!ctx.partNumber||!Number.isSafeInteger(ctx.quantity)||ctx.quantity<1||ctx.quantity>1000000)return false;
+ if(location.hash!=='#orders'||!validOrderCreation(ctx,window.siteAccount?.()))return false;
  pendingOrderCreation=ctx;pendingOrderPart=null;location.hash='stock';return true
 }
 function sync(account,auth,isVisible,isStore=false){
@@ -595,8 +603,8 @@ function sync(account,auth,isVisible,isStore=false){
  if(!auth||auth.checking){if(identity!=='checking'){identity='checking';selectedCenter='';reset();header(false,false);host.replaceChildren();matte(true)}return}
  if(!account?.login){if(identity!=='signed-out'){identity='signed-out';selectedCenter='';reset();header(false,false);const box=message('Войдите в аккаунт','Для просмотра запчастей требуется вход.');const b=node('button','eq-button','Перейти в настройки');b.type='button';b.onclick=()=>{location.hash='settings'};box.append(b);host.replaceChildren(box)}return}
  const center=storeMode?'STORE':account?.clubs?.find(c=>c.id===account.active)?.name;if(!center){if(identity!=='no-center'){identity='no-center';selectedCenter='';reset();header(false,false);host.replaceChildren(message('Клуб не выбран','Выберите клуб в настройках.'))}return}
- const next=String(account.login)+'|'+center;if(identity===next){if(stockStats&&!canStockStats())closeStockStats();if(returnToStats&&!canStockStats()){returnToStats=null;header()}return}if(pendingOrderPart&&pendingOrderPart.identity!==next)pendingOrderPart=null;if(pendingOrderCreation&&pendingOrderCreation.identity!==next)pendingOrderCreation=null;identity=next;selectedCenter=center;reset();host.replaceChildren();if(pendingOrderCreation){const ctx=pendingOrderCreation;pendingOrderCreation=null;openNewPart(ctx);return}load();
+ const next=String(account.login)+'|'+center;if(identity===next){if(stockStats&&!canStockStats())closeStockStats();if(returnToStats&&!canStockStats()){returnToStats=null;header()}return}if(pendingOrderPart&&pendingOrderPart.identity!==next)pendingOrderPart=null;if(pendingOrderCreation&&pendingOrderCreation.identity!==next)pendingOrderCreation=null;identity=next;selectedCenter=center;reset();host.replaceChildren();if(pendingOrderCreation){const ctx=pendingOrderCreation;pendingOrderCreation=null;if(validOrderCreation(ctx,account)){openNewPart(ctx);return}}load();
 }
 document.addEventListener('click',event=>{if(!visible||selected||clubHistory||newPart||takeForm||storeExport||stockStats||!searchOpen||crumbs.querySelector('.eq-top-search')?.contains(event.target)||actions.contains(event.target)||window.smbBarcodeScanner?.isOpen()||event.target.closest?.('.smb-part-card-action,.barcode-scanner-dialog'))return;setTimeout(()=>{if(visible&&searchOpen)toggleSearch(false)},0)},true);
-window.smbStock={sync,openFromOrder,openOrderCreation,restoreScheme:origin=>{schemeReturn=origin},clearNavigation:()=>{pendingOrderPart=null;pendingOrderCreation=null;stockOrderOrigin=null;schemeReturn=null}};
+window.smbStock={sync,openFromOrder,openOrderCreation,hasOrderCreationAccess,restoreScheme:origin=>{schemeReturn=origin},clearNavigation:()=>{pendingOrderPart=null;pendingOrderCreation=null;stockOrderOrigin=null;schemeReturn=null}};
 })();
