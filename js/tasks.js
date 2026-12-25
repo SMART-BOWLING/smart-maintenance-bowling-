@@ -10,6 +10,31 @@ const date=d=>String(d||'').split('-').reverse().join('.');
 const button=(cls,label,fn,k,showText=false)=>{const b=node('button',cls,k?undefined:label);b.type='button';b.onclick=fn;if(k){b.innerHTML=icon(k);b.setAttribute('aria-label',label);b.title=label;if(showText)b.append(node('span','',label))}return b};
 let visible=false,identity='',center='',epoch=0,aborter=null,loading=false,loaded=false,rows=[],instructionIDs=new Set(),searchOpen=false,query='',searchField=null,searchInput=null,grid=null,lastDay='',returnState=null,confirmation=null,earlyMode=false,earlyEquipment='';
 const pending=new Map(),attempts=new Map(),failures=new Map();
+/* Place cards in the currently shortest desktop column without changing their DOM order. */
+const masonryGap=12,masonryMin=360;
+let masonryFrame=0,masonryObserver=null;
+function taskMasonry(){
+ const target=grid;if(!target||!target.isConnected)return;
+ const cards=Array.from(target.children).filter(el=>el.classList.contains('tasks-card')),width=target.clientWidth;
+ const columns=Math.floor((width+masonryGap)/(masonryMin+masonryGap));
+ if(width<=0||columns<2||window.innerWidth<=650||cards.length===0){
+  target.classList.remove('tasks-masonry');target.style.removeProperty('height');
+  for(const card of cards){for(const prop of ['width','left','top'])card.style.removeProperty(prop)}
+  return;
+ }
+ const cw=(width-(columns-1)*masonryGap)/columns,heights=Array(columns).fill(0);
+ target.classList.add('tasks-masonry');
+ for(const card of cards)card.style.width=cw+'px';
+ const sizes=cards.map(card=>card.getBoundingClientRect().height);
+ cards.forEach((card,i)=>{let col=0;for(let j=1;j<columns;j++)if(heights[j]<heights[col])col=j;
+  card.style.left=(col*(cw+masonryGap))+'px';card.style.top=heights[col]+'px';heights[col]+=sizes[i]+masonryGap;
+ });
+ target.style.height=Math.max(0,...heights)-masonryGap+'px';
+}
+function scheduleTaskMasonry(){if(!masonryFrame)masonryFrame=requestAnimationFrame(()=>{masonryFrame=0;taskMasonry()})}
+function stopTaskMasonry(){masonryObserver?.disconnect();if(masonryFrame)cancelAnimationFrame(masonryFrame);masonryFrame=0}
+function watchTaskMasonry(){stopTaskMasonry();taskMasonry();if(typeof ResizeObserver==='function'&&grid){masonryObserver??=new ResizeObserver(scheduleTaskMasonry);masonryObserver.observe(grid);for(const card of grid.children)masonryObserver.observe(card)}}
+window.addEventListener('resize',scheduleTaskMasonry,{passive:true});
 const canComplete=()=>!window.siteCan||window.siteCan('tasks.complete');
 const nextDate=(d,days)=>{const t=new Date(d+'T12:00:00Z');t.setUTCDate(t.getUTCDate()+Number(days));return t.toISOString().slice(0,10)};
 const token=async()=>{const t=await $('gameFrame').contentWindow.gameManualToken();if(!t)throw Error('Войдите повторно.');return t},headers=t=>({apikey:KEY,Authorization:'Bearer '+t,Accept:'application/json'});
@@ -53,12 +78,12 @@ function groupCard(group,day){
 function equipmentChoice(r){const name=equipmentName(r.equipment),lane=laneNumber(name);if(lane!==null)return {key:'lane:'+lane,label:'LANE '+lane,lane,rank:0};const label=name||'Общие задачи',range=label.match(/^lane\s+(\d+)\s*[-–]\s*(\d+)$/i);return {key:'other:'+groupsKey(label),label,lane:null,rank:range?1:2,first:range?Number(range[1]):0,last:range?Number(range[2]):0}}
 function equipmentOptions(list){const map=new Map();for(const r of list){const option=equipmentChoice(r);if(!map.has(option.key))map.set(option.key,option)}return [...map.values()].sort((a,b)=>a.rank-b.rank||(a.rank===0?a.lane-b.lane:a.rank===1?(b.last-b.first)-(a.last-a.first)||a.first-b.first||a.last-b.last:a.label.localeCompare(b.label,'ru')))}
 function setEarly(on){if(loading||confirmation||pending.size||on&&!canComplete())return;earlyMode=!!on;earlyEquipment='';query='';searchOpen=false;render();host.scrollTop=0}
-function draw(){if(!grid||!loaded)return;grid.replaceChildren();const day=today(),q=query.trim().toLowerCase();lastDay=day;
+function draw(){if(!grid||!loaded)return;stopTaskMasonry();grid.classList.remove('tasks-masonry');grid.style.removeProperty('height');grid.replaceChildren();const day=today(),q=query.trim().toLowerCase();lastDay=day;
  if(earlyMode&&!earlyEquipment){grid.append(box('Выберите дорожку или оборудование',''));return}
  const all=rows.filter(r=>r.next_due_date&&(earlyMode?equipmentChoice(r).key===earlyEquipment&&r.last_completed_date!==day:r.next_due_date<=day)).sort((a,b)=>earlyMode?a.title.localeCompare(b.title,'ru')||a.next_due_date.localeCompare(b.next_due_date):a.next_due_date.localeCompare(b.next_due_date)||(a.source_order??999999)-(b.source_order??999999)||a.title.localeCompare(b.title,'ru'));
  const list=all.filter(r=>!q||[r.title,r.equipment,equipmentName(r.equipment),r.assignee,date(r.next_due_date)].some(v=>String(v||'').toLowerCase().includes(q)));
  if(!list.length){grid.append(box(q?'Ничего не найдено':earlyMode?'Нет задач для выполнения':'Все задачи выполнены',q?'':earlyMode?'Выполненные сегодня задачи не показываются.':'Новые задачи появятся, когда наступит срок.'));return}
- for(const group of groupedTasks(list))grid.append(group.length>1?groupCard(group,day):card(group[0],day))
+ for(const group of groupedTasks(list))grid.append(group.length>1?groupCard(group,day):card(group[0],day));watchTaskMasonry()
 }
 function render(){header();const wrap=node('div','tasks-wrap');if(canComplete()){
  if(earlyMode){const filter=node('label','tasks-early-filter'),select=node('select');filter.append(node('span','','Дорожка / оборудование'));select.setAttribute('aria-label','Дорожка или оборудование');const empty=node('option','','Выберите дорожку');empty.value='';select.append(empty);for(const option of equipmentOptions(rows)){const opt=node('option','',option.label);opt.value=option.key;select.append(opt)}select.value=earlyEquipment;select.onchange=()=>{earlyEquipment=select.value;query='';if(searchInput)searchInput.value='';draw()};filter.append(select);wrap.append(filter)}
@@ -83,7 +108,7 @@ async function complete(row,early=false){if(!visible||!loaded||loading||!canComp
  if(!visible||gen!==epoch||club!==center)return;rows=rows.map(x=>x.task_id===task?item:x);attempts.delete(task);failures.delete(task);
  }catch(e){if(visible&&gen===epoch)failures.set(task,e.message||'Не удалось выполнить задачу')}finally{if(gen===epoch&&club===center){pending.delete(task);header();draw()}}
 }
-function reset(){closeConfirmation(false);epoch++;aborter?.abort();aborter=null;rows=[];instructionIDs=new Set();searchOpen=false;query='';earlyMode=false;earlyEquipment='';grid=null;loaded=false;pending.clear();attempts.clear();failures.clear();lastDay='';matte(false);host.replaceChildren();header()}
+function reset(){stopTaskMasonry();closeConfirmation(false);epoch++;aborter?.abort();aborter=null;rows=[];instructionIDs=new Set();searchOpen=false;query='';earlyMode=false;earlyEquipment='';grid=null;loaded=false;pending.clear();attempts.clear();failures.clear();lastDay='';matte(false);host.replaceChildren();header()}
 async function load(){if(!visible||!center||pending.size||confirmation)return;epoch++;aborter?.abort();aborter=new AbortController();const signal=aborter.signal,gen=epoch,club=center;matte(true);header();try{const t=await token();async function get(table,select,order){const all=[];for(let offset=0;;offset+=500){const p=new URLSearchParams({select,bowling_center:'eq.'+club,order,limit:'500',offset:String(offset)}),r=await fetch(BASE+'/rest/v1/'+table+'?'+p,{headers:headers(t),signal,cache:'no-store'}),list=await r.json().catch(()=>null);if(!r.ok||!Array.isArray(list))throw Error('Не удалось загрузить задачи');all.push(...list.filter(x=>x.bowling_center===club));if(list.length<500)return all}}
  const [tasks,refs]=await Promise.all([get('maintenance_tasks','task_id,bowling_center,title,task_group,equipment,assignee,instruction_id,period_days,last_completed_date,next_due_date,source_order','next_due_date.asc,task_id.asc'),get('maintenance_instructions','bowling_center,instruction_id','instruction_id.asc')]);
  if(gen!==epoch||!visible||club!==center)return;rows=tasks;instructionIDs=new Set(refs.map(x=>x.instruction_id));loaded=true;failures.clear();attempts.clear();matte(false);const restore=returnState?.identity===identity?returnState:null;returnState=null;if(restore){query=String(restore.query||'');searchOpen=!!restore.searchOpen;earlyMode=!!restore.earlyMode&&canComplete();earlyEquipment=earlyMode?String(restore.earlyEquipment||''):''}render();host.scrollTop=restore?Math.max(0,Number(restore.scroll)||0):0

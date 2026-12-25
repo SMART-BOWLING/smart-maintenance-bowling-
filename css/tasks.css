@@ -60,3 +60,7 @@ body.tasks-loading::after{opacity:1!important;background:var(--smb-loading-tint)
 .tasks-early-filter{display:grid;gap:7px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px;margin:0 0 10px;min-width:0;color:#697584;font-size:13px;font-weight:650}
 .tasks-early-filter select{min-height:44px;width:100%;min-width:0;max-width:100%;border:1px solid #dfe3e7;border-radius:8px;background:#fff;color:var(--text);font:inherit;font-size:16px;padding:9px;box-sizing:border-box}
 .tasks-confirm-dates{margin-top:8px;color:#697584;font-size:13px;line-height:1.4;font-variant-numeric:tabular-nums}
+
+/* Independent card columns on desktop. Standard grid remains the mobile fallback. */
+.tasks-grid.tasks-masonry{display:block;position:relative}
+.tasks-grid.tasks-masonry>.tasks-card{position:absolute;box-sizing:border-box;margin:0}
