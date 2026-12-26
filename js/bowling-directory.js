@@ -52,7 +52,7 @@ function directoryPhoneKey(raw){
 function directoryContactPhones(row){
  return [row.public_phone,...(Array.isArray(row.contacts)?row.contacts:[]).filter(c=>c&&typeof c==='object').map(c=>c.phone)];
 }
-function matches(row,q){const phone=directoryPhoneKey(q);if(phone)return directoryContactPhones(row).some(v=>directoryPhoneKey(v)===phone);const tokens=searchText(q).split(/\s+/).filter(Boolean);if(!tokens.length)return true;const people=(Array.isArray(row.contacts)?row.contacts:[]).filter(c=>c&&typeof c==='object').flatMap(c=>[c.name,c.role,c.phone,String(c.phone||'').replace(/\D/g,'')]);const text=searchText([nameVariants(row.name),row.city,row.address,row.equipment,row.instagram_url,row.website_url,row.public_phone,String(row.public_phone||'').replace(/\D/g,''),...people].join(' '));const transliterated=latin(text);return tokens.every(t=>text.includes(t)||transliterated.includes(latin(t)))}
+function matches(row,q){const phone=directoryPhoneKey(q);if(phone)return directoryContactPhones(row).some(v=>directoryPhoneKey(v)===phone);const tokens=searchText(q).split(/\s+/).filter(Boolean);if(!tokens.length)return true;const people=(Array.isArray(row.contacts)?row.contacts:[]).filter(c=>c&&typeof c==='object').flatMap(c=>[c.name,c.role,c.phone,String(c.phone||'').replace(/\D/g,'')]);const text=searchText([nameVariants(row.name),row.city,row.address,row.equipment,equipmentLabel(row.equipment),row.instagram_url,row.website_url,row.public_phone,String(row.public_phone||'').replace(/\D/g,''),...people].join(' '));const transliterated=latin(text);return tokens.every(t=>text.includes(t)||transliterated.includes(latin(t)))}
 
 // Equipment analytics use one mutually exclusive group per club; AMF and QubicaAMF are the same group.
 const equipmentGroups=[['Brunswick','Brunswick'],['AMF','AMF'],['VPS','VPS / VIA'],['other','Другое'],['mixed','Смешанное'],['unknown','Не указано']];
@@ -65,11 +65,17 @@ function equipmentGroup(value){
  if(/\b(?:vps|via|switch)\b|(?:^|[^а-яё])(?:впс|виа|свич|свитч)(?:$|[^а-яё])/.test(raw))names.push('VPS');
  return names.length>1?'mixed':names[0]||'other';
 }
+function equipmentLabel(value){
+ const group=equipmentGroup(value);
+ if(group==='unknown')return '';
+ if(group==='other'||group==='mixed')return clean(value);
+ return equipmentGroups.find(([key])=>key===group)?.[1]||clean(value);
+}
 // Keep specific existing models when an unrelated field is edited; new choices use the directory's manufacturer groups.
 function equipmentSelect(raw){
  const original=clean(raw),group=equipmentGroup(original);
  const select=node('select'),choices=[['','Не указано'],['Brunswick','Brunswick'],['AMF','AMF'],['VPS / VIA','VPS / VIA']];
- const initial=group==='unknown'?'':group==='VPS'?'VPS / VIA':group==='other'||group==='mixed'?original:group;
+ const initial=equipmentLabel(original);
  if(initial&&!choices.some(([value])=>value===initial))choices.push([initial,initial]);
  for(const [value,label] of choices){const option=node('option','',label);option.value=value;select.append(option)}
  select.value=initial;select.setAttribute('aria-label','Оборудование');
@@ -136,7 +142,7 @@ function showList(){
 }
 function drawList(){if(!listBox)return;drawEquipment();listBox.replaceChildren();const q=query.trim(),items=filteredRows();if(countBox){const opened=items.filter(r=>r.is_open).length;const status=(label,num,closed)=>{const s=node('div','directory-status-count'+(closed?' closed':''));s.append(node('span','directory-status-dot'),node('span','',label),node('strong','',num));return s};countBox.replaceChildren(status('Открыто',opened,false),status('Закрыто',items.length-opened,true))}
  if(!items.length){const c=card('directory-empty');c.append(node('strong','',q||equipmentFilter?'Ничего не найдено':'Пока нет боулинг-центров'));if(!q&&!equipmentFilter&&can('create'))c.append(node('p','','Нажмите плюс, чтобы добавить первый центр.'));listBox.append(c);return}
- for(const row of items){const b=btn('',()=>showDetail(row),'directory-list-card'+(!row.is_open?' directory-closed':'')),top=node('div','directory-list-top'),name=node('strong','',row.name),badge=node('span','directory-badge'+(!row.is_open?' closed':''),row.is_open?'Открыто':'Закрыто');top.append(name,badge);b.append(top);const location=directoryAddress(row);if(location)b.append(node('small','',location));if(row.equipment)b.append(node('small','directory-equipment',row.equipment));listBox.append(b)}
+ for(const row of items){const b=btn('',()=>showDetail(row),'directory-list-card'+(!row.is_open?' directory-closed':'')),top=node('div','directory-list-top'),name=node('strong','',row.name),badge=node('span','directory-badge'+(!row.is_open?' closed':''),row.is_open?'Открыто':'Закрыто');top.append(name,badge);b.append(top);const location=directoryAddress(row);if(location)b.append(node('small','',location));const equipment=equipmentLabel(row.equipment);if(equipment)b.append(node('small','directory-equipment',equipment));listBox.append(b)}
 }
 function phoneHref(s){const v=String(s??'').replace(/[^\d+]/g,'');return /^\+?\d{5,20}$/.test(v)?'tel:'+v:null}
 /* Open a chat only on user tap. Normalize Ukrainian local numbers and international E.164. */
@@ -170,7 +176,7 @@ function copyPhone(value,b){return copyDirectoryText(value,b,'phone')}
 function copyAddress(value,b){return copyDirectoryText(value,b,'address')}
 function showDetail(row){if(!active)return;selected=row;editRow=null;resetScreen('detail');const w=wrap(),loc=card('directory-detail'),top=node('div','directory-detail-top');top.append(node('strong','directory-detail-name',row.name),node('span','directory-badge'+(!row.is_open?' closed':''),row.is_open?'Открыто':'Закрыто'));loc.append(top);const line=node('div','directory-location'),address=directoryAddress(row),copy=btn('',()=>copyAddress(address,copy),'directory-local-action');copy.innerHTML=icon('copy');copy.title='Копировать адрес';copy.setAttribute('aria-label',copy.title);copy.disabled=!address;const v=node('div','directory-location-text');v.append(node('small','','Адрес'),node('span','',address||'Точка на карте'));line.append(copy,v);loc.append(line);w.append(loc);
  const mapCard=card('directory-map-card'),map=node('div','smb-centers-map directory-detail-map');mapCard.append(map);w.append(mapCard);mapRef=map;maps()?.draw(map,[marker(row)],null,null,{pinShape:'drop'});
- const details=card('directory-info');details.append(infoRow('Количество дорожек',row.lane_count==null?'—':row.lane_count),infoRow('Оборудование',row.equipment||'Не указано'));const instagram=instagramRow(row.instagram_url);if(instagram)details.append(instagram);const website=websiteRow(row.website_url),phone=publicPhoneRow(row.public_phone);if(website)details.append(website);if(phone)details.append(phone);w.append(details);
+ const details=card('directory-info');details.append(infoRow('Количество дорожек',row.lane_count==null?'—':row.lane_count),infoRow('Оборудование',equipmentLabel(row.equipment)||'Не указано'));const instagram=instagramRow(row.instagram_url);if(instagram)details.append(instagram);const website=websiteRow(row.website_url),phone=publicPhoneRow(row.public_phone);if(website)details.append(website);if(phone)details.append(phone);w.append(details);
  const people=card('directory-contacts'),head=node('div','directory-section-head');head.append(node('strong','','Ключевые сотрудники'));if(can('edit')){const add=btn('',()=>showForm(row,null,true),'directory-local-action add');add.innerHTML=icon('add');add.setAttribute('aria-label','Добавить контакт');head.append(add)}people.append(head);
  const contacts=Array.isArray(row.contacts)?row.contacts:[];if(!contacts.length)people.append(node('p','directory-subtle','Сотрудники не добавлены'));
  for(const c of contacts){if(!c||typeof c!=='object')continue;const line=node('div','directory-contact-row'),left=node('div','directory-contact-info'),name=clean(c.name),role=clean(c.role),phone=clean(c.phone);left.append(node('strong','',name||role||'Контакт'));if(name&&role)left.append(node('small','',role));if(phone)left.append(node('span','directory-phone',phone));const buttons=node('div','directory-contact-actions'),href=phoneHref(phone);if(href){const link=node('a','directory-local-action add');link.href=href;link.innerHTML=icon('phone');link.setAttribute('aria-label','Позвонить');buttons.append(link);appendMessengerActions(buttons,phone)}if(phone){const b=btn('',()=>copyPhone(phone,b),'directory-local-action');b.innerHTML=icon('copy');b.setAttribute('aria-label','Копировать телефон');buttons.append(b)}line.append(left,buttons);people.append(line)}w.append(people);
