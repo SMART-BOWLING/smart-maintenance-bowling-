@@ -152,7 +152,7 @@ function renderOpt(){
  if(!rows.length)wrap.append(message('Список пуст','Добавьте запчасти из основного склада.'));
  const list=node('div','stock-opt-grid');
  for(const r of rows){
-  const c=node('article','stock-opt-card'),top=node('div','stock-opt-row');const copy=window.smbPartCardTools?.copy(r.part_number);if(copy)top.append(copy);top.append(node('strong','stock-number',r.part_number),node('strong','stock-opt-qty',r.quantity+' шт.'));c.append(top);
+  const c=node('article','stock-opt-card'),top=node('div','stock-opt-row');const copy=window.smbPartCardTools?.copy(r.part_number);if(copy)top.append(copy);const quantity=node('span','stock-quantity');quantity.title='В оптимизации: '+r.quantity;quantity.setAttribute('aria-label',quantity.title);quantity.innerHTML=cube;quantity.append(node('strong','',String(r.quantity)));top.append(node('strong','stock-number',r.part_number),quantity);c.append(top);
   const body=node('div','stock-opt-card-body'),price=node('div','stock-opt-prices');price.append(optMetric('Цена за шт.',optMoney(r.unit_usd,true)),optMetric('Сумма',r.unit_usd==null?'—':optMoney(Number(r.unit_usd)*Number(r.quantity))));body.append(optPhoto(r),price);c.append(body);
   if(optChange()){const buttons=node('div','stock-opt-ops');buttons.append(optBtn('ИЗМЕНИТЬ','stock-operation stock-opt-add',()=>optEditor(r,'set')),optBtn('ПРОДАТЬ','stock-operation stock-take',()=>optEditor(r,'take')),button('Убрать из оптимизации','trash',()=>optEditor(r,'remove'),'stock-opt-remove eq-tone-delete'));c.append(buttons)}
   list.append(c)
