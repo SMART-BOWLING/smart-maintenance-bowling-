@@ -276,16 +276,27 @@ function showPartPhotoViewer(url,partNumber,external=false){
  img.src=url;d.showModal();
 }
 async function loadPartPhoto(photo,caption,partNumber,isCurrent){
- const id=String(partNumber??'').trim();if(!id){caption.textContent='Номер детали не указан';return}photo.classList.add('smb-photo-pending');
- try{let url=await findPartPhoto(id);if(!isCurrent())return;let external=false;if(!url){url=distributorPhotoUrl(id);external=Boolean(url)}if(!url){photo.classList.remove('smb-photo-pending');caption.textContent='Фото не найдено в библиотеке';return}
+ const id=String(partNumber??'').trim();if(!id){caption.textContent='Номер детали не указан';return}if(!isCurrent())return;
+ photo.classList.add('smb-photo-pending');
+ const official=distributorPhotoUrl(id);
+ const showError=message=>{if(isCurrent()){photo.classList.remove('smb-photo-pending');caption.textContent=message}};
+ function show(url,external,onFailure){
+  if(!isCurrent())return;
   caption.textContent='';const img=node('img');img.alt='Запчасть '+id;img.referrerPolicy=external?'strict-origin-when-cross-origin':'no-referrer';img.decoding='async';
   const preview=node('button','part-photo-open');preview.type='button';preview.title='Открыть фото';preview.setAttribute('aria-label','Открыть фото запчасти '+id);preview.onclick=()=>showPartPhotoViewer(url,id,external);
   const thumb=/^https:\/\/res\.cloudinary\.com\/[^/]+\/image\/upload\//.test(url)?url.replace('/image/upload/','/image/upload/c_limit,w_640,q_auto,f_auto/'):url;
-  let triedOriginal=thumb===url;
-  img.onload=()=>{if(!isCurrent())return;preview.append(img);photo.classList.remove('smb-photo-pending');photo.classList.add('has-photo');photo.replaceChildren(preview);if(external){photo.classList.add('external-photo');photo.append(node('span','external-photo-source','QubicaAMF eShop'))}};
-  img.onerror=()=>{if(!isCurrent())return;if(!triedOriginal){triedOriginal=true;img.src=url;return}photo.classList.remove('smb-photo-pending');caption.textContent=external?'Фото не найдено в библиотеке или eShop':'Не удалось загрузить фотографию'};
+  let triedOriginal=thumb===url,finished=false;
+  img.onload=()=>{if(finished||!isCurrent())return;finished=true;preview.append(img);photo.classList.remove('smb-photo-pending');photo.classList.add('has-photo');photo.replaceChildren(preview);if(external){photo.classList.add('external-photo');photo.append(node('span','external-photo-source','QubicaAMF eShop'))}};
+  img.onerror=()=>{if(finished||!isCurrent())return;if(!triedOriginal){triedOriginal=true;img.src=url;return}finished=true;onFailure()};
   img.src=thumb;
- }catch(e){if(isCurrent()){photo.classList.remove('smb-photo-pending');caption.textContent='Не удалось проверить библиотеку: '+e.message}}
+ }
+ async function localPhoto(){
+  if(!isCurrent())return;
+  try{const url=await findPartPhoto(id);if(!isCurrent())return;if(!url){showError(official?'Фото не найдено в библиотеке или eShop':'Фото не найдено в библиотеке');return}
+   show(url,false,()=>showError(official?'Фото недоступно в библиотеке и eShop':'Не удалось загрузить фотографию'));
+  }catch(e){showError('Не удалось проверить библиотеку: '+e.message)}
+ }
+ if(official)show(official,true,localPhoto);else await localPhoto();
 }
 
 /* Live stock balances for the active club, from the same RLS-protected catalog as Stock. */
