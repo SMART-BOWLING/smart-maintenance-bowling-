@@ -1,4 +1,4 @@
-/* Local owner preview. No default-theme changes outside the settings panel. */
+/* Personal account theme. Semantic status and add/delete colors stay fixed. */
 :root[data-smb-design-theme="red"]{--design-soft:#f5e4de;--design-ink:#91413b;--design-strong:#a64c43;--design-border:#dcb4aa;--design-bar:#c88778;--design-wash:#fbf7f5;--design-page:#f8f6f5}
 :root[data-smb-design-theme="blue"]{--design-soft:#e3edf7;--design-ink:#345d83;--design-strong:#4d759c;--design-border:#b4cce0;--design-bar:#86a7c3;--design-wash:#f5f8fb;--design-page:#f5f7fa}
 :root[data-smb-design-theme="violet"]{--design-soft:#eee7f5;--design-ink:#674c81;--design-strong:#80689c;--design-border:#cdbedc;--design-bar:#a58ebc;--design-wash:#f9f6fc;--design-page:#f7f5fa}
@@ -98,3 +98,15 @@
 :root[data-smb-design-theme] .billiard-heat-cell:is([style*="66, 127, 99"],[style*="66,127,99"]){filter:var(--design-heat-filter)}
 /* The game iframe uses its own fixed page background; keep the timeline state cells unchanged. */
 :root[data-smb-design-theme]:has(#stage),:root[data-smb-design-theme]:has(#stage) body{background:var(--design-page)}
+
+/* Arbitrary color uses the same derived accent tokens, not semantic status colors. */
+.smb-design-custom{margin:0 16px 12px;display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid #e1e5e8;border-radius:9px;background:#fff;min-width:0}
+.smb-design-custom.smb-design-custom-selected{border-color:var(--design-border,#b0cabd);background:var(--design-wash,#f0f6f2);box-shadow:inset 0 0 0 1px var(--design-border,#b0cabd)}
+.smb-design-color{display:block;width:43px;height:38px;flex:0 0 43px;padding:3px;border:1px solid #dfe3e7;border-radius:7px;background:#fff;cursor:pointer}
+.smb-design-color::-webkit-color-swatch-wrapper{padding:2px}.smb-design-color::-webkit-color-swatch{border:0;border-radius:4px}.smb-design-color::-moz-color-swatch{border:0;border-radius:4px}
+.smb-design-custom-label{font-size:14px;color:var(--text);flex:1;min-width:0;cursor:pointer}
+.smb-design-hex{width:104px;max-width:40%;min-width:0;height:38px;padding:6px 8px;border:1px solid #dfe3e7;border-radius:7px;background:#fff;text-align:center;font:inherit;font-size:14px;color:var(--text)}
+.smb-design-status{margin:0;padding:0 16px 12px;font-size:12px;color:#74808d}
+.smb-design-status.error{color:#a6535d}
+.smb-design-status[hidden]{display:none}
+.smb-design-option:disabled,.smb-design-color:disabled,.smb-design-hex:disabled{opacity:.55;cursor:default}
