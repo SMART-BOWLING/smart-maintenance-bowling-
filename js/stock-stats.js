@@ -3,8 +3,9 @@
 const A=window.smbAnalytics,node=(t,c,v)=>{const e=document.createElement(t);if(c)e.className=c;if(v!==undefined)e.textContent=String(v);return e},fmt=n=>n==null?'—':Number(n).toLocaleString('ru-RU',{maximumFractionDigits:2});
 const calendar=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Kyiv',year:'numeric',month:'2-digit',day:'2-digit'}),key=d=>{const dt=new Date(d);if(!d||!Number.isFinite(dt.getTime()))return '';const p=Object.fromEntries(calendar.formatToParts(dt).map(x=>[x.type,x.value]));return p.year+'-'+p.month+'-'+p.day},mm=n=>String(n).padStart(2,'0'),number=v=>v===null||v===undefined||v===''||!Number.isFinite(Number(v))?null:Number(v);
 function destination(row,store){
- const raw=String(store?(String(row.buyer||'').trim()||row.equipment_id||''):row.equipment_id||'').trim().replace(/\s+/g,' ');
+ const raw=String(store?(String(row.buyer_display||row.buyer||'').trim()||row.equipment_id||''):row.equipment_id||'').trim().replace(/\s+/g,' ');
  if(!raw)return {key:'missing:',label:store?'Не указан':'Не указано',missing:true};
+ if(store&&row.buyer_directory_id)return {key:'club:'+row.buyer_directory_id,label:raw};
  if(store){const digits=raw.replace(/[^0-9]/g,'');const phone=/^[+0-9(). -]+$/.test(raw)&&digits.length>=6;return {key:phone?'phone:'+(/^0[0-9]{9}$/.test(digits)?'38'+digits:digits):'name:'+raw.toLowerCase(),label:raw}}
  const m=raw.match(/^(?:lane|pinspotter|p\s*\.?\s*s\s*\.?)\s*[-–]?\s*(\d{1,3})(?:\s*[-–]\s*(\d{1,3}))?$/i)||raw.match(/^(\d{1,3})\s*[-–]\s*(\d{1,3})$/);
  const label=m?'LANE '+Number(m[1])+(m[2]?'-'+Number(m[2]):''):raw.toLowerCase()==='натирочная машина'?'Натирочная машина':raw;
