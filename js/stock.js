@@ -122,13 +122,13 @@ async function optRpc(action,values={},signal){
 function optBtn(label,cls,fn){const b=node('button',cls,label);b.type='button';b.onclick=fn;return b}
 function optAdd(item){const b=optBtn('В ОПТИМИЗАЦИЮ','stock-operation stock-opt-add',e=>{e.stopPropagation();optEditor(item,'set')});b.disabled=!(Number(item.stock_quantity)>0);return b}
 function closeOptDialog(force=false){const d=optDialog;if(!d||d.busy&&!force)return;optDialog=null;d.controller.abort();if(d.el.open)d.el.close();d.el.remove()}
-function disposeOpt(){closeOptDialog(true);optPage?.controller?.abort();optPage=null}
+function disposeOpt(){if(storeExport?.optimization)disposeStoreExport();closeOptDialog(true);optPage?.controller?.abort();optPage=null}
 function openOpt(){
  if(!visible||!grid||!optAllowed()||selected||takeForm||newPart||stockStats||storeExport||clubHistory)return;
  cancel();photoObserver?.disconnect();photoObserver=null;closeViewer();optPage={identity,scroll:host.scrollTop,searchOpen,rows:null,error:'',loading:false,controller:null};searchOpen=false;grid=null;loadOpt()
 }
 async function loadOpt(){
- const s=optPage;if(!s||s.loading||!optAllowed())return;s.controller?.abort();s.controller=new AbortController();s.loading=true;s.error='';renderOpt();
+ const s=optPage;if(!s||s.loading||storeExport?.optimization||!optAllowed())return;s.controller?.abort();s.controller=new AbortController();s.loading=true;s.error='';renderOpt();
  try{const rows=await optRpc('list',{},s.controller.signal);if(optPage===s&&!s.controller.signal.aborted)s.rows=rows}catch(e){if(optPage===s&&!s.controller.signal.aborted)s.error=e.message}
  finally{if(optPage===s&&!s.controller.signal.aborted){s.loading=false;renderOpt();if(s.restoreScroll!=null){host.scrollTop=s.restoreScroll;delete s.restoreScroll}}}
 }
@@ -252,13 +252,14 @@ function orderOriginCrumbs(taking=false){
  return true
 }
 
-// Store-only catalog export: no buyer data or inventory writes.
+// Shared stock catalog export: no buyer data or inventory writes.
 const mayExportStore=()=>storeMode&&(!window.siteCan||window.siteCan('store.read'));
 function disposeStoreExport(){const st=storeExport;storeExport=null;if(!st)return;st.controller?.abort();if(st.url)URL.revokeObjectURL(st.url)}
 function openStoreExport(){if(!visible||!identity||!grid||!mayExportStore()||selected||clubHistory||newPart||takeForm)return;
  listScroll=host.scrollTop;listSearchOpen=searchOpen;searchOpen=false;photoObserver?.disconnect();photoObserver=null;grid=null;storeExport={identity,withPhotos:true,busy:false,url:null,rows:items.length,progress:'',error:'',photoCount:null};renderStoreExport();host.scrollTop=0
 }
-function closeStoreExport(){if(!storeExport)return;disposeStoreExport();searchOpen=listSearchOpen;const wrap=node('div','stock-wrap');grid=node('div','stock-grid');wrap.append(grid);host.replaceChildren(wrap);header();draw();host.scrollTop=listScroll}
+function openOptExport(){if(!visible||!optAllowed()||!optPage||optPage.loading||optDialog||storeExport||!optPage.rows?.length)return;storeExport={identity,optimization:true,scroll:host.scrollTop,withPhotos:true,busy:false,url:null,rows:optPage.rows.length,progress:'',error:'',photoCount:null};renderStoreExport();host.scrollTop=0}
+function closeStoreExport(){if(!storeExport)return;const st=storeExport;disposeStoreExport();if(st.optimization){renderOpt();host.scrollTop=st.scroll;return}searchOpen=listSearchOpen;const wrap=node('div','stock-wrap');grid=node('div','stock-grid');wrap.append(grid);host.replaceChildren(wrap);header();draw();host.scrollTop=listScroll}
 function renderStoreExport(){
  const st=storeExport;if(!st)return;header();const wrap=node('div','stock-export-wrap'),card=node('section','smb-analytics-card stock-export-card');
  card.append(node('h2','smb-analytics-title','Экспорт в Excel'));const metrics=node('div','smb-analytics-kpis');const m=node('div','smb-analytics-kpi');m.append(node('small','','Позиций'),node('strong','',String(st.rows)));metrics.append(m);card.append(metrics);
@@ -268,11 +269,17 @@ function renderStoreExport(){
  else{const make=node('button','stock-entry-save','Сформировать Excel');make.type='button';make.disabled=st.busy||!st.rows;make.onclick=prepareStoreExport;card.append(make)}wrap.append(card);host.replaceChildren(wrap)
 }
 async function prepareStoreExport(){
- const st=storeExport;if(!st||st.busy||!mayExportStore()||!window.smbStoreExport)return;
- st.busy=true;st.error='';st.progress='Получение актуального остатка…';st.controller=new AbortController();const signal=st.controller.signal,valid=()=>visible&&mayExportStore()&&storeExport===st&&identity===st.identity&&!signal.aborted;
+ const st=storeExport,allowed=()=>st?.optimization?optAllowed()&&!!optPage:mayExportStore();if(!st||st.busy||!allowed()||!window.smbStoreExport)return;
+ st.busy=true;st.error='';st.progress='Получение актуального остатка…';st.controller=new AbortController();const signal=st.controller.signal,valid=()=>visible&&allowed()&&storeExport===st&&identity===st.identity&&!signal.aborted;
  renderStoreExport();
  try{const t=await document.getElementById('gameFrame').contentWindow.gameManualToken();if(!t||!valid())throw Error('Войдите в аккаунт заново.');
-  const fresh=(await fetchRows(t,'store_parts_stock',{select:'part_id,part_number,bowling_center,image_url,stock_quantity,has_own_photo,created_at',bowling_center:'eq.STORE',order:'part_number.asc,part_id.asc'},signal)).filter(r=>r.bowling_center==='STORE'&&r.part_number);if(!valid())return;if(!fresh.length)throw Error('Магазин пока пуст');
+  let fresh;
+  if(st.optimization){
+   const allocations=await optRpc('list',{},signal);if(!valid())return;
+   const inventory=st.withPhotos?await fetchRows(t,'club_parts_stock',{select:'part_id,part_number,bowling_center,image_url,stock_quantity,has_own_photo,created_at',bowling_center:'eq.SKYMALL',order:'part_number.asc,part_id.asc'},signal):[];
+   const byId=new Map(inventory.map(r=>[r.part_id,r]));fresh=allocations.map(r=>({...byId.get(r.part_id),...r,bowling_center:'SKYMALL',stock_quantity:r.quantity}));if(!valid())return;optPage.rows=allocations;
+  }else fresh=(await fetchRows(t,'store_parts_stock',{select:'part_id,part_number,bowling_center,image_url,stock_quantity,has_own_photo,created_at',bowling_center:'eq.STORE',order:'part_number.asc,part_id.asc'},signal)).filter(r=>r.bowling_center==='STORE'&&r.part_number);
+  if(!valid())return;if(!fresh.length)throw Error(st.optimization?'Оптимизация склада пока пуста':'Магазин пока пуст');
   st.rows=fresh.length;const photos=Array(fresh.length).fill(null);let done=0,photoCount=0,cursor=0;
   if(st.withPhotos){
    const fallback=new Map(items.filter(r=>r.library_image).map(r=>[String(r.part_number),safeImage(r.library_image)]));
@@ -287,7 +294,7 @@ async function prepareStoreExport(){
    await Promise.all(Array.from({length:Math.min(4,fresh.length)},work));if(!valid())return;st.photoCount=photoCount
   }
   st.progress='Формирование файла…';renderStoreExport();const d=new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Kyiv',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
-  const bytes=window.smbStoreExport.build(fresh,{withPhotos:st.withPhotos,photos,day:d});if(!valid())return;st.url=URL.createObjectURL(new Blob([bytes],{type:window.smbStoreExport.MIME}));st.filename='Магазин_'+d+'.xlsx';st.progress='Файл готов'
+  const bytes=window.smbStoreExport.build(fresh,{withPhotos:st.withPhotos,photos,day:d,optimization:!!st.optimization});if(!valid())return;st.url=URL.createObjectURL(new Blob([bytes],{type:window.smbStoreExport.MIME}));st.filename=(st.optimization?'СКЛАД КИЕВ':'СКЛАД ХАРЬКОВ')+'.xlsx';st.progress='Файл готов'
  }catch(e){if(valid()){st.progress='';st.error=e.message||'Не удалось сформировать Excel'}}finally{if(valid()){st.busy=false;renderStoreExport()}}
 }
 
@@ -333,7 +340,7 @@ async function loadStockStats(){
 }
 function header(loading=false,enabled=true){
  crumbs.replaceChildren();crumbs.classList.remove('order-origin-crumbs');actions.replaceChildren();actions.classList.toggle('stock-store-actions',storeMode);actions.classList.toggle('stock-opt-actions',optAllowed());document.body.classList.toggle('stock-search-open',!selected&&!clubHistory&&!newPart&&!takeForm&&!optPage&&enabled&&searchOpen);
- if(optPage&&enabled){const root=node('button','eq-crumb-link',stockTitle());root.type='button';root.onclick=closeOpt;crumbs.append(root,node('span','eq-crumb-sep','›'),node('span','eq-crumb-current','Оптимизация склада'));const refresh=button('Обновить','refresh',loadOpt,'smb-header-action eq-tone-refresh');refresh.disabled=loading;actions.append(refresh);return}
+ if(optPage&&enabled){const root=node('button','eq-crumb-link',stockTitle());root.type='button';root.onclick=closeOpt;crumbs.append(root,node('span','eq-crumb-sep','›'));if(storeExport?.optimization){const back=node('button','eq-crumb-link','Оптимизация склада');back.type='button';back.onclick=closeStoreExport;crumbs.append(back,node('span','eq-crumb-sep','›'),node('span','eq-crumb-current','Excel'));return}crumbs.append(node('span','eq-crumb-current','Оптимизация склада'));const exportBtn=button('Экспорт в Excel','export',openOptExport,'smb-header-action eq-tone-search'),refresh=button('Обновить','refresh',loadOpt,'smb-header-action eq-tone-refresh');exportBtn.disabled=loading||!optPage.rows?.length;refresh.disabled=loading;actions.append(exportBtn,refresh);return}
  if(stockStats&&enabled){const root=node('button','eq-crumb-link',stockTitle());root.type='button';root.onclick=closeStockStats;crumbs.append(root,node('span','eq-crumb-sep','›'),node('span','eq-crumb-current','Статистика'));const refresh=button('Обновить','refresh',loadStockStats,'smb-header-action eq-tone-refresh');refresh.disabled=loading;actions.append(refresh);return}
  if(storeExport&&enabled){const root=node('button','eq-crumb-link','Магазин');root.type='button';root.onclick=closeStoreExport;crumbs.append(root,node('span','eq-crumb-sep','›'),node('span','eq-crumb-current','Excel'));return}
  if(takeForm&&enabled){if(orderOriginCrumbs(true)||statsOriginCrumbs(true))return;const s=takeForm,root=node('button','eq-crumb-link',stockTitle());root.type='button';root.disabled=s.busy;root.onclick=()=>closeTake(true);const sep=()=>node('span','eq-crumb-sep','›');const part=node('button','eq-crumb-link',s.item.part_number);part.type='button';part.disabled=s.busy;part.onclick=()=>closeTake(false);const current=node('span','eq-crumb-current',s.receipt?'Добавить':storeMode?'Продать':'Взять');current.setAttribute('aria-current','page');crumbs.append(root,sep(),part,sep(),current);return}
