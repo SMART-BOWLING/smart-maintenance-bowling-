@@ -1,0 +1,22 @@
+/* User-specific menu sorting mode, using a dedicated touch-friendly grip. */
+#menuOrderSettings[hidden],#menuOrderStart[hidden],#menuOrderCancel[hidden],#menuOrderOkay[hidden],#menuOrderStatus[hidden]{display:none!important}
+.menu-order-setting-row{gap:8px;padding:8px 12px;min-height:56px}
+.menu-order-setting-actions{display:flex;align-items:center;justify-content:flex-end;gap:7px;flex-wrap:wrap}
+.menu-order-setting-actions button{min-height:42px;border:0;border-radius:8px;padding:8px 12px;font:inherit;font-size:13px;font-weight:650;cursor:pointer;background:var(--smb-history-bg,#ebeff5);color:var(--smb-history-color,#5b7090);touch-action:manipulation}
+.menu-order-setting-actions #menuOrderStart{min-width:145px}.menu-order-setting-actions #menuOrderStart.menu-order-saved{background:var(--smb-add-bg,#e1efe7);color:var(--smb-add-color,#3d8062)}
+.menu-order-setting-actions #menuOrderOkay{min-width:65px;background:var(--smb-add-bg,#e1efe7);color:var(--smb-add-color,#3d8062)}
+.menu-order-setting-actions #menuOrderCancel{background:#edf0f4;color:#657382}
+.menu-order-setting-actions button:disabled{opacity:.45;cursor:default}
+.menu-order-status{padding:0 16px 12px;color:#657382;font-size:13px;line-height:1.45}.menu-order-status.error{color:#a95d65}
+#drawer.menu-order-editing .drawer-content{display:flex;flex-direction:column;gap:5px}
+.menu-order-row{display:flex;flex:0 0 auto;align-items:center;min-width:0;background:#f5f6f8;border:1px solid #e6e9ed;border-radius:9px;gap:4px;padding-right:5px}
+.menu-order-row:has(>.settings-link[hidden]){display:none!important}
+#drawer.menu-order-editing .menu-order-row>.settings-link{width:auto;min-width:0;flex:1 1 auto;pointer-events:none;opacity:1;cursor:default;padding:8px 9px;gap:9px}
+.menu-order-handle{flex:0 0 40px;width:40px;height:44px;display:grid;place-items:center;border:0;border-radius:8px;padding:0;background:#e9edf1;color:#627184;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+.menu-order-handle:active{cursor:grabbing}
+.menu-order-row.menu-order-dragging{background:#e8eff5;border-color:#8ca5ba;box-shadow:0 2px 8px #25415d20}.menu-order-row.menu-order-dragging .menu-order-handle{color:#365a76;background:#d5e3ef}
+
+/* Hidden menu buttons remain hidden even though normal navigation uses display:flex. */
+#drawer .drawer-content .settings-link[hidden]{display:none!important}
+
+#drawer .menu-order-hidden-pages[hidden],.menu-order-row:has(>.settings-link.profile-hidden){display:none!important}

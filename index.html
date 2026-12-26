@@ -10,8 +10,8 @@ if(beta&&(!release.owner||!valid(release.candidate))){fail("Beta доступн�
 let id=beta?release.candidate:release.active;if(!valid(id))id="root";
 const folder=id==="root"?ROOT:new URL("releases/"+id+"/",ROOT);const entry=id==="root"?new URL("index.live.html",ROOT):new URL("index.html",folder);
 try{const r=await fetch(entry,{cache:"no-store"});if(!r.ok)throw Error();let page=await r.text();if(!/<head[^>]*>/i.test(page))throw Error();
-const cfg=JSON.stringify({mode:beta?"beta":"live",active:release.active,candidate:release.candidate,owner:release.owner}).replace(/</g,"\\u003c");
-const injected='<base href="'+folder.href+'"><script>window.__SMB_RELEASE='+cfg+';<\/script><script src="'+new URL("js/beta-runtime.js?v=20261225-stock-cost",ROOT).href+'"><\/script><script src="'+new URL("js/release-ui.js?v=20261225-settings-clean",ROOT).href+'"><\/script>';
+const cfg=JSON.stringify({mode:beta?"beta":"live",active:release.active,candidate:release.candidate,owner:release.owner,published_at:release.published_at}).replace(/</g,"\\u003c");
+const injected='<base href="'+folder.href+'"><script>window.__SMB_RELEASE='+cfg+';<\/script><script src="'+new URL("js/beta-runtime.js?v=20261225-stock-cost",ROOT).href+'"><\/script><script src="'+new URL("js/release-ui-20261226-versions.js?v=20261226-versions",ROOT).href+'"><\/script>';
 page=page.replace(/href="manifest\.webmanifest[^"]*"/i,()=> 'href="'+new URL("manifest.webmanifest",ROOT).href+'"').replace(/<head[^>]*>/i,m=>m+injected);document.open();document.write(page);document.close();
 }catch{fail(beta?"Beta пока не опубликована.":"Не удалось загрузить версию сайта. Обнови страницу.")}
 })();
