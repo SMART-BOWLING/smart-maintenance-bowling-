@@ -37,7 +37,22 @@ const aliasIndex=new Map(Object.entries(directoryNameAliases).map(([name,variant
 const commonNameWords={bowling:'боулінг боулинг',club:'клуб',park:'парк',hall:'хол холл зал',city:'сіті сити',strike:'страйк',bowl:'боул бол',mall:'мол молл',hotel:'готель отель'};
 function nameVariants(name){const base=searchText(name),words=base.split(/\s+/).map(w=>commonNameWords[w]||'').join(' ');return [name,aliasIndex.get(nameKey(name))||'',words].join(' ')}
 
-function matches(row,q){const tokens=searchText(q).split(/\s+/).filter(Boolean);if(!tokens.length)return true;const people=(Array.isArray(row.contacts)?row.contacts:[]).filter(c=>c&&typeof c==='object').flatMap(c=>[c.name,c.role,c.phone,String(c.phone||'').replace(/\D/g,'')]);const text=searchText([nameVariants(row.name),row.city,row.address,row.equipment,row.instagram_url,row.website_url,row.public_phone,String(row.public_phone||'').replace(/\D/g,''),...people].join(' '));const transliterated=latin(text);return tokens.every(t=>text.includes(t)||transliterated.includes(latin(t)))}
+// Ukrainian telephone forms are equivalent for exact directory searches.
+function directoryPhoneKey(raw){
+ const v=clean(raw).normalize('NFKC');
+ if(!/^\+?[\d\s().\-\u2010-\u2015]+$/.test(v))return '';
+ const n=v.replace(/\D/g,'');
+ if(/^380\d{9}$/.test(n))return n;
+ if(/^00380\d{9}$/.test(n))return n.slice(2);
+ if(v.startsWith('+'))return '';
+ if(/^80\d{9}$/.test(n))return '3'+n;
+ if(/^0\d{9}$/.test(n))return '38'+n;
+ return '';
+}
+function directoryContactPhones(row){
+ return [row.public_phone,...(Array.isArray(row.contacts)?row.contacts:[]).filter(c=>c&&typeof c==='object').map(c=>c.phone)];
+}
+function matches(row,q){const phone=directoryPhoneKey(q);if(phone)return directoryContactPhones(row).some(v=>directoryPhoneKey(v)===phone);const tokens=searchText(q).split(/\s+/).filter(Boolean);if(!tokens.length)return true;const people=(Array.isArray(row.contacts)?row.contacts:[]).filter(c=>c&&typeof c==='object').flatMap(c=>[c.name,c.role,c.phone,String(c.phone||'').replace(/\D/g,'')]);const text=searchText([nameVariants(row.name),row.city,row.address,row.equipment,row.instagram_url,row.website_url,row.public_phone,String(row.public_phone||'').replace(/\D/g,''),...people].join(' '));const transliterated=latin(text);return tokens.every(t=>text.includes(t)||transliterated.includes(latin(t)))}
 
 // Equipment analytics use one mutually exclusive group per club; AMF and QubicaAMF are the same group.
 const equipmentGroups=[['Brunswick','Brunswick'],['AMF','AMF'],['VPS','VPS / VIA'],['other','Другое'],['mixed','Смешанное'],['unknown','Не указано']];
@@ -87,7 +102,7 @@ function header(){
  searchField=searchInput=searchButton=null;crumbs.replaceChildren();actions.replaceChildren();if(!active)return;
  if(screen==='list'){
  const title=node('span',searchOpen?'eq-crumb-root eq-search-title':'eq-crumb-root','Боулинг-центры');crumbs.append(title);
- if(searchOpen){searchField=node('label','eq-top-search');searchInput=node('input');searchInput.type='search';searchInput.placeholder='Поиск центра';searchInput.setAttribute('aria-label','Поиск боулинг-центров');searchInput.value=query;searchInput.autocomplete='off';searchInput.enterKeyHint='search';searchInput.oninput=()=>{query=searchInput.value;drawList();updateMapFilter()};searchInput.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();toggleSearch(false)}else if(e.key==='Enter'){e.preventDefault();searchInput.blur()}};searchField.append(searchInput);crumbs.append(searchField)}
+ if(searchOpen){searchField=node('label','eq-top-search');searchInput=node('input');searchInput.type='search';searchInput.placeholder='Клуб или телефон';searchInput.setAttribute('aria-label','Поиск боулинг-центров по названию или телефону');searchInput.value=query;searchInput.autocomplete='off';searchInput.enterKeyHint='search';searchInput.oninput=()=>{query=searchInput.value;if(directoryPhoneKey(query))equipmentFilter='';drawList();updateMapFilter()};searchInput.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();toggleSearch(false)}else if(e.key==='Enter'){e.preventDefault();const hits=directoryPhoneKey(query)?filteredRows():[];searchInput.blur();if(hits.length===1)showDetail(hits[0])}};searchField.append(searchInput);crumbs.append(searchField)}
  searchButton=act(searchOpen?'close':'search',searchOpen?'Закрыть поиск':'Поиск центра',()=>toggleSearch(!searchOpen));searchButton.setAttribute('aria-expanded',String(searchOpen));actions.append(searchButton);
  if(!searchOpen){if(can('create'))actions.append(act('add','Добавить боулинг-центр',()=>showForm(null),'add'));actions.append(act('refresh','Обновить справочник',()=>load(),'refresh'))}
  }
