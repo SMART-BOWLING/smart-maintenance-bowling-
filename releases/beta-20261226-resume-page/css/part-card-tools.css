@@ -1,0 +1,5 @@
+/* Fixed, matching action buttons with unscaled 24-unit SVG viewboxes. */
+.smb-part-card-action{display:inline-grid;place-items:center;flex:0 0 36px;width:36px;height:36px;min-width:36px;min-height:36px;max-width:36px;box-sizing:border-box;padding:0;border:0;border-radius:8px;background:var(--smb-neutral-bg,#edf0f4);color:var(--smb-neutral-color,#5f6d7c);cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.smb-part-card-action>svg{display:block;flex:none;width:22px!important;height:22px!important;margin:0;padding:0;max-width:none;max-height:none}
+.smb-part-card-action.smb-part-copy-done{background:var(--smb-add-bg,#e1efe7);color:var(--smb-add-color,#3d8062)}
+@media(max-width:340px){.smb-part-card-action{flex-basis:34px;width:34px;height:34px;min-width:34px;min-height:34px;max-width:34px}.smb-part-card-action>svg{width:20px!important;height:20px!important}}
