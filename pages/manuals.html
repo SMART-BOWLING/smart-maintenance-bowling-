@@ -192,6 +192,10 @@ body.embedded.embedded-desktop-nav .topbar #menuButton{display:none!important}bo
 @media(hover:hover) and (pointer:fine){.manual-hotspots .map-marker:hover{background:var(--design-soft,var(--smb-add-bg,#e1efe7));mix-blend-mode:multiply;z-index:5}}
 </style>
 <script src="../js/manual-hotspots.js?v=20261226-ls-hotspots"></script>
+<style>
+.part-photo.external-photo{position:relative}
+.external-photo-source{position:absolute;right:7px;bottom:7px;padding:4px 7px;border-radius:6px;background:rgba(255,255,255,.94);color:#687580;font-size:11px;line-height:1.25;pointer-events:none}
+</style>
 </head><body><div class="app"><header class="topbar"><button id="menuButton" class="icon-button" aria-label="Открыть меню" aria-expanded="false" aria-controls="drawer"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button><button id="back" hidden aria-label="Назад">‹</button><h1 id="title">МАНУАЛЫ</h1><nav id="crumbs" class="crumbs" aria-label="Путь"></nav><div class="search-wrap" id="searchWrap" hidden><button id="searchToggle" class="smb-header-action eq-tone-search" aria-label="Поиск" title="Поиск" aria-expanded="false" aria-controls="searchPop"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg></button><div id="searchPop" class="search-pop" hidden><input id="search" type="search" placeholder="Поиск" aria-label="Поиск"><button id="searchClose" class="smb-header-action eq-tone-search" aria-label="Закрыть поиск" title="Закрыть поиск"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div></div><div id="manualActions" class="manual-crud-actions" hidden></div></header><div class="workspace" id="workspace"><section id="manualPage"><div class="toolbar" id="toolbar" hidden></div><main id="content" aria-live="polite"></main></section><section id="settingsPage" class="settings-page" hidden><form class="login" id="login"><strong>Вход</strong><input id="username" placeholder="Логин" autocomplete="username" required><input id="password" type="password" placeholder="Пароль" autocomplete="current-password" required><button>Войти</button><span id="error" role="alert"></span></form><div id="account" hidden class="settings-group"><div class="setting-row"><span>Пользователь</span><strong id="accountName"></strong></div><label class="setting-row">Боулинг-центр<select id="center" hidden></select></label><button id="logout" class="logout" hidden>Выйти из аккаунта</button></div></section></div></div><dialog class="drawer" id="drawer" aria-label="Основная навигация">
 
 <header class="drawer-header">
@@ -246,8 +250,16 @@ async function findPartPhoto(partNumber){
  }
  return null;
 }
+function distributorPhotoUrl(partNumber){
+ if(String(activeScheme?.manual_id??selected?.manual_id??'')!=='MAN-002'||markerStockCenter()!=='LUCKY STRIKE KH')return null;
+ const id=String(partNumber??'').trim().toUpperCase();
+ const match=id.match(/^(\d{3})[- ]?(\d{3})[- ]?(\d{3})([A-Z0-9]*|-[A-Z0-9]+)$/);
+ if(!match)return null;
+ const code=match[1]+match[2]+match[3]+match[4];
+ return 'https://eshop.qubicaamf.com/wcsstore/QUBCatalogAssetStore/catalog/thumbnails/WCS-'+encodeURIComponent(code)+'.jpg';
+}
 function closePartPhotoViewer(){const d=partPhotoViewer;if(!d)return;partPhotoViewer=null;if(d.open)d.close();d.remove()}
-function showPartPhotoViewer(url,partNumber){
+function showPartPhotoViewer(url,partNumber,external=false){
  closePartPhotoViewer();const d=node('dialog','eq-image-dialog');partPhotoViewer=d;d.setAttribute('aria-label','Фото запчасти '+partNumber);
  const bar=node('div','eq-image-toolbar'),group=node('div','eq-image-controls'),area=node('div','eq-image-viewport'),img=node('img');
  bar.append(node('strong','',partNumber),group);
@@ -256,7 +268,7 @@ function showPartPhotoViewer(url,partNumber){
  function iconButton(label,key,fn){const b=node('button','eq-image-action');b.type='button';b.title=label;b.setAttribute('aria-label',label);setIcon(b,key);b.onclick=fn;return b}
  let natural=false;const zoom=iconButton('Оригинальный размер','zoom',()=>setNatural(!natural)),close=iconButton('Закрыть фото','close',closePartPhotoViewer);
  function setNatural(on){natural=Boolean(on);area.classList.toggle('eq-image-natural',natural);setIcon(zoom,natural?'fit':'zoom');zoom.setAttribute('aria-pressed',String(natural));zoom.setAttribute('aria-label',natural?'Вписать в экран':'Оригинальный размер');zoom.title=natural?'Вписать в экран':'Оригинальный размер';area.scrollTop=area.scrollLeft=0}
- group.append(zoom,close);setNatural(false);img.alt='Запчасть '+partNumber;img.referrerPolicy='no-referrer';img.onclick=()=>setNatural(!natural);
+ group.append(zoom,close);setNatural(false);img.alt='Запчасть '+partNumber;img.referrerPolicy=external?'strict-origin-when-cross-origin':'no-referrer';img.onclick=()=>setNatural(!natural);
  img.onerror=()=>{area.replaceChildren(node('p','message','Фото недоступно'));zoom.disabled=true};
  area.append(img);d.append(bar,area);document.body.append(d);
  d.addEventListener('cancel',e=>{e.preventDefault();closePartPhotoViewer()});d.addEventListener('close',()=>{if(partPhotoViewer===d){partPhotoViewer=null;d.remove()}});
@@ -265,13 +277,13 @@ function showPartPhotoViewer(url,partNumber){
 }
 async function loadPartPhoto(photo,caption,partNumber,isCurrent){
  const id=String(partNumber??'').trim();if(!id){caption.textContent='Номер детали не указан';return}photo.classList.add('smb-photo-pending');
- try{const url=await findPartPhoto(id);if(!isCurrent())return;if(!url){photo.classList.remove('smb-photo-pending');caption.textContent='Фото не найдено в библиотеке';return}
-  caption.textContent='';const img=node('img');img.alt='Запчасть '+id;img.referrerPolicy='no-referrer';img.decoding='async';
-  const preview=node('button','part-photo-open');preview.type='button';preview.title='Открыть фото';preview.setAttribute('aria-label','Открыть фото запчасти '+id);preview.onclick=()=>showPartPhotoViewer(url,id);
+ try{let url=await findPartPhoto(id);if(!isCurrent())return;let external=false;if(!url){url=distributorPhotoUrl(id);external=Boolean(url)}if(!url){photo.classList.remove('smb-photo-pending');caption.textContent='Фото не найдено в библиотеке';return}
+  caption.textContent='';const img=node('img');img.alt='Запчасть '+id;img.referrerPolicy=external?'strict-origin-when-cross-origin':'no-referrer';img.decoding='async';
+  const preview=node('button','part-photo-open');preview.type='button';preview.title='Открыть фото';preview.setAttribute('aria-label','Открыть фото запчасти '+id);preview.onclick=()=>showPartPhotoViewer(url,id,external);
   const thumb=/^https:\/\/res\.cloudinary\.com\/[^/]+\/image\/upload\//.test(url)?url.replace('/image/upload/','/image/upload/c_limit,w_640,q_auto,f_auto/'):url;
   let triedOriginal=thumb===url;
-  img.onload=()=>{if(!isCurrent())return;preview.append(img);photo.classList.remove('smb-photo-pending');photo.classList.add('has-photo');photo.replaceChildren(preview)};
-  img.onerror=()=>{if(!isCurrent())return;if(!triedOriginal){triedOriginal=true;img.src=url;return}photo.classList.remove('smb-photo-pending');caption.textContent='Не удалось загрузить фотографию'};
+  img.onload=()=>{if(!isCurrent())return;preview.append(img);photo.classList.remove('smb-photo-pending');photo.classList.add('has-photo');photo.replaceChildren(preview);if(external){photo.classList.add('external-photo');photo.append(node('span','external-photo-source','QubicaAMF eShop'))}};
+  img.onerror=()=>{if(!isCurrent())return;if(!triedOriginal){triedOriginal=true;img.src=url;return}photo.classList.remove('smb-photo-pending');caption.textContent=external?'Фото не найдено в библиотеке или eShop':'Не удалось загрузить фотографию'};
   img.src=thumb;
  }catch(e){if(isCurrent()){photo.classList.remove('smb-photo-pending');caption.textContent='Не удалось проверить библиотеку: '+e.message}}
 }
