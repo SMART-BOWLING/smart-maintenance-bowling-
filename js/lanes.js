@@ -66,13 +66,13 @@ function renderHistory(){const shell=node('div','lanes-history-shell'),table=nod
 function renderChart(){
  const A=window.smbAnalytics,scope=window.smbFpeChart.render(bodyArea,frames,errors,chartSettings,()=>{host.scrollTop=0;draw()}),stats=aggregate(null,scope.match),period=scope.year!=='all'&&scope.month!=='all'?scope.year+'-'+scope.month:null;
  const card=A.section('Фреймы на ошибку по дорожкам'),holder=node('div','smb-analytics-popularity-plot'),detail=node('div','smb-analytics-popularity-detail');
- const known=stats.filter(s=>s.ratio!=null);let selected=known.length?stats.indexOf(known.reduce((a,b)=>b.ratio>a.ratio?b:a)):0;
+ const known=stats.filter(s=>s.ratio!=null);let selected=stats.findIndex(s=>s.lane===chartSettings.selectedLane);if(selected<0)selected=known.length?stats.indexOf(known.reduce((a,b)=>b.ratio>a.ratio?b:a)):0;
  if(!stats.length||!stats.some(s=>s.frameDays)){card.append(box('Нет данных по отдельным дорожкам','Общие итоги без разбивки не распределяются по дорожкам.'))}
  else{
  function plot(){
  const v=stats[selected];const left=node('div','lanes-chart-lane-detail');left.append(node('strong','','LANE '+v.lane),button('lanes-detail-history','История ошибок',()=>openHistory(v.lane,period,period?null:scope.match)));
  const right=node('div','smb-analytics-popularity-value');right.append(node('strong',ratioTone(v),ratioText(v)),node('small','',v.frameDays?v.monthErrors+' ош.':'Нет данных о фреймах'));if(v.pendingErrors)right.append(node('small','lanes-pending-errors','Без фреймов: '+v.pendingErrors));detail.replaceChildren(left,right);
- holder.replaceChildren(A.bar({labels:stats.map(x=>String(x.lane)),values:stats.map(x=>x.ratio==null?null:{value:x.ratio,pointColor:x.ratio>=1500?A.colors.bar:A.colors.bad}),selected,showValues:false,minUpper:2000,threshold:{value:1500,color:'#b14657'},container:bodyArea,aria:'Фреймы на ошибку по дорожкам',accessibleLabels:stats.map(x=>'LANE '+x.lane+' · '+ratioText(x)),onSelect:i=>{selected=i;plot()}}));
+ holder.replaceChildren(A.bar({labels:stats.map(x=>String(x.lane)),values:stats.map(x=>x.ratio==null?null:{value:x.ratio,pointColor:x.ratio>=1500?A.colors.bar:A.colors.bad}),selected,showValues:false,minUpper:2000,threshold:{value:1500,color:'#b14657'},container:bodyArea,aria:'Фреймы на ошибку по дорожкам',accessibleLabels:stats.map(x=>'LANE '+x.lane+' · '+ratioText(x)),onSelect:i=>{selected=i;chartSettings.selectedLane=stats[i]?.lane;plot()}}));
  }
  plot();card.append(detail,holder,node('p','smb-analytics-note','Только записи с разбивкой по дорожкам. Нажмите номер дорожки, чтобы увидеть её показатели. Пустой столбец означает, что отношение не рассчитано.'));
  }
@@ -108,5 +108,9 @@ function sync(account,auth,on){if(!on){if(visible){visible=false;identity='';cen
 document.addEventListener('click',e=>{if(visible&&searchOpen&&!modal&&!searchField?.contains(e.target)&&!search.contains(e.target))setTimeout(()=>{if(searchOpen&&!modal)toggleSearch(false)},0)},true);
 search.onclick=()=>toggleSearch(!searchOpen);chart.onclick=()=>view==='chart'?goLanes():goChart();refresh.onclick=load;
 let chartResize;window.addEventListener('resize',()=>{clearTimeout(chartResize);chartResize=setTimeout(()=>{if(visible&&loaded&&view==='chart'&&!modal&&bodyArea)draw()},100)});
-window.smbLanes={sync,isHistory:()=>view==='history',isSearchOpen:()=>searchOpen};
+
+function capturePage(){if(!visible||!loaded)return null;return {view,lane:selectedLane,month:historyMonth,filtered:!!historyFilter,year:chartSettings.year||'all',chartMonth:chartSettings.month||'all',chartLane:chartSettings.selectedLane||null,query:query.slice(0,160),search:searchOpen,sortKey,sortDir,scroll:host.scrollTop}}
+function restorePage(x){if(!visible||!loaded||loading)return false;chartSettings.year=/^(all|\d{4})$/.test(x.year)?x.year:'all';chartSettings.month=/^(all|0[1-9]|1[0-2])$/.test(x.chartMonth)?x.chartMonth:'all';chartSettings.selectedLane=Number.isInteger(x.chartLane)?x.chartLane:null;const lane=Number(x.lane);if(x.view==='history'&&Number.isInteger(lane)&&lane>=1&&lane<=laneCount){view='history';selectedLane=lane;historyMonth=/^\d{4}-(0[1-9]|1[0-2])$/.test(x.month)?x.month:null;historyFilter=x.filtered&&canAnalytics()?d=>(chartSettings.year==='all'||d?.slice(0,4)===chartSettings.year)&&(chartSettings.month==='all'||d?.slice(5,7)===chartSettings.month):null}else if(x.view==='chart'&&canAnalytics())view='chart';else view='lanes';searchOpen=!!x.search&&view!=='chart';query=searchOpen?String(x.query||'').slice(0,160):'';sortKey=['date','lane','type'].includes(x.sortKey)?x.sortKey:'date';sortDir=x.sortDir===1?1:-1;render();host.scrollTop=Math.max(0,Number(x.scroll)||0);return true}
+
+window.smbLanes={capturePage,restorePage,sync,isHistory:()=>view==='history',isSearchOpen:()=>searchOpen};
 })();

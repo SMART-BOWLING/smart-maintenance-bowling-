@@ -114,5 +114,9 @@ function showForm(row,point,addContact=false){
 }
 async function deleteCenter(){if(!active||busy||!selected||!can('delete'))return;const row=selected,gen=epoch,yes=await window.smbConfirmDelete?.({title:'Удалить боулинг-центр?',detail:row.name,subtext:'Удалится только запись из справочника и её контакты. Доступ к SMB не изменится.'});if(!yes||!active||gen!==epoch||selected?.id!==row.id||!can('delete'))return;busy=true;header();try{const rs=await request('?id=eq.'+encodeURIComponent(row.id)+'&updated_at=eq.'+encodeURIComponent(row.updated_at),{method:'DELETE'});if(!active||gen!==epoch)return;if(!Array.isArray(rs)||!rs.length)throw Error('Запись уже изменилась. Обновите справочник.');rows=rows.filter(r=>r.id!==row.id);busy=false;showList()}catch(e){if(active&&gen===epoch)host.prepend(node('div','directory-error',e.message))}finally{if(active&&gen===epoch){busy=false;header()}}}
 document.addEventListener('click',e=>{if(!active||screen!=='list'||!searchOpen||searchField?.contains(e.target)||searchButton?.contains(e.target))return;setTimeout(()=>{if(active&&screen==='list'&&searchOpen)toggleSearch(false)},0)},true);
-window.smbDirectory={sync};
+
+function capturePage(){if(!active||loading||(!listBox&&!selected))return null;return {id:selected?.id||null,query:query.slice(0,160),search:searchOpen,scroll:host.scrollTop}}
+function restorePage(x){if(!active||loading||!listBox)return false;query=String(x.query||'').slice(0,160);searchOpen=!!x.search;const row=rows.find(r=>r.id===x.id);if(row)showDetail(row);else showList();host.scrollTop=Math.max(0,Number(x.scroll)||0);return true}
+
+window.smbDirectory={capturePage,restorePage,sync};
 })();

@@ -231,5 +231,9 @@ document.addEventListener('click',event=>{
  if(!visible||!searchOpen||entry||mutation||sortDialog||field?.contains(event.target)||search.contains(event.target))return;
  const card=event.target.closest?.('.balls-card');setTimeout(()=>{if(visible&&searchOpen&&!entry&&!mutation&&!sortDialog)toggleSearch(false,card?.open?card.dataset.ballId:undefined)},0);
 },true);
-refresh.onclick=load;search.onclick=()=>toggleSearch(!searchOpen);add.onclick=openEntry;window.smbBalls={sync,isEntry:()=>!!entry||view==='detail',isSearchOpen:()=>searchOpen&&!entry};
+refresh.onclick=load;search.onclick=()=>toggleSearch(!searchOpen);add.onclick=openEntry;
+function capturePage(){if(!visible||!grid||refresh.disabled)return null;return {view,chartStage,filter,weightFilter,drillFrom,id:detailId,scroll:host.scrollTop,tableScroll,query:query.slice(0,160),search:searchOpen}}
+function restorePage(x){if(!visible||!grid||refresh.disabled)return false;const stage=v=>stages.some(s=>s[0]===v);chartStage=stage(x.chartStage)&&x.chartStage!=='all'?x.chartStage:'На складі';filter=stage(x.filter)?x.filter:'all';weightFilter=Number.isFinite(x.weightFilter)&&x.weightFilter>0?x.weightFilter:null;drillFrom=canAnalytics()&&stage(x.drillFrom)&&x.drillFrom!=='all'?x.drillFrom:null;detailId=items.some(r=>r.ball_id===x.id)?x.id:null;view=x.view==='detail'&&detailId?'detail':x.view==='chart'&&canAnalytics()?'chart':'table';tableScroll=Math.max(0,Number(x.tableScroll)||0);searchOpen=view==='table'&&!!x.search;query=searchOpen?String(x.query||'').slice(0,160):'';render(detailId);host.scrollTop=Math.max(0,Number(x.scroll)||0);return true}
+
+window.smbBalls={capturePage,restorePage,sync,isEntry:()=>!!entry||view==='detail',isSearchOpen:()=>searchOpen&&!entry};
 })();

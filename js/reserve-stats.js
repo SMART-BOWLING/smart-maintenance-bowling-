@@ -53,5 +53,9 @@ function draw(keepScroll=false){if(!active||!host)return;const old=host.querySel
  const guests=section('Гости');guests.append(cardGrid([metric('Уникальные гости',fmt(s.uniqueGuests)),metric('Повторные гости',fmt(s.repeatGuests)),metric('Брони с телефоном',fmt(s.phoneBookings)),metric('Брони без телефона',fmt(s.bookings-s.phoneBookings)),metric('Всего броней',fmt(s.bookings)),metric('Доля повторных гостей',pct(s.uniqueGuests?s.repeatGuests/s.uniqueGuests*100:null))]),node('p','billiard-stat-muted smb-analytics-note','Гостей считаем по уникальным номерам телефонов. Повторные — бронировали в разные дни.'));wrap.append(guests);
  scroll.scrollTop=keepScroll?top:0
 }
-window.smbReserveStats={open,close,refresh:load};
+
+function capturePage(){return active&&data?{year:selectedYear,month:selectedMonth,scroll:host.querySelector('.reserve-page-scroll')?.scrollTop||0}:null}
+function restorePage(x){if(!active||!data||loading)return false;selectedYear=years().map(String).includes(String(x.year))?String(x.year):'all';selectedMonth=/^(0[1-9]|1[0-2])$/.test(x.month)?x.month:'all';draw(false);const el=host.querySelector('.reserve-page-scroll');if(el)el.scrollTop=Math.max(0,Number(x.scroll)||0);return true}
+
+window.smbReserveStats={capturePage,restorePage,open,close,refresh:load};
 })();

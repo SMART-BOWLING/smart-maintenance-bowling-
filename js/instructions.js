@@ -72,5 +72,9 @@ async function load(){if(!visible||!center||formState)return;const origin=window
 }
 function sync(account,auth,on){if(!on){if(visible){visible=false;identity='';center='';reset()}return}visible=true;if(!auth||auth.checking){if(identity!=='checking'){identity='checking';center='';reset();matte(true)}return}const club=account?.login?account?.clubs?.find(c=>c.id===account.active)?.name:null,next=club?String(account.login)+'|'+club:'signed-out';if(next===identity)return;identity=next;center=club||'';reset();if(!club){const b=box('Войдите в аккаунт');b.append(button('eq-button','Настройки',()=>location.hash='settings'));host.append(b);return}load()}
 document.addEventListener('click',e=>{if(visible&&searchOpen&&view==='list'&&!searchField?.contains(e.target)&&!actions.contains(e.target))setTimeout(()=>{if(searchOpen&&view==='list')toggleSearch(false)},0)},true);
-window.smbInstructions={sync,clearTaskOrigin:()=>{if(taskOrigin){taskOrigin=null;if(visible&&!loading)goList()}}};
+
+function capturePage(){if(!visible||!loaded)return null;return {id:selectedId||null,query:query.slice(0,160),search:searchOpen,scroll:host.scrollTop,origin:taskOrigin?{source:taskOrigin.source,taskId:String(taskOrigin.taskId||''),instructionId:String(taskOrigin.instructionId||''),fromTasks:!!taskOrigin.fromTasks}:null}}
+function restorePage(x){if(!visible||!loaded||loading)return false;const item=items.find(r=>r.instruction_id===x.id);if(item){const o=x.origin;if(o&&o.instructionId===x.id&&['tasks','all-tasks'].includes(o.source)&&window.siteCan?.(o.source+'.read')&&window.siteCan?.('instructions.read'))taskOrigin={...o,identity,query:'',scroll:0,searchOpen:false};goDetail(item.instruction_id)}else{searchOpen=!!x.search;query=searchOpen?String(x.query||'').slice(0,160):'';renderList()}host.scrollTop=Math.max(0,Number(x.scroll)||0);return true}
+
+window.smbInstructions={capturePage,restorePage,sync,clearTaskOrigin:()=>{if(taskOrigin){taskOrigin=null;if(visible&&!loading)goList()}}};
 })();

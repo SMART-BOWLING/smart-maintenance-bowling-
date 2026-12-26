@@ -320,5 +320,9 @@ function sync(account,auth,isVisible){
  loadList();
 }
 document.addEventListener('click',event=>{if(!visible||!searchOpen||crumbs.querySelector('.eq-top-search')?.contains(event.target)||topActions.contains(event.target))return;setTimeout(()=>{if(visible&&searchOpen)closeSearch()},0)},true);
-window.smbEquipment={sync};
+
+function capturePage(){if(!visible||!club||(!drawSearch&&!selected))return null;return {id:selected?.equipment_id||null,query:searchText.slice(0,160),search:searchOpen,scroll:host.scrollTop}}
+function restorePage(x){if(!visible||!club||listLoading||!drawSearch)return false;const item=items.find(r=>String(r.equipment_id)===String(x.id)&&r.bowling_center===club.name);if(item){openDetail(item).then(()=>{if(visible&&selected===item)host.scrollTop=Math.max(0,Number(x.scroll)||0)})}else{searchText=String(x.query||'').slice(0,160);searchOpen=!!x.search;renderList();host.scrollTop=Math.max(0,Number(x.scroll)||0)}return true}
+
+window.smbEquipment={capturePage,restorePage,sync};
 })();

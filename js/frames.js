@@ -79,5 +79,9 @@ function sync(account,auth,on){if(!on){if(visible){visible=false;identity='';cen
 document.addEventListener('click',e=>{if(visible&&searchOpen&&!entry&&!searchField?.contains(e.target)&&!search.contains(e.target))setTimeout(()=>{if(searchOpen&&!entry)toggleSearch(false)},0)},true);
 add.onclick=()=>openEntry();del.onclick=deleteCurrent;refresh.onclick=load;search.onclick=()=>toggleSearch(!searchOpen);viewButton.onclick=()=>{if(!visible||entry||loading||!tableArea||!can('frames.analytics'))return;view=view==='history'?'chart':'history';drill=null;searchOpen=false;q='';render();host.scrollTop=0};
 let chartResize;window.addEventListener('resize',()=>{clearTimeout(chartResize);chartResize=setTimeout(()=>{if(visible&&view==='chart'&&!entry&&tableArea)draw()},100)});
-window.smbFrames={sync,isEntry:()=>!!entry,isSearchOpen:()=>searchOpen&&!entry,isDrill:()=>!!drill};
+
+function capturePage(){if(!visible||!tableArea||loading)return null;return {view,drill,year:chartSettings.year||'all',month:chartSettings.selectedMonth||'all',query:q.slice(0,160),search:searchOpen,sortDesc,scroll:host.scrollTop}}
+function restorePage(x){if(!visible||!tableArea||loading)return false;chartSettings.year=/^(all|\d{4})$/.test(x.year)?x.year:'all';chartSettings.selectedMonth=/^(all|0[1-9]|1[0-2])$/.test(x.month)?x.month:'all';view=x.view==='chart'&&can('frames.analytics')?'chart':'history';drill=view==='history'&&can('frames.analytics')&&typeof x.drill==='string'&&/^\d{4}-(0[1-9]|1[0-2])$/.test(x.drill)?x.drill:null;searchOpen=!!x.search&&view==='history';q=searchOpen?String(x.query||'').slice(0,160):'';sortDesc=x.sortDesc!==false;render();host.scrollTop=Math.max(0,Number(x.scroll)||0);return true}
+
+window.smbFrames={capturePage,restorePage,sync,isEntry:()=>!!entry,isSearchOpen:()=>searchOpen&&!entry,isDrill:()=>!!drill};
 })();

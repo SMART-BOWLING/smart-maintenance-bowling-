@@ -73,5 +73,9 @@ function sync(account,auth,isVisible){
  const next=String(account.login);if(identity===next)return;identity=next;reset();host.replaceChildren();load();
 }
 document.addEventListener('click',event=>{if(!visible||!searchOpen||crumbs.querySelector('.eq-top-search')?.contains(event.target)||actions.contains(event.target)||event.target.closest?.('.parts-card,.eq-image-dialog'))return;setTimeout(()=>{if(visible&&searchOpen)toggleSearch(false)},0)},true);
-window.smbParts={sync,restore:origin=>{returnState=origin},clearNavigation:()=>{returnState=null}};
+
+function capturePage(){return visible&&grid?{query:query.slice(0,160),search:searchOpen,scroll:host.scrollTop}:null}
+function restorePage(x){if(!visible||!grid)return false;searchOpen=!!x.search;query=searchOpen?String(x.query||'').slice(0,160):'';header();draw();host.scrollTop=Math.max(0,Number(x.scroll)||0);return true}
+
+window.smbParts={capturePage,restorePage,sync,restore:origin=>{returnState=origin},clearNavigation:()=>{returnState=null}};
 })();
