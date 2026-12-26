@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 130" width="180" height="130" aria-hidden="true">
+<style>
+.strike-ball{transform-box:view-box;transform-origin:0 0;animation:strikeRoll 2s infinite ease-in}
+.strike-pins{transform-box:view-box;transform-origin:140px 88px;animation:strikeFall 2s infinite}
+@keyframes strikeRoll{0%{transform:translateX(-55px)}65%,100%{transform:translateX(125px)}}
+@keyframes strikeFall{0%,59%{transform:rotate(0deg);opacity:1}75%,100%{transform:translate(15px,8px) rotate(75deg);opacity:0}}
+@media(prefers-reduced-motion:reduce){.strike-ball,.strike-pins{animation:none}.strike-ball{transform:translateX(66px)}}
+</style><path d="M12 94 H168" stroke="#a9b3bf" stroke-width="2" stroke-linecap="round"/>
+<g class="strike-pins" fill="#ffffff" stroke="#1a2f40" stroke-width="1">
+<path d="M131 90 Q125 79 132 67 L133 57 Q128 45 136 45 Q144 45 139 57 L140 67 Q147 79 141 90 Z"/>
+<path d="M147 90 Q141 79 148 67 L149 57 Q144 45 152 45 Q160 45 155 57 L156 67 Q163 79 157 90 Z"/>
+<path d="M132 60 H140 M148 60 H156" stroke="#dc143c" stroke-width="4"/>
+</g>
+<g class="strike-ball">
+<circle cx="18" cy="80" r="13" fill="#1a2f40"/>
+<g fill="#d7dce3"><circle cx="15" cy="74" r="2"/><circle cx="21" cy="74" r="2"/><circle cx="18" cy="80" r="2"/></g>
+</g></svg>
