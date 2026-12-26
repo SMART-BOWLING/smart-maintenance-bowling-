@@ -205,11 +205,13 @@
 .reserve-move-mode .reserve-draggable:active{cursor:grabbing}
 .reserve-move-mode .reserve-slot-btn:not(.reserve-draggable),.reserve-move-mode .reserve-time-btn,.reserve-move-mode .reserve-table-head{cursor:default}
 .reserve-slot-btn.reserve-drag-origin{opacity:.38}
-.reserve-notice.reserve-move-info{color:var(--smb-neutral-color,#677785);padding-bottom:8px}
+/* A full-width, centered move hint uses the same semantic green/red as action buttons. */
+.reserve-move-mode .reserve-notice:not(:empty){display:flex;align-items:center;justify-content:center;box-sizing:border-box;margin:8px 8px 9px;min-height:44px;padding:8px 12px;border-radius:8px;font-size:13px;font-weight:650;line-height:1.3;text-align:center;font-variant-numeric:tabular-nums;background:#deebe3;color:#416c56;overflow-wrap:anywhere}
+.reserve-move-mode .reserve-notice.reserve-alert:not(:empty){background:#f4e5e6;color:#a4545c}
+@media(max-width:360px){.reserve-move-mode .reserve-notice:not(:empty){font-size:12px;padding-inline:8px}}
 .reserve-drag-preview{position:fixed;z-index:50;display:grid;place-items:center;pointer-events:none;border:1.5px dashed #547b68;border-radius:8px;background:rgba(220,231,244,.91);overflow:hidden;box-sizing:border-box}
 .reserve-drag-preview.visited{background:rgba(217,234,223,.9);color:#3e765c}
 .reserve-drag-preview.missed{background:rgba(242,220,220,.9);color:#a5535a}
 .reserve-drag-preview.invalid{background:rgba(242,220,220,.95);border-color:#a5535a;color:#a5535a}
 .reserve-drag-preview[hidden],#reserveMoveButton[hidden]{display:none!important}
 
-.reserve-move-mode .reserve-notice{box-sizing:border-box;min-height:24px}
