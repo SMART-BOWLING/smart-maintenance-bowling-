@@ -206,8 +206,10 @@
 .reserve-move-mode .reserve-slot-btn:not(.reserve-draggable),.reserve-move-mode .reserve-time-btn,.reserve-move-mode .reserve-table-head{cursor:default}
 .reserve-slot-btn.reserve-drag-origin{opacity:.38}
 .reserve-notice.reserve-move-info{color:var(--smb-neutral-color,#677785);padding-bottom:8px}
-.reserve-drag-preview{position:fixed;z-index:50;display:grid;place-items:center;pointer-events:none;border:1.5px dashed #547b68;border-radius:8px;background:rgba(220,231,244,.91);color:#35485e;font-size:12px;font-weight:650;padding:3px;text-align:center;overflow:hidden;box-sizing:border-box}
+.reserve-drag-preview{position:fixed;z-index:50;display:grid;place-items:center;pointer-events:none;border:1.5px dashed #547b68;border-radius:8px;background:rgba(220,231,244,.91);overflow:hidden;box-sizing:border-box}
 .reserve-drag-preview.visited{background:rgba(217,234,223,.9);color:#3e765c}
 .reserve-drag-preview.missed{background:rgba(242,220,220,.9);color:#a5535a}
 .reserve-drag-preview.invalid{background:rgba(242,220,220,.95);border-color:#a5535a;color:#a5535a}
 .reserve-drag-preview[hidden],#reserveMoveButton[hidden]{display:none!important}
+
+.reserve-move-mode .reserve-notice{box-sizing:border-box;min-height:24px}

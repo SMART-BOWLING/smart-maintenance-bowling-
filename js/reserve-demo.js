@@ -49,7 +49,7 @@ async function loadDate(keepScroll=false){
  finally{if(visible&&id===generation&&identity===who){loading=false;draw(keepScroll)}}
 }
 function draw(keepScroll=false){
- if(!visible)return;updateDateControl();updateMoveButton();const page=host.querySelector('.reserve-page-scroll')?.scrollTop||0,gridX=host.querySelector('.reserve-grid-scroll')?.scrollLeft||0,horizontal=desktopBoard.matches;host.replaceChildren();refresh.disabled=loading||saving;host.classList.toggle('reserve-loading',loading||saving);host.classList.toggle('reserve-move-mode',moveMode);const scroll=node('div','reserve-page-scroll'),wrap=node('div','reserve-wrap'+(horizontal?' reserve-desktop-board':''));scroll.append(wrap);
+ if(!visible)return;if(moveMode&&!notice){notice='Перетащите бронь на свободный стол или время.';noticeKind='info'}updateDateControl();updateMoveButton();const page=host.querySelector('.reserve-page-scroll')?.scrollTop||0,gridX=host.querySelector('.reserve-grid-scroll')?.scrollLeft||0,horizontal=desktopBoard.matches;host.replaceChildren();refresh.disabled=loading||saving;host.classList.toggle('reserve-loading',loading||saving);host.classList.toggle('reserve-move-mode',moveMode);const scroll=node('div','reserve-page-scroll'),wrap=node('div','reserve-wrap'+(horizontal?' reserve-desktop-board':''));scroll.append(wrap);
  const schedule=node('section','reserve-card reserve-schedule');schedule.setAttribute('aria-busy',String(loading));const alert=node('div','reserve-notice'+(notice?(noticeKind==='info'?' reserve-move-info':' reserve-alert'):''),notice);alert.id='reserveNotice';alert.setAttribute('role','status');schedule.append(alert);
  const scroller=node('div','reserve-grid-scroll'),table=node('table','reserve-grid'+(horizontal?' reserve-grid-horizontal':''));table.setAttribute('aria-label','Брони 12 бильярдных столов');const colgroup=node('colgroup');
  const times=Array.from({length:(CLOSE-OPEN)/STEP+1},(_,i)=>OPEN+i*STEP),daily=bookings.filter(b=>b.date===date),byLane=Array.from({length:N},(_,i)=>times.map(time=>{const saved=daily.filter(b=>b.table===i+1&&b.start<=time&&time<b.end);return saved.length?saved:drafts.filter(b=>b.date===date&&b.table===i+1&&b.start<=time&&time<b.end)})),key=items=>items.map(b=>b.id).join(','),tbody=node('tbody'),thead=node('thead');
@@ -104,13 +104,14 @@ function dragHit(d,x,y){
 function targetAt(d,x,y){const hit=dragHit(d,x,y);if(!hit)return null;const s=hit.time-d.offset;return {date:d.booking.date,table:hit.table,start:s,end:s+d.booking.end-d.booking.start}}
 function updateDragPreview(d){
  if(!d.moved)return;const t=targetAt(d,d.x,d.y);d.target=t;d.valid=moveValid(d.booking,t);
+ const hint=d.hint;if(hint){const text=t&&t.start>=OPEN&&t.end<=CLOSE?'Стол '+t.table+' · '+fmt(t.start)+'–'+fmt(t.end)+(d.valid?'':' · занято'):'Интервал недоступен';if(hint.textContent!==text)hint.textContent=text;hint.classList.toggle('reserve-alert',!d.valid);hint.classList.toggle('reserve-move-info',d.valid)}
  if(!t){d.ghost.hidden=true;return}
  const first=d.times.find(el=>Number(el.dataset.reserveTime)===t.start),last=d.times.find(el=>Number(el.dataset.reserveTime)===t.end-STEP),lane=d.tables.find(el=>Number(el.dataset.reserveTable)===t.table);
  if(!first||!last||!lane){d.ghost.hidden=true;return}
  const a=first.getBoundingClientRect(),b=last.getBoundingClientRect(),l=lane.getBoundingClientRect(),p=d.page.getBoundingClientRect(),g=d.scroller.getBoundingClientRect();
  const left=Math.max(d.horizontal?a.left:l.left,p.left,g.left),right=Math.min(d.horizontal?b.right:l.right,p.right,g.right),top=Math.max(d.horizontal?l.top:a.top,p.top,g.top),bottom=Math.min(d.horizontal?l.bottom:b.bottom,p.bottom,g.bottom);
  if(right<=left||bottom<=top){d.ghost.hidden=true;return}
- d.ghost.hidden=false;d.ghost.style.left=left+'px';d.ghost.style.top=top+'px';d.ghost.style.width=(right-left)+'px';d.ghost.style.height=(bottom-top)+'px';d.ghost.classList.toggle('invalid',!d.valid);d.ghost.textContent=d.valid?'Стол '+t.table+' · '+fmt(t.start)+'–'+fmt(t.end):'Интервал недоступен'
+ d.ghost.hidden=false;d.ghost.style.left=left+'px';d.ghost.style.top=top+'px';d.ghost.style.width=(right-left)+'px';d.ghost.style.height=(bottom-top)+'px';d.ghost.classList.toggle('invalid',!d.valid)
 }
 function autoScrollDrag(d){
  if(drag!==d)return;
@@ -123,13 +124,13 @@ function autoScrollDrag(d){
 function beginDrag(e,booking,source,table,page,scroller,horizontal){
  if(!moveMode||!visible||view!=='bookings'||loading||saving||drag||!can('edit')||e.button!==0||e.isPrimary===false)return;
  if(!booking.id||!booking.updated_at||booking.start%STEP||booking.end%STEP||booking.end<=booking.start)return;
- const d={booking,source,table,page,scroller,horizontal,pointer:e.pointerId,x:e.clientX,y:e.clientY,initialX:e.clientX,initialY:e.clientY,times:[...table.querySelectorAll('[data-reserve-time]')],tables:[...table.querySelectorAll('[data-reserve-table]')],offset:0,moved:false,ghost:null,target:null,valid:false,raf:null};
+ const d={booking,source,table,page,scroller,horizontal,hint:$('reserveNotice'),pointer:e.pointerId,x:e.clientX,y:e.clientY,initialX:e.clientX,initialY:e.clientY,times:[...table.querySelectorAll('[data-reserve-time]')],tables:[...table.querySelectorAll('[data-reserve-table]')],offset:0,moved:false,ghost:null,target:null,valid:false,raf:null};
  const hit=dragHit(d,d.x,d.y);if(!hit)return;d.offset=Math.max(0,Math.min(booking.end-booking.start-STEP,hit.time-booking.start));
  e.preventDefault();drag=d;try{source.setPointerCapture(e.pointerId)}catch{};updateDateControl();updateMoveButton();d.raf=requestAnimationFrame(()=>autoScrollDrag(d))
 }
-function cancelDrag(){const d=drag;if(!d)return;drag=null;cancelAnimationFrame(d.raf);try{if(d.source.hasPointerCapture(d.pointer))d.source.releasePointerCapture(d.pointer)}catch{}d.source.classList.remove('reserve-drag-origin');d.ghost?.remove();updateDateControl();updateMoveButton()}
+function cancelDrag(){const d=drag;if(!d)return;drag=null;cancelAnimationFrame(d.raf);try{if(d.source.hasPointerCapture(d.pointer))d.source.releasePointerCapture(d.pointer)}catch{}d.source.classList.remove('reserve-drag-origin');d.ghost?.remove();if(d.hint){d.hint.style.minHeight=d.hintMinHeight||'';say(notice,noticeKind)}updateDateControl();updateMoveButton()}
 function movePointer(e){const d=drag;if(!d||e.pointerId!==d.pointer)return;e.preventDefault();d.x=e.clientX;d.y=e.clientY;
- if(!d.moved&&Math.hypot(d.x-d.initialX,d.y-d.initialY)>=5){d.moved=true;d.source.classList.add('reserve-drag-origin');d.ghost=node('div','reserve-drag-preview '+d.booking.status);d.ghost.setAttribute('aria-hidden','true');document.body.append(d.ghost)}
+ if(!d.moved&&Math.hypot(d.x-d.initialX,d.y-d.initialY)>=5){d.moved=true;if(d.hint){d.hintMinHeight=d.hint.style.minHeight;d.hint.style.minHeight=d.hint.getBoundingClientRect().height+'px'}d.source.classList.add('reserve-drag-origin');d.ghost=node('div','reserve-drag-preview '+d.booking.status);d.ghost.setAttribute('aria-hidden','true');document.body.append(d.ghost)}
  updateDragPreview(d)
 }
 function dropPointer(e){const d=drag;if(!d||e.pointerId!==d.pointer)return;e.preventDefault();d.x=e.clientX;d.y=e.clientY;const target=d.moved?targetAt(d,d.x,d.y):null,valid=d.moved&&moveValid(d.booking,target);cancelDrag();
