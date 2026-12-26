@@ -55,3 +55,12 @@
 .directory-status-count strong{margin-left:auto;font-size:18px;font-variant-numeric:tabular-nums}
 .directory-public-phone{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
 .directory-public-phone>strong{min-width:0;overflow-wrap:anywhere}
+
+.directory-local-action.directory-copy-ok{color:#42745e;background:#dfede5;animation:directory-copy-confirm .18s ease-out}
+.directory-local-action.directory-copy-failed{color:#aa5961;background:#f3e5e7}
+@keyframes directory-copy-confirm{0%{transform:scale(.85)}100%{transform:scale(1)}}
+.directory-copy-toast{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);max-width:calc(100% - 32px);box-sizing:border-box;padding:11px 15px;border-radius:10px;background:#e0eee5;color:#42745e;box-shadow:0 2px 12px #263b3020;font:600 14px/1.35 system-ui,sans-serif;text-align:center;z-index:9999;pointer-events:none}
+.directory-copy-toast.failed{background:#f3e5e7;color:#aa5961}
+.directory-copy-toast[hidden]{display:none!important}
+.directory-phone{user-select:text;-webkit-user-select:text}
+@media(prefers-reduced-motion:reduce){.directory-local-action.directory-copy-ok{animation:none}}
