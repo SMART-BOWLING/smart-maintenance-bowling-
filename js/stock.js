@@ -158,6 +158,16 @@ function renderOpt(){
  }
  wrap.append(list);host.replaceChildren(wrap);
 }
+function optQuantityControl(input,max,busy,changed){
+ const control=node('div','stock-qty-control'),minus=node('button','stock-qty-step stock-qty-minus'),plus=node('button','stock-qty-step stock-qty-plus');
+ minus.type=plus.type='button';minus.setAttribute('aria-label','Уменьшить количество');plus.setAttribute('aria-label','Увеличить количество');
+ minus.innerHTML=inlineIcon('<path d="M5 12h14"/>');plus.innerHTML=inlineIcon('<path d="M12 5v14M5 12h14"/>');control.append(input,minus,plus);
+ function valid(){const n=Number(input.value);return /^\d+$/.test(input.value)&&Number.isSafeInteger(n)&&n>=1&&n<=max}
+ function sync(){const n=Number(input.value),locked=busy();input.disabled=locked;minus.disabled=locked||!valid()||n<=1;plus.disabled=locked||max<1||Number.isFinite(n)&&n>=max}
+ function update(){sync();changed()}
+ function step(delta){if(busy()||max<1)return;const n=/^\d+$/.test(input.value)?Number(input.value):0;input.value=String(Math.max(1,Math.min(max,n+delta)));update()}
+ minus.onclick=()=>step(-1);plus.onclick=()=>step(1);input.oninput=update;sync();return {control,sync,valid};
+}
 async function optEditor(item,action){
  if(!optChange()||optDialog||!item?.part_id)return;
  const el=node('dialog','stock-opt-dialog'),form=node('form','stock-opt-form'),status=node('p','stock-entry-status','Загрузка…');
@@ -170,8 +180,8 @@ async function optEditor(item,action){
   if(action!=='set'&&!existing)throw Error('Позиции больше нет в оптимизации.');if(!Number.isSafeInteger(stock)||stock<0)throw Error('Остаток недоступен.');
   status.textContent='';const put=e=>form.insertBefore(e,status),field=(label,input)=>{const f=node('label','stock-entry-field',label);f.append(input);put(f)};
   put(node('p','stock-opt-hint',action==='take'?'В оптимизации: '+existing.quantity+' шт.':'На основном складе: '+stock+' шт.'));
-  let qty,price,buyer=null;const max=action==='take'?Math.min(stock,Number(existing.quantity)):stock;
-  if(action!=='remove'){qty=node('input');qty.type='number';qty.inputMode='numeric';qty.min='1';qty.step='1';qty.max=String(max);qty.required=true;qty.value=String(action==='take'?1:(existing?.quantity??1));field('Количество, шт.',qty);
+  let qty,price,buyer=null,qtyControl=null,quantityChanged=()=>{};const max=action==='take'?Math.min(stock,Number(existing.quantity)):stock;
+  if(action!=='remove'){qty=node('input');qty.type='number';qty.inputMode='numeric';qty.min='1';qty.step='1';qty.max=String(max);qty.required=true;qty.value=String(action==='take'?1:(existing?.quantity??1));qty.id='optQuantity';qtyControl=optQuantityControl(qty,max,()=>d.busy,()=>quantityChanged());const qField=node('div','stock-entry-field'),qLabel=node('label','','Количество, шт.');qLabel.htmlFor=qty.id;qField.append(qLabel,qtyControl.control);put(qField);
    if(action==='set'){price=node('input');price.type='text';price.inputMode='decimal';price.value=existing?.unit_usd==null?'':String(Number(existing.unit_usd));price.placeholder='Не указана';field('Цена за штуку, $',price)}
   }
   if(action==='take'){
@@ -179,11 +189,12 @@ async function optEditor(item,action){
    buyer=buyerPicker(input,bf,()=>{if(still())refreshSale()});
    const total=node('strong','stock-opt-hint');put(total);
    function showTotal(){total.textContent=existing.unit_usd==null?'Цена не указана':'Сумма: '+optMoney(Number(existing.unit_usd)*Math.max(0,Number(qty.value)||0))}
-   qty.oninput=showTotal;showTotal();
+   quantityChanged=showTotal;showTotal();
   }
   put(node('small','stock-opt-hint',action==='take'?'Уменьшится остаток на основном складе и в оптимизации.':'Основной остаток не изменится.'));
   const footer=node('div','stock-opt-dialog-actions'),cancel=optBtn('Отмена','stock-opt-cancel',()=>closeOptDialog()),save=node('button',action==='remove'?'stock-opt-danger':'stock-entry-save',action==='take'?'Продать':action==='remove'?'Убрать':'Сохранить');save.type='submit';footer.append(cancel,save);form.append(footer);
-  function refreshSale(){if(buyer)save.disabled=d.busy||!buyer.value()}
+  function refreshSale(){save.disabled=d.busy||(qtyControl&&!qtyControl.valid())||!!(buyer&&!buyer.value());qtyControl?.sync()}
+  const previousQtyChanged=quantityChanged;quantityChanged=()=>{previousQtyChanged();refreshSale()};refreshSale();
   if(buyer){save.disabled=true;const t=await document.getElementById('gameFrame').contentWindow.gameManualToken();const directory=await saleDirectory(t,d.controller.signal);if(!still())return;buyer.load(directory);refreshSale()}
   const request=crypto.randomUUID();
   form.onsubmit=async e=>{e.preventDefault();if(!still()||d.busy)return;
@@ -191,9 +202,9 @@ async function optEditor(item,action){
    if(action!=='remove'&&(!Number.isSafeInteger(q)||q<1||q>max)){status.textContent='Введите количество от 1 до '+max;return}
    if(raw&&(!/^\d{1,8}(?:\.\d{1,6})?$/.test(raw)||!Number.isFinite(unit)||unit<0||unit>=100000000)){status.textContent='Проверьте цену за штуку (до 6 знаков после запятой).';return}
    const customer=buyer?.value();if(action==='take'&&!customer){status.textContent='Выберите боулинг или введите номер телефона.';return}
-   d.busy=true;cancel.disabled=save.disabled=true;buyer?.busy(true);status.textContent='';
+   d.busy=true;cancel.disabled=save.disabled=true;qtyControl?.sync();if(price)price.disabled=true;buyer?.busy(true);status.textContent='';
    try{const result=await optRpc(action==='take'?'take':'set',{p_part_id:item.part_id,p_quantity:q,p_unit_usd:unit,p_request:action==='take'?request:null,...(action==='take'?{p_buyer:customer}:{})},d.controller.signal);if(!still())return;if(optPage){optPage.rows=result;optPage.error='';renderOpt()}d.busy=false;closeOptDialog()}
-   catch(err){if(still()){status.textContent=err.message;d.busy=false;save.disabled=cancel.disabled=false;buyer?.busy(false);refreshSale()}}
+   catch(err){if(still()){status.textContent=err.message;d.busy=false;save.disabled=cancel.disabled=false;if(price)price.disabled=false;buyer?.busy(false);refreshSale()}}
   }
  }catch(e){if(still()){status.textContent=e.message;form.append(optBtn('Закрыть','stock-opt-cancel',()=>closeOptDialog()))}}
 }
