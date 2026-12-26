@@ -21,3 +21,10 @@ body.search-loading::after{pointer-events:none}
 
 .note-upload-symbol{position:relative;z-index:3;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:#f9e9eb;color:#a94451;box-shadow:0 1px 4px #0001}
 .note-photo-tile.smb-photo-pending:not(:disabled){cursor:pointer}
+
+/* Directory and billiard views use the same matte page state while visible. */
+body:has(#directoryHost.directory-loading:not([hidden]))::after,
+body:has(#reserveHost.reserve-loading:not([hidden]))::after{opacity:1!important;background:var(--smb-loading-tint)!important;backdrop-filter:blur(var(--smb-loading-blur))!important;-webkit-backdrop-filter:blur(var(--smb-loading-blur))!important}
+#reserveHost.reserve-loading .reserve-grid-scroll{opacity:1}
+.smb-design-settings{position:relative}
+:is(.stock-opt-dialog,.manual-editor,.smb-design-settings)[aria-busy="true"]::after{content:"";position:absolute;inset:0;z-index:10;pointer-events:auto;background:var(--smb-loading-tint);backdrop-filter:blur(var(--smb-loading-blur));-webkit-backdrop-filter:blur(var(--smb-loading-blur))}

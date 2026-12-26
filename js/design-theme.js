@@ -47,7 +47,7 @@ function applyTheme(){const theme=identity?selected:DEFAULT;applyTo(document,the
 function swatch(){return palettes.find(x=>x.id===selected)?.swatch||selected}
 function setStatus(text='',failed=false){status=text;error=failed;updatePanel()}
 function updatePanel(){
- if(!panel?.isConnected)return;
+ if(!panel?.isConnected)return;panel.setAttribute('aria-busy',String(loading&&!ready));
  for(const [button,id] of optionButtons){button.setAttribute('aria-pressed',String(id===selected));button.disabled=!ready}
  if(resetButton)resetButton.disabled=!ready||selected===DEFAULT;
  const color=swatch();
@@ -64,7 +64,7 @@ async function rpc(name,body,who,gen){
  const value=await r.json().catch(()=>null);if(!r.ok)throw Error('Настройки не синхронизированы.');if(value!==null&&!valid(value))throw Error('Некорректный ответ.');return value
 }
 async function readTheme(){
- if(!identity||loading||saving||pending!==null)return;const who=identity,gen=epoch;loading=true;lastRead=Date.now();if(!ready)setStatus('Загрузка оформления…');
+ if(!identity||loading||saving||pending!==null)return;const who=identity,gen=epoch;loading=true;lastRead=Date.now();if(!ready)setStatus();
  try{
   let cloud=await rpc('smb_get_my_design_theme',{},who,gen);if(!current(who,gen))return;
   // A previous device-local choice is imported once, only when no account choice exists.
