@@ -216,5 +216,13 @@ document.addEventListener('click',e=>{if(!active||screen!=='list'||!searchOpen||
 function capturePage(){if(!active||loading||(!listBox&&!selected))return null;return {id:selected?.id||null,query:query.slice(0,160),search:searchOpen,equipment:equipmentFilter,scroll:host.scrollTop,...(saleOrigin&&window.smbStock?.validSaleReturn(saleOrigin)?{saleOrigin}:{})}}
 function restorePage(x){if(!active||loading||(!listBox&&!selected))return false;if(x.saleOrigin&&window.smbStock?.validSaleReturn(x.saleOrigin)){saleOrigin=x.saleOrigin;window.smbStock.queueSaleReturn(saleOrigin)}query=String(x.query||'').slice(0,160);searchOpen=!!x.search;equipmentFilter=['VIA','Switch'].includes(x.equipment)?'VPS':equipmentGroups.some(([key])=>key===x.equipment)?x.equipment:'';const row=rows.find(r=>r.id===x.id);if(row)showDetail(row);else showList();host.scrollTop=Math.max(0,Number(x.scroll)||0);return true}
 
+// Map engines sometimes consume wheel events even when wheel zoom is disabled.
+function directoryWheel(e){
+ if(!active||!e.target?.closest?.('.smb-centers-map')||e.ctrlKey||e.metaKey||!e.deltaY||host.scrollHeight<=host.clientHeight)return;
+ if(!window.matchMedia('(hover: hover) and (pointer: fine)').matches)return;
+ const scale=e.deltaMode===1?16:e.deltaMode===2?host.clientHeight:1;
+ e.preventDefault();e.stopPropagation();host.scrollTop+=e.deltaY*scale
+}
+host.addEventListener('wheel',directoryWheel,{capture:true,passive:false});
 window.smbDirectory={capturePage,restorePage,sync,matches,phoneKey:directoryPhoneKey,openFromSale,copyAddress};
 })();
