@@ -1,0 +1,5 @@
+alter table smb_beta_private.release_control add column version_number integer not null default 26 check(version_number>=1);
+create function smb_beta_private.bump_release_version() returns trigger language plpgsql set search_path='' as $$ begin if new.active is distinct from old.active then new.version_number:=old.version_number+1; end if; return new; end; $$;
+revoke all on function smb_beta_private.bump_release_version() from public,anon,authenticated;
+create trigger bump_release_version before update of active on smb_beta_private.release_control for each row execute function smb_beta_private.bump_release_version();
+create or replace function public.smb_release_state() returns jsonb language sql stable security definer set search_path to '' as $$ select jsonb_build_object('active',active,'candidate',case when public.beta_access() then candidate else null end,'owner',public.beta_access(),'published_at',published_at,'version_number',version_number) from smb_beta_private.release_control where singleton $$;
