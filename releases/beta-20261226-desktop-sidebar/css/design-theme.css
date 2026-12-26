@@ -1,0 +1,100 @@
+/* Local owner preview. No default-theme changes outside the settings panel. */
+:root[data-smb-design-theme="red"]{--design-soft:#f5e4de;--design-ink:#91413b;--design-strong:#a64c43;--design-border:#dcb4aa;--design-bar:#c88778;--design-wash:#fbf7f5;--design-page:#f8f6f5}
+:root[data-smb-design-theme="blue"]{--design-soft:#e3edf7;--design-ink:#345d83;--design-strong:#4d759c;--design-border:#b4cce0;--design-bar:#86a7c3;--design-wash:#f5f8fb;--design-page:#f5f7fa}
+:root[data-smb-design-theme="violet"]{--design-soft:#eee7f5;--design-ink:#674c81;--design-strong:#80689c;--design-border:#cdbedc;--design-bar:#a58ebc;--design-wash:#f9f6fc;--design-page:#f7f5fa}
+:root[data-smb-design-theme="sand"]{--design-soft:#f3ead9;--design-ink:#75572e;--design-strong:#947242;--design-border:#d9c6a5;--design-bar:#bca178;--design-wash:#faf8f3;--design-page:#f8f7f3}
+:root[data-smb-design-theme="graphite"]{--design-soft:#e7ebef;--design-ink:#435364;--design-strong:#596675;--design-border:#bcc6d1;--design-bar:#95a3b1;--design-wash:#f5f7f9;--design-page:#f3f5f7}
+:root[data-smb-design-theme]{
+  --accent:var(--design-strong);--background:var(--design-page);
+  --smb-list-bg:var(--design-page);--smb-icon-bg:var(--design-wash);--smb-icon-color:var(--design-ink);
+  --smb-neutral-bg:var(--design-wash);--smb-neutral-color:var(--design-ink);
+  --smb-refresh-bg:var(--design-soft);--smb-refresh-color:var(--design-ink);
+  --smb-history-bg:var(--design-wash);--smb-history-color:var(--design-ink);
+  --smb-graph-bg:var(--design-soft);--smb-graph-color:var(--design-ink);
+  --smb-download-bg:var(--design-soft);--smb-download-color:var(--design-ink);
+  /* The base palette's green add/save and red delete/close tokens are intentionally retained. */
+}
+/* Preview panel: fluid, accessible buttons and a separate reset action. */
+.smb-design-heading{min-height:58px}
+.smb-design-reset{min-height:40px;padding:8px 12px;border:0;border-radius:8px;background:#edf0f3;color:#5b6a78;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.smb-design-reset:disabled{opacity:.46;cursor:default}
+.smb-design-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:0 16px 12px}
+.smb-design-option{display:flex;align-items:center;gap:7px;min-height:44px;min-width:0;padding:8px 9px;border:1px solid #e1e5e8;border-radius:9px;background:#fff;text-align:left;color:#556471;font:inherit;font-size:13px;cursor:pointer;touch-action:manipulation}
+.smb-design-option[aria-pressed=true]{border-color:var(--design-border,#b0cabd);background:var(--design-wash,#f0f6f2);color:var(--design-ink,#3d735a);font-weight:650;box-shadow:inset 0 0 0 1px var(--design-border,#b0cabd)}
+.smb-design-option:focus-visible,.smb-design-reset:focus-visible{outline:2px solid var(--design-strong,#4c7b69);outline-offset:2px}
+.smb-design-swatch{width:18px;height:18px;flex:0 0 18px;display:block;border-radius:5px}
+.smb-design-option-label{min-width:0;overflow-wrap:anywhere;line-height:1.25}
+.smb-design-hint{font-size:12px;line-height:1.4;color:#76818c;margin:0;padding:0 16px 14px}
+@media(max-width:460px){.smb-design-options{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* Add/save are fixed green actions, independent of the interface accent.
+   The equipment editor is the legacy exception that previously used --accent; normalize its submit. */
+.eq-button.eq-primary[type=submit]{background:#e1efe7;color:#3d8062;border-color:#e1efe7}
+/* Ordinary controls and selections, not status actions. */
+:root[data-smb-design-theme] :is(.barcode-scanner-retry,.stock-date-apply,.stock-history-filter-chip){
+  background:var(--design-soft);color:var(--design-ink);
+}
+:root[data-smb-design-theme] :is(.stock-export-choice input:checked,.stock-entry-own input:checked,.order-export-checkbox:checked){background:var(--design-strong)}
+:root[data-smb-design-theme] :is(.order-export-checkbox:checked,.order-card.order-export-selected){border-color:var(--design-strong)}
+:root[data-smb-design-theme] .stock-sort-heading.active-sort .stock-sort-glyph{color:var(--design-ink)}
+:root[data-smb-design-theme] :is(.order-filter[aria-pressed=true],.stock-metric-option[aria-pressed=true],.smb-address-option[aria-selected=true],.smb-address-option:active){background:var(--design-soft);color:var(--design-ink)}
+:root[data-smb-design-theme] .smb-address-option[aria-selected=true] small{color:var(--design-ink)}
+:root[data-smb-design-theme] .lanes-error-option.selected{color:var(--design-ink)}
+:root[data-smb-design-theme] .lanes-error-option.selected .lanes-radio{border-color:var(--design-strong)}
+:root[data-smb-design-theme] .lanes-error-option.selected .lanes-radio::after{background:var(--design-strong)}
+:root[data-smb-design-theme] .stock-card-head>.stock-price-badge:not(.stock-price-unknown){color:var(--design-ink);background:var(--design-soft)}
+:root[data-smb-design-theme] :is(.stock-cost-value,.stock-group-share-label){color:var(--design-ink)}
+/* The selected menu item remains recognizable on all sections. White panels stay white. */
+:root[data-smb-design-theme] #drawer .settings-link[aria-current="page"]{background:var(--design-wash)!important;color:var(--design-ink)}
+:root[data-smb-design-theme] #drawer .settings-link[aria-current="page"] .drawer-icon{background:var(--design-soft);color:var(--design-ink)}
+/* Game iframe uses --accent for calendar, refresh and club switch. Do not recolor its cycle/off/unknown states. */
+:root[data-smb-design-theme] #stage #settings #calendarToday{background:var(--design-soft);color:var(--design-ink)}
+:root[data-smb-design-theme] #stage #settings .calendar-day[data-today=true]{border-color:var(--design-border)}
+/* Quantitative chart bars (not availability/FPE status charts and not yearly series colors). */
+:root[data-smb-design-theme] :is(#stockHost,#framesHost,#reserveHost) .smb-analytics-svg [fill="#537f6c"]{fill:var(--design-strong)}
+:root[data-smb-design-theme] :is(#stockHost,#framesHost,#reserveHost) .smb-analytics-svg [stroke="#537f6c"]{stroke:var(--design-strong)}
+:root[data-smb-design-theme] :is(#stockHost,#framesHost,#reserveHost) .smb-analytics-svg [fill="#80a596"]{fill:var(--design-bar)}
+:root[data-smb-design-theme] :is(#stockHost,#framesHost,#reserveHost) .smb-analytics-svg [stroke="#80a596"]{stroke:var(--design-bar)}
+:root[data-smb-design-theme] :is(#stockHost,#framesHost,#reserveHost) .smb-analytics-tooltip-dot:is([style*="83, 127, 108"],[style*="#537f6c"]){background-color:var(--design-strong)!important}
+:root[data-smb-design-theme] :is(#stockHost,#framesHost,#reserveHost) .smb-analytics-tooltip-dot:is([style*="128, 165, 150"],[style*="#80a596"]){background-color:var(--design-bar)!important}
+:root[data-smb-design-theme] :is(#stockHost,#framesHost,#reserveHost) .smb-analytics-series-chip:is([style*="#537f6c"],[style*="83, 127, 108"]){--series-color:var(--design-strong)!important}
+:root[data-smb-design-theme] :is(#stockHost,#framesHost,#reserveHost) .stock-value-fill,
+:root[data-smb-design-theme] #reserveHost :is(.billiard-rank-bar,.billiard-month-bar){background:var(--design-bar)}
+:root[data-smb-design-theme] #reserveHost .billiard-rank-value strong{color:var(--design-ink)}
+/* Keep clipboard confirmations green even though some original rules inherit --smb-add. */
+:root[data-smb-design-theme] :is(.smb-part-card-action.smb-part-copy-done,.parts-copy-done,.marker-panel .action-icon.copy-icon.copied,.eq-copy-button.copied,.order-copy-button.order-copy-done,.directory-local-action.directory-copy-ok){background:#e1efe7;color:#3d8062}
+
+
+/* Active/open location pins follow the selected interface color; inactive/closed pins remain gray.
+   MapLibre and Leaflet share the same green SVG path (white center and stroke are untouched). */
+:root[data-smb-design-theme] .smb-vector-pin.smb-vector-pin-drop:not(.smb-vector-pin-disabled) svg path[fill="#4c7b69"],
+:root[data-smb-design-theme] .smb-leaflet-drop svg path[fill="#4c7b69"]{fill:var(--design-strong)}
+:root[data-smb-design-theme] .smb-vector-pin:not(.smb-vector-pin-drop):not(.smb-vector-pin-disabled){background:var(--design-strong)!important}
+:root[data-smb-design-theme] .smb-centers-map .leaflet-overlay-pane path[fill="#43816b"]{fill:var(--design-strong)}
+/* Status badges, «Открыто»/«Закрыто» counters and their dots intentionally keep the original colors. */
+/* Neutral directory actions: copy-address/copy-phone/link; add/call and delete remain semantic. */
+:root[data-smb-design-theme] .directory-local-action:not(.add):not(.delete):not(.directory-copy-ok):not(.directory-copy-failed):not(.directory-messenger-viber):not(.directory-messenger-telegram){background:var(--design-wash);color:var(--design-ink)}
+:root[data-smb-design-theme] :is(.directory-instagram-link,.directory-instagram-arrow,.directory-pin){color:var(--design-ink)}
+:root[data-smb-design-theme] .directory-pin{background:var(--design-wash)}
+:root[data-smb-design-theme] .smb-center-member{border-left-color:var(--design-border)}
+/* Selection highlights are accents, not persisted booking status. Room-group labels and visited/missed slots retain their distinct colors. */
+:root[data-smb-design-theme] :is(.reserve-slot-btn.draft,.reserve-slot-btn.start){background:var(--design-soft);color:var(--design-ink)}
+:root[data-smb-design-theme] .reserve-slot-btn.start{box-shadow:inset 0 0 0 2px var(--design-strong)}
+:root[data-smb-design-theme] .reserve-grid thead th .reserve-table-head.active,
+:root[data-smb-design-theme] .reserve-grid-horizontal .reserve-table-col .reserve-table-head.active{background:var(--design-soft);color:var(--design-ink)}
+:root[data-smb-design-theme] :is(#gameRotateButton[aria-pressed=true],.barcode-scanner-torch[aria-pressed=true]){background:var(--design-soft);color:var(--design-ink)}
+:root[data-smb-design-theme] .balls-filter.selected:not(.balls-filter-stock):not(.balls-filter-play):not(.balls-filter-off){background:var(--design-soft);color:var(--design-ink);border-color:var(--design-border)}
+/* Neutral count/price/total/ranking values use the accent. FPE good/bad and ball status colors remain fixed. */
+:root[data-smb-design-theme] :is(#stockHost,#framesHost,#reserveHost){--analytics-green:var(--design-ink)}
+:root[data-smb-design-theme] .smb-analytics-table-common td.smb-analytics-total{color:var(--design-ink);background:var(--design-soft)}
+:root[data-smb-design-theme] :is(.lanes-types-total,.lanes-type-row strong,.stock-price-badge:not(.stock-price-unknown),.billiard-peak){color:var(--design-ink)}
+:root[data-smb-design-theme] .billiard-report td.billiard-system-count{color:var(--design-ink);background:var(--design-soft)}
+:root[data-smb-design-theme] :is(#stockHost,#framesHost,#reserveHost) .smb-analytics-rank-bar{background:var(--design-bar)}
+/* Occupancy heatmap's inline alpha encodes intensity. Rotate its green base without flattening the scale. */
+:root[data-smb-design-theme=red]{--design-heat-filter:hue-rotate(-145deg)}
+:root[data-smb-design-theme=blue]{--design-heat-filter:hue-rotate(65deg)}
+:root[data-smb-design-theme=violet]{--design-heat-filter:hue-rotate(125deg)}
+:root[data-smb-design-theme=sand]{--design-heat-filter:hue-rotate(-110deg)}
+:root[data-smb-design-theme=graphite]{--design-heat-filter:grayscale(1)}
+:root[data-smb-design-theme] .billiard-heat-cell:is([style*="66, 127, 99"],[style*="66,127,99"]){filter:var(--design-heat-filter)}
+/* The game iframe uses its own fixed page background; keep the timeline state cells unchanged. */
+:root[data-smb-design-theme]:has(#stage),:root[data-smb-design-theme]:has(#stage) body{background:var(--design-page)}
