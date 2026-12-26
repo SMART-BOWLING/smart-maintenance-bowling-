@@ -303,10 +303,6 @@ button.stock-value-row{cursor:pointer}
 
 /* SKYMALL linked optimization list */
 .stock-operation.stock-opt-add{background:var(--smb-neutral-bg,#e9eef2);color:var(--smb-neutral-color,#536b81)}
-.stock-card-compact:has(.stock-opt-add)>.stock-preview{height:145px}
-.stock-opt-entry{display:flex;align-items:center;gap:10px;text-align:left;width:100%;border:1px solid var(--line,#dfe2e7);border-radius:10px;background:#fff;color:var(--text,#30343b);font:inherit;padding:10px 12px;margin-bottom:10px;cursor:pointer;box-sizing:border-box}
-.stock-opt-entry .eq-icon{color:var(--design-ink,#537a68);display:grid;place-items:center;padding:7px;border-radius:7px;background:var(--design-soft,#dfebe4)}
-.stock-opt-chevron{font-size:23px;margin-left:auto;color:#84909b}
 .stock-opt-wrap{display:grid;gap:10px}
 .stock-opt-summary{display:grid;grid-template-columns:1fr 1fr 1.4fr;gap:1px;border:1px solid var(--line,#dfe2e7);border-radius:12px;background:var(--line,#dfe2e7);overflow:hidden}
 .stock-opt-metric{display:grid;gap:5px;min-width:0;background:#f1f3f5;padding:10px}
@@ -333,3 +329,12 @@ button.stock-value-row{cursor:pointer}
 .stock-opt-cancel{background:#e9edf1;color:#627184}
 .stock-opt-danger{background:#f4e5e8;color:#a6535d}
 @media(min-width:768px){.stock-opt-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+.stock-card-detail>.stock-opt-detail-action{width:100%;min-height:44px;flex:none;box-sizing:border-box}
+.stock-opt-card-body{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:10px;align-items:stretch}
+.stock-opt-card-body .stock-opt-prices{grid-template-columns:1fr;gap:6px}
+.stock-opt-photo{min-width:0;height:126px;width:100%;aspect-ratio:auto;border-radius:8px;background:#fff;margin:0;padding:4px;box-sizing:border-box;align-self:center}
+.stock-opt-photo img{width:100%;height:100%;object-fit:contain;object-position:center}
+.stock-opt-photo .stock-image-missing{font-size:11px;line-height:1.3;padding:8px}
+@media(max-width:390px){.topbar #stockActions.stock-opt-actions:has(>button:nth-child(6)){--smb-action-size:32px;--smb-action-gap:3px;--smb-action-icon:19px}.stock-page .topbar:has(#stockActions.stock-opt-actions>button:nth-child(6)) #stockCrumbs .eq-crumb-root{font-size:14px}}
+@media(max-width:340px){.stock-page .topbar:has(#stockActions.stock-opt-actions>button:nth-child(6)) #menuButton{width:40px;flex-basis:40px}.topbar #stockActions.stock-opt-actions:has(>button:nth-child(6)){--smb-action-size:30px;--smb-action-icon:18px}}
