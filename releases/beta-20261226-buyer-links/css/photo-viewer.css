@@ -1,0 +1,18 @@
+/* Shared photo viewer: no crop, optional original-pixel zoom. */
+.eq-image-dialog{width:calc(100vw - 24px);max-width:1400px;height:auto;max-height:calc(100dvh - 24px);margin:auto;padding:0;border:0;border-radius:12px;background:white;color:var(--text);box-shadow:0 10px 40px #0005;overflow:hidden}
+.eq-image-dialog[open]{display:flex;flex-direction:column}
+.eq-image-dialog::backdrop{background:rgba(0,0,0,.78)}
+.eq-image-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;padding:8px 12px;border-bottom:1px solid var(--line)}
+.eq-image-toolbar strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px;font-weight:600}
+.eq-image-controls{display:flex;align-items:center;gap:8px;flex:none}
+.eq-image-action{width:40px;height:40px;display:grid;place-items:center;border:0;border-radius:8px;background:#eef1f4;color:#596779;cursor:pointer;padding:0;-webkit-tap-highlight-color:transparent}
+.eq-image-action .eq-icon,.eq-image-action>svg{width:22px;height:22px;display:block}
+.eq-image-action .eq-icon svg{width:100%;height:100%;display:block}
+.eq-image-action>span:not(.eq-icon){display:none}
+.eq-image-action:focus{outline:none}
+@media(hover:hover) and (pointer:fine){.eq-image-action:focus-visible{outline:2px solid #64748b;outline-offset:-3px}}
+.eq-image-viewport{display:grid;place-items:center;background:#f3f4f6;min-height:0;max-height:calc(100dvh - 92px);overflow:auto;overscroll-behavior:contain}
+.eq-image-viewport>img{display:block;max-width:100%;max-height:calc(100dvh - 92px);width:auto;height:auto;object-fit:contain;cursor:zoom-in}
+.eq-image-viewport.eq-image-natural{display:block}
+.eq-image-viewport.eq-image-natural>img{max-width:none;max-height:none;cursor:zoom-out}
+@media(max-width:600px){.eq-image-dialog{width:calc(100vw - 16px);max-height:calc(100dvh - 16px)}.eq-image-toolbar{padding:6px 8px;min-height:50px}.eq-image-action{width:36px;height:36px}.eq-image-viewport,.eq-image-viewport>img{max-height:calc(100dvh - 78px)}.eq-image-viewport.eq-image-natural>img{max-height:none}}
