@@ -46,3 +46,12 @@
 .directory-instagram-arrow{display:grid;place-items:center;width:22px;height:22px}.directory-instagram-arrow svg{display:block;width:20px;height:20px}
 
 #directoryCrumbs .eq-top-search{flex:1 1 0;min-width:0}#directoryCrumbs input::-webkit-search-cancel-button{-webkit-appearance:none;display:none}
+
+.directory-status-counts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.directory-status-count{display:flex;align-items:center;gap:8px;min-width:0;padding:11px 12px;border:1px solid var(--line,#dfe2e7);border-radius:10px;background:#fff;color:#42745e;font-size:14px}
+.directory-status-count.closed{color:#707983}
+.directory-status-dot{width:10px;height:10px;flex:none;border-radius:50%;background:#43816b}
+.directory-status-count.closed .directory-status-dot{background:#a1a7af}
+.directory-status-count strong{margin-left:auto;font-size:18px;font-variant-numeric:tabular-nums}
+.directory-public-phone{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+.directory-public-phone>strong{min-width:0;overflow-wrap:anywhere}

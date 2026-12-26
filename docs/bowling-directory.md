@@ -5,3 +5,5 @@ The `#bowling-centers` route is independent of the access-control list in Settin
 The optional Instagram link is normalized to a canonical HTTPS Instagram URL; the link is stored in the same permission-protected directory row and opened only when clicked.
 
 The directory uses a single owner's shared records. Staff require bowling-centers.read plus create/edit/delete as appropriate. These permissions never grant access to Settings or managing employees.
+
+The overview counts open and closed records in the visible map/list (including the current search filter). Optional public `website_url` and `public_phone` fields are independent of the staff `contacts` array. Links accept HTTP(S) only and calls use a validated tel link. Beta reset copies both public fields while preserving existing access isolation.
