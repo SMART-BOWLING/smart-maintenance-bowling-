@@ -69,3 +69,8 @@
 .smb-vector-pin.smb-vector-pin-drop{display:block!important;width:28px!important;height:36px!important;min-width:28px!important;min-height:36px!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;overflow:visible!important;line-height:0!important}
 .smb-vector-pin-drop>svg,.smb-leaflet-drop>svg{display:block;width:28px;height:36px;overflow:visible;filter:drop-shadow(0 1px 2px #0004);pointer-events:none}
 .smb-leaflet-drop{background:transparent!important;border:0!important}
+
+/* Compact chat actions next to call/copy. Brand colors are independent of design preview. */
+.directory-local-action.directory-messenger-viber{background:#eee8f7;color:#7655a4}
+.directory-local-action.directory-messenger-telegram{background:#e3eff8;color:#467fa8}
+@media(max-width:360px){.directory-public-phone,.directory-contact-row{flex-wrap:wrap}.directory-public-phone>strong,.directory-contact-info{flex-basis:100%}.directory-contact-actions{max-width:100%;flex-wrap:wrap}}
