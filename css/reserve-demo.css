@@ -198,3 +198,16 @@
  .topbar .reserve-header-date{width:84px}
  .topbar .reserve-header-date .reserve-date-text{font-size:11.5px}
 }
+
+/* Dedicated booking move mode. Saved status colors are preserved while dragging. */
+#reserveMoveButton[aria-pressed=true]{background:var(--smb-graph-bg,#dce7f4);color:var(--smb-graph-color,#456280);box-shadow:inset 0 0 0 1px currentColor}
+.reserve-move-mode .reserve-draggable{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+.reserve-move-mode .reserve-draggable:active{cursor:grabbing}
+.reserve-move-mode .reserve-slot-btn:not(.reserve-draggable),.reserve-move-mode .reserve-time-btn,.reserve-move-mode .reserve-table-head{cursor:default}
+.reserve-slot-btn.reserve-drag-origin{opacity:.38}
+.reserve-notice.reserve-move-info{color:var(--smb-neutral-color,#677785);padding-bottom:8px}
+.reserve-drag-preview{position:fixed;z-index:50;display:grid;place-items:center;pointer-events:none;border:1.5px dashed #547b68;border-radius:8px;background:rgba(220,231,244,.91);color:#35485e;font-size:12px;font-weight:650;padding:3px;text-align:center;overflow:hidden;box-sizing:border-box}
+.reserve-drag-preview.visited{background:rgba(217,234,223,.9);color:#3e765c}
+.reserve-drag-preview.missed{background:rgba(242,220,220,.9);color:#a5535a}
+.reserve-drag-preview.invalid{background:rgba(242,220,220,.95);border-color:#a5535a;color:#a5535a}
+.reserve-drag-preview[hidden],#reserveMoveButton[hidden]{display:none!important}
