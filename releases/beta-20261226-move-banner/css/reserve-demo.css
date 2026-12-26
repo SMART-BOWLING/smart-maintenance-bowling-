@@ -207,7 +207,7 @@
 .reserve-slot-btn.reserve-drag-origin{opacity:.38}
 /* A full-width, centered move hint uses the same semantic green/red as action buttons. */
 .reserve-move-mode .reserve-notice:not(:empty){display:flex;align-items:center;justify-content:center;box-sizing:border-box;margin:8px 8px 9px;min-height:44px;padding:8px 12px;border-radius:8px;font-size:13px;font-weight:650;line-height:1.3;text-align:center;font-variant-numeric:tabular-nums;background:#deebe3;color:#416c56;overflow-wrap:anywhere}
-.reserve-move-mode .reserve-notice.reserve-alert:not(:empty){background:#f4e5e6;color:#a4545c}
+.reserve-move-mode .reserve-notice.reserve-alert:not(:empty){background:#f4e5e6;color:#984950}
 @media(max-width:360px){.reserve-move-mode .reserve-notice:not(:empty){font-size:12px;padding-inline:8px}}
 .reserve-drag-preview{position:fixed;z-index:50;display:grid;place-items:center;pointer-events:none;border:1.5px dashed #547b68;border-radius:8px;background:rgba(220,231,244,.91);overflow:hidden;box-sizing:border-box}
 .reserve-drag-preview.visited{background:rgba(217,234,223,.9);color:#3e765c}
