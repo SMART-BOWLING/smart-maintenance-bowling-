@@ -40,21 +40,19 @@ function nameVariants(name){const base=searchText(name),words=base.split(/\s+/).
 function matches(row,q){const tokens=searchText(q).split(/\s+/).filter(Boolean);if(!tokens.length)return true;const people=(Array.isArray(row.contacts)?row.contacts:[]).filter(c=>c&&typeof c==='object').flatMap(c=>[c.name,c.role,c.phone,String(c.phone||'').replace(/\D/g,'')]);const text=searchText([nameVariants(row.name),row.city,row.address,row.equipment,row.instagram_url,row.website_url,row.public_phone,String(row.public_phone||'').replace(/\D/g,''),...people].join(' '));const transliterated=latin(text);return tokens.every(t=>text.includes(t)||transliterated.includes(latin(t)))}
 
 // Equipment analytics use one mutually exclusive group per club; AMF and QubicaAMF are the same group.
-const equipmentGroups=[['Brunswick','Brunswick'],['AMF','AMF'],['VPS','VPS'],['VIA','VIA'],['Switch','Switch'],['other','Другое'],['mixed','Смешанное'],['unknown','Не указано']];
+const equipmentGroups=[['Brunswick','Brunswick'],['AMF','AMF'],['VPS','VPS / VIA'],['other','Другое'],['mixed','Смешанное'],['unknown','Не указано']];
 function equipmentGroup(value){
  const raw=clean(value).normalize('NFKC').toLocaleLowerCase();
  if(!raw||/^(?:[-—–]+|не указано|неизвестно|unknown|n\/a)$/.test(raw))return 'unknown';
  const names=[];
  if(/\bbrunswick\b|брунсвик|брансуик|брансвик|брансвик/.test(raw))names.push('Brunswick');
  if(/amf|(?:^|[^а-яё])амф(?:$|[^а-яё])/.test(raw))names.push('AMF');
- if(/\bvps\b|(?:^|[^а-яё])впс(?:$|[^а-яё])/.test(raw))names.push('VPS');
- if(/\bvia\b/.test(raw))names.push('VIA');
- if(/\bswitch\b/.test(raw))names.push('Switch');
+ if(/\b(?:vps|via|switch)\b|(?:^|[^а-яё])(?:впс|виа|свич|свитч)(?:$|[^а-яё])/.test(raw))names.push('VPS');
  return names.length>1?'mixed':names[0]||'other';
 }
 function equipmentSummary(items){
- const stats=new Map(equipmentGroups.map(([key,label])=>[key,{key,label,clubs:0,open:0,lanes:0,unknownLanes:0}]));
- for(const row of items){const group=stats.get(equipmentGroup(row.equipment));group.clubs++;if(row.is_open)group.open++;const n=Number(row.lane_count);if(Number.isInteger(n)&&n>0)group.lanes+=n;else group.unknownLanes++}
+ const stats=new Map(equipmentGroups.map(([key,label])=>[key,{key,label,clubs:0,open:0}]));
+ for(const row of items){const group=stats.get(equipmentGroup(row.equipment));group.clubs++;if(row.is_open)group.open++}
  return [...stats.values()].filter(x=>x.clubs>0||['Brunswick','AMF','VPS','unknown'].includes(x.key));
 }
 const clubsText=n=>n+' '+(n%100>=11&&n%100<=14?'клубов':n%10===1?'клуб':n%10>=2&&n%10<=4?'клуба':'клубов');
@@ -67,7 +65,7 @@ function drawEquipment(){
  for(const s of stats){
   const b=btn('',()=>chooseEquipment(s.key),'directory-equipment-stat'+(equipmentFilter===s.key?' selected':''));
   b.setAttribute('aria-pressed',String(equipmentFilter===s.key));
-  b.append(node('span','directory-equipment-stat-name',s.label),node('strong','',clubsText(s.clubs)),node('small','',s.lanes>0?laneText(s.lanes)+(s.unknownLanes?' + ?':''):s.unknownLanes?'Дорожки неизвестны':laneText(0)),node('small','directory-equipment-open','Открыто: '+s.open));
+  b.append(node('span','directory-equipment-stat-name',s.label),node('strong','',clubsText(s.clubs)),node('small','directory-equipment-open','Открыто: '+s.open));
   grid.append(b);
  }
  equipmentBox.replaceChildren(head,grid);
@@ -176,7 +174,7 @@ async function deleteCenter(){if(!active||busy||!selected||!can('delete'))return
 document.addEventListener('click',e=>{if(!active||screen!=='list'||!searchOpen||searchField?.contains(e.target)||searchButton?.contains(e.target)||equipmentBox?.contains(e.target))return;setTimeout(()=>{if(active&&screen==='list'&&searchOpen)toggleSearch(false)},0)},true);
 
 function capturePage(){if(!active||loading||(!listBox&&!selected))return null;return {id:selected?.id||null,query:query.slice(0,160),search:searchOpen,equipment:equipmentFilter,scroll:host.scrollTop}}
-function restorePage(x){if(!active||loading||!listBox)return false;query=String(x.query||'').slice(0,160);searchOpen=!!x.search;equipmentFilter=equipmentGroups.some(([key])=>key===x.equipment)?x.equipment:'';const row=rows.find(r=>r.id===x.id);if(row)showDetail(row);else showList();host.scrollTop=Math.max(0,Number(x.scroll)||0);return true}
+function restorePage(x){if(!active||loading||!listBox)return false;query=String(x.query||'').slice(0,160);searchOpen=!!x.search;equipmentFilter=['VIA','Switch'].includes(x.equipment)?'VPS':equipmentGroups.some(([key])=>key===x.equipment)?x.equipment:'';const row=rows.find(r=>r.id===x.id);if(row)showDetail(row);else showList();host.scrollTop=Math.max(0,Number(x.scroll)||0);return true}
 
 window.smbDirectory={capturePage,restorePage,sync};
 })();
