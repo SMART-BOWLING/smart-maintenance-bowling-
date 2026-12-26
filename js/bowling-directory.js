@@ -208,5 +208,5 @@ document.addEventListener('click',e=>{if(!active||screen!=='list'||!searchOpen||
 function capturePage(){if(!active||loading||(!listBox&&!selected))return null;return {id:selected?.id||null,query:query.slice(0,160),search:searchOpen,equipment:equipmentFilter,scroll:host.scrollTop}}
 function restorePage(x){if(!active||loading||!listBox)return false;query=String(x.query||'').slice(0,160);searchOpen=!!x.search;equipmentFilter=['VIA','Switch'].includes(x.equipment)?'VPS':equipmentGroups.some(([key])=>key===x.equipment)?x.equipment:'';const row=rows.find(r=>r.id===x.id);if(row)showDetail(row);else showList();host.scrollTop=Math.max(0,Number(x.scroll)||0);return true}
 
-window.smbDirectory={capturePage,restorePage,sync};
+window.smbDirectory={capturePage,restorePage,sync,matches,phoneKey:directoryPhoneKey};
 })();

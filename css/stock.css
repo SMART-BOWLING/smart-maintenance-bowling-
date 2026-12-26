@@ -338,3 +338,9 @@ button.stock-value-row{cursor:pointer}
 .stock-opt-photo .stock-image-missing{font-size:11px;line-height:1.3;padding:8px}
 @media(max-width:390px){.topbar #stockActions.stock-opt-actions:has(>button:nth-child(6)){--smb-action-size:32px;--smb-action-gap:3px;--smb-action-icon:19px}.stock-page .topbar:has(#stockActions.stock-opt-actions>button:nth-child(6)) #stockCrumbs .eq-crumb-root{font-size:14px}}
 @media(max-width:340px){.stock-page .topbar:has(#stockActions.stock-opt-actions>button:nth-child(6)) #menuButton{width:40px;flex-basis:40px}.topbar #stockActions.stock-opt-actions:has(>button:nth-child(6)){--smb-action-size:30px;--smb-action-icon:18px}}
+
+/* Common sale buyer and three-column desktop Store catalog. */
+@media(min-width:960px){body[data-profile-page="store"] #stockHost .stock-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.store-customer-option strong,.store-customer-option small{display:block;overflow-wrap:anywhere}
+.store-customer-option small,.store-customer-note{font-size:12px;color:var(--muted,#687580);line-height:1.4}
+.store-customer-note:empty{display:none}
