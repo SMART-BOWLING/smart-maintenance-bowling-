@@ -38,15 +38,51 @@ const commonNameWords={bowling:'боулінг боулинг',club:'клуб',p
 function nameVariants(name){const base=searchText(name),words=base.split(/\s+/).map(w=>commonNameWords[w]||'').join(' ');return [name,aliasIndex.get(nameKey(name))||'',words].join(' ')}
 
 function matches(row,q){const tokens=searchText(q).split(/\s+/).filter(Boolean);if(!tokens.length)return true;const people=(Array.isArray(row.contacts)?row.contacts:[]).filter(c=>c&&typeof c==='object').flatMap(c=>[c.name,c.role,c.phone,String(c.phone||'').replace(/\D/g,'')]);const text=searchText([nameVariants(row.name),row.city,row.address,row.equipment,row.instagram_url,row.website_url,row.public_phone,String(row.public_phone||'').replace(/\D/g,''),...people].join(' '));const transliterated=latin(text);return tokens.every(t=>text.includes(t)||transliterated.includes(latin(t)))}
-function filteredRows(){return rows.filter(r=>matches(r,query)).sort((a,b)=>Number(b.is_open)-Number(a.is_open)||a.name.localeCompare(b.name,'ru'))}
-function updateMapFilter(){if(!mapRef||screen!=='list')return;const pts=filteredRows().map(marker);mapRef.smbFilteredRows=pts;mapRef.smbFilterActive=!!query.trim();clearTimeout(mapTimer);const map=mapRef;mapTimer=setTimeout(()=>{if(active&&screen==='list'&&map===mapRef)map.smbUpdateMarkers?.(pts,map.smbFilterActive)},100)}
+
+// Equipment analytics use one mutually exclusive group per club; AMF and QubicaAMF are the same group.
+const equipmentGroups=[['Brunswick','Brunswick'],['AMF','AMF'],['VPS','VPS'],['VIA','VIA'],['Switch','Switch'],['other','Другое'],['mixed','Смешанное'],['unknown','Не указано']];
+function equipmentGroup(value){
+ const raw=clean(value).normalize('NFKC').toLocaleLowerCase();
+ if(!raw||/^(?:[-—–]+|не указано|неизвестно|unknown|n\/a)$/.test(raw))return 'unknown';
+ const names=[];
+ if(/\bbrunswick\b|брунсвик|брансуик|брансвик|брансвик/.test(raw))names.push('Brunswick');
+ if(/amf|(?:^|[^а-яё])амф(?:$|[^а-яё])/.test(raw))names.push('AMF');
+ if(/\bvps\b|(?:^|[^а-яё])впс(?:$|[^а-яё])/.test(raw))names.push('VPS');
+ if(/\bvia\b/.test(raw))names.push('VIA');
+ if(/\bswitch\b/.test(raw))names.push('Switch');
+ return names.length>1?'mixed':names[0]||'other';
+}
+function equipmentSummary(items){
+ const stats=new Map(equipmentGroups.map(([key,label])=>[key,{key,label,clubs:0,open:0,lanes:0,unknownLanes:0}]));
+ for(const row of items){const group=stats.get(equipmentGroup(row.equipment));group.clubs++;if(row.is_open)group.open++;const n=Number(row.lane_count);if(Number.isInteger(n)&&n>0)group.lanes+=n;else group.unknownLanes++}
+ return [...stats.values()].filter(x=>x.clubs>0||['Brunswick','AMF','VPS','unknown'].includes(x.key));
+}
+const clubsText=n=>n+' '+(n%100>=11&&n%100<=14?'клубов':n%10===1?'клуб':n%10>=2&&n%10<=4?'клуба':'клубов');
+function drawEquipment(){
+ if(!equipmentBox)return;
+ const stats=equipmentSummary(rows.filter(r=>matches(r,query)));
+ const grid=node('div','directory-equipment-grid'),head=node('div','directory-equipment-head');
+ head.append(node('strong','','Оборудование'));
+ if(equipmentFilter)head.append(btn('Сбросить',()=>chooseEquipment(''),'directory-equipment-reset'));
+ for(const s of stats){
+  const b=btn('',()=>chooseEquipment(s.key),'directory-equipment-stat'+(equipmentFilter===s.key?' selected':''));
+  b.setAttribute('aria-pressed',String(equipmentFilter===s.key));
+  b.append(node('span','directory-equipment-stat-name',s.label),node('strong','',clubsText(s.clubs)),node('small','',s.lanes>0?laneText(s.lanes)+(s.unknownLanes?' + ?':''):s.unknownLanes?'Дорожки неизвестны':laneText(0)),node('small','directory-equipment-open','Открыто: '+s.open));
+  grid.append(b);
+ }
+ equipmentBox.replaceChildren(head,grid);
+}
+function chooseEquipment(key){equipmentFilter=equipmentFilter===key?'':key;drawList();updateMapFilter()}
+
+function filteredRows(){return rows.filter(r=>matches(r,query)&&(!equipmentFilter||equipmentGroup(r.equipment)===equipmentFilter)).sort((a,b)=>Number(b.is_open)-Number(a.is_open)||a.name.localeCompare(b.name,'ru'))}
+function updateMapFilter(){if(!mapRef||screen!=='list')return;const pts=filteredRows().map(marker);mapRef.smbFilteredRows=pts;mapRef.smbFilterActive=!!query.trim()||!!equipmentFilter;clearTimeout(mapTimer);const map=mapRef;mapTimer=setTimeout(()=>{if(active&&screen==='list'&&map===mapRef)map.smbUpdateMarkers?.(pts,map.smbFilterActive)},100)}
 function toggleSearch(on){if(!active||screen!=='list'||loading||busy)return;searchOpen=!!on;if(!on)query='';header();drawList();updateMapFilter();if(on)searchInput?.focus()}
 
-let active=false,identity='',rows=[],screen='list',selected=null,editRow=null,epoch=0,controller=null,busy=false,loading=false,searchOpen=false,query='',mapRef=null,cancelAddress=null,listBox=null,countBox=null,entryStatus=null,searchField=null,searchInput=null,searchButton=null,mapTimer=null;
+let active=false,identity='',rows=[],screen='list',selected=null,editRow=null,epoch=0,controller=null,busy=false,loading=false,searchOpen=false,query='',equipmentFilter='',mapRef=null,cancelAddress=null,listBox=null,countBox=null,equipmentBox=null,entryStatus=null,searchField=null,searchInput=null,searchButton=null,mapTimer=null;
 function stopMap(){clearTimeout(mapTimer);mapTimer=null;cancelAddress?.();cancelAddress=null;if(mapRef){maps()?.clear();mapRef=null}}
-function clear(){epoch++;controller?.abort();controller=null;stopMap();rows=[];selected=editRow=null;screen='list';busy=false;loading=false;searchOpen=false;query='';listBox=null;countBox=null;host.replaceChildren();crumbs.replaceChildren();actions.replaceChildren();host.classList.remove('directory-loading')}
+function clear(){epoch++;controller?.abort();controller=null;stopMap();rows=[];selected=editRow=null;screen='list';busy=false;loading=false;searchOpen=false;query='';equipmentFilter='';listBox=null;countBox=null;equipmentBox=null;host.replaceChildren();crumbs.replaceChildren();actions.replaceChildren();host.classList.remove('directory-loading')}
 function sync(account,auth,on){const next=!!on&&allowed(account),id=next?String(account.login)+'|'+['create','edit','delete'].map(k=>Number(can(k))).join(''):'';if(next&&active&&identity===id)return;if(active||identity)clear();active=next;identity=id;if(!active)return;load()}
-function resetScreen(s){stopMap();screen=s;host.replaceChildren();host.scrollTop=0;listBox=null;countBox=null;entryStatus=null;header()}
+function resetScreen(s){stopMap();screen=s;host.replaceChildren();host.scrollTop=0;listBox=null;countBox=null;equipmentBox=null;entryStatus=null;header()}
 function wrap(){const w=node('div','directory-wrap');host.append(w);return w}
 function card(cls=''){return node('section',('directory-card '+cls).trim())}
 function header(){
@@ -71,11 +107,11 @@ async function load(){
 }
 function showList(){
  if(!active)return;selected=editRow=null;resetScreen('list');const w=wrap(),mapCard=card('directory-map-card'),map=node('div','smb-centers-map directory-map');mapCard.append(map);w.append(mapCard);mapRef=map;
- map.smbFilteredRows=filteredRows().map(marker);map.smbFilterActive=!!query.trim();maps()?.draw(map,map.smbFilteredRows,c=>{const row=rows.find(r=>r.id===c.id);if(row)showDetail(row)},null,{ukraine:true,liveFilter:true,pinShape:'drop'});
- countBox=node('div','directory-status-counts');countBox.setAttribute('aria-label','Статус боулинг-центров');w.append(countBox);listBox=node('div','directory-list');w.append(listBox);drawList();
+ map.smbFilteredRows=filteredRows().map(marker);map.smbFilterActive=!!query.trim()||!!equipmentFilter;maps()?.draw(map,map.smbFilteredRows,c=>{const row=rows.find(r=>r.id===c.id);if(row)showDetail(row)},null,{ukraine:true,liveFilter:true,pinShape:'drop'});
+ countBox=node('div','directory-status-counts');countBox.setAttribute('aria-label','Статус боулинг-центров');w.append(countBox);equipmentBox=card('directory-equipment-summary');w.append(equipmentBox);listBox=node('div','directory-list');w.append(listBox);drawList();
 }
-function drawList(){if(!listBox)return;listBox.replaceChildren();const q=query.trim(),items=filteredRows();if(countBox){const opened=items.filter(r=>r.is_open).length;const status=(label,num,closed)=>{const s=node('div','directory-status-count'+(closed?' closed':''));s.append(node('span','directory-status-dot'),node('span','',label),node('strong','',num));return s};countBox.replaceChildren(status('Открыто',opened,false),status('Закрыто',items.length-opened,true))}
- if(!items.length){const c=card('directory-empty');c.append(node('strong','',q?'Ничего не найдено':'Пока нет боулинг-центров'));if(!q&&can('create'))c.append(node('p','','Нажмите на карту или плюс, чтобы добавить первый центр.'));listBox.append(c);return}
+function drawList(){if(!listBox)return;drawEquipment();listBox.replaceChildren();const q=query.trim(),items=filteredRows();if(countBox){const opened=items.filter(r=>r.is_open).length;const status=(label,num,closed)=>{const s=node('div','directory-status-count'+(closed?' closed':''));s.append(node('span','directory-status-dot'),node('span','',label),node('strong','',num));return s};countBox.replaceChildren(status('Открыто',opened,false),status('Закрыто',items.length-opened,true))}
+ if(!items.length){const c=card('directory-empty');c.append(node('strong','',q||equipmentFilter?'Ничего не найдено':'Пока нет боулинг-центров'));if(!q&&!equipmentFilter&&can('create'))c.append(node('p','','Нажмите плюс, чтобы добавить первый центр.'));listBox.append(c);return}
  for(const row of items){const b=btn('',()=>showDetail(row),'directory-list-card'+(!row.is_open?' directory-closed':'')),top=node('div','directory-list-top'),name=node('strong','',row.name),badge=node('span','directory-badge'+(!row.is_open?' closed':''),row.is_open?'Открыто':'Закрыто');top.append(name,badge);b.append(top);const location=directoryAddress(row);if(location)b.append(node('small','',location));if(row.equipment)b.append(node('small','directory-equipment',row.equipment));listBox.append(b)}
 }
 function phoneHref(s){const v=String(s??'').replace(/[^\d+]/g,'');return /^\+?\d{5,20}$/.test(v)?'tel:'+v:null}
@@ -137,10 +173,10 @@ function showForm(row,point,addContact=false){
  const instagramUrl=normalizeInstagram(instagram.value);if(instagramUrl===null){status.textContent='Вставьте корректную ссылку Instagram.';instagram.focus();return}const websiteUrl=normalizeWebsite(website.value),venuePhone=clean(publicPhone.value);if(websiteUrl===null){status.textContent='Вставьте корректную ссылку сайта.';website.focus();return}if(venuePhone&&(!phoneHref(venuePhone)||!/^\+?\d[\d ().-]*$/.test(venuePhone))){status.textContent='Проверьте общий телефон боулинг-центра.';publicPhone.focus();return}const payload={name:nm,instagram_url:instagramUrl,website_url:websiteUrl,public_phone:venuePhone,address:clean(address.value),latitude:a,longitude:b,lane_count:ln?+ln:null,equipment:clean(equipment.value),contacts,is_open:open.checked},gen=epoch,old=row;cancelAddress?.();busy=true;save.disabled=true;header();try{const filter=old?'?id=eq.'+encodeURIComponent(old.id)+'&updated_at=eq.'+encodeURIComponent(old.updated_at):'',result=await request(filter,{method:old?'PATCH':'POST',body:JSON.stringify(payload)});if(!active||gen!==epoch)return;const saved=Array.isArray(result)?result[0]:null;if(!saved?.id)throw Error('Запись изменилась или была удалена. Обновите справочник.');rows=rows.filter(r=>r.id!==saved.id);rows.push(saved);busy=false;showDetail(saved)}catch(err){if(active&&gen===epoch)status.textContent=err.message}finally{if(active&&gen===epoch){busy=false;save.disabled=false;header()}}}
 }
 async function deleteCenter(){if(!active||busy||!selected||!can('delete'))return;const row=selected,gen=epoch,yes=await window.smbConfirmDelete?.({title:'Удалить боулинг-центр?',detail:row.name,subtext:'Удалится только запись из справочника и её контакты. Доступ к SMB не изменится.'});if(!yes||!active||gen!==epoch||selected?.id!==row.id||!can('delete'))return;busy=true;header();try{const rs=await request('?id=eq.'+encodeURIComponent(row.id)+'&updated_at=eq.'+encodeURIComponent(row.updated_at),{method:'DELETE'});if(!active||gen!==epoch)return;if(!Array.isArray(rs)||!rs.length)throw Error('Запись уже изменилась. Обновите справочник.');rows=rows.filter(r=>r.id!==row.id);busy=false;showList()}catch(e){if(active&&gen===epoch)host.prepend(node('div','directory-error',e.message))}finally{if(active&&gen===epoch){busy=false;header()}}}
-document.addEventListener('click',e=>{if(!active||screen!=='list'||!searchOpen||searchField?.contains(e.target)||searchButton?.contains(e.target))return;setTimeout(()=>{if(active&&screen==='list'&&searchOpen)toggleSearch(false)},0)},true);
+document.addEventListener('click',e=>{if(!active||screen!=='list'||!searchOpen||searchField?.contains(e.target)||searchButton?.contains(e.target)||equipmentBox?.contains(e.target))return;setTimeout(()=>{if(active&&screen==='list'&&searchOpen)toggleSearch(false)},0)},true);
 
-function capturePage(){if(!active||loading||(!listBox&&!selected))return null;return {id:selected?.id||null,query:query.slice(0,160),search:searchOpen,scroll:host.scrollTop}}
-function restorePage(x){if(!active||loading||!listBox)return false;query=String(x.query||'').slice(0,160);searchOpen=!!x.search;const row=rows.find(r=>r.id===x.id);if(row)showDetail(row);else showList();host.scrollTop=Math.max(0,Number(x.scroll)||0);return true}
+function capturePage(){if(!active||loading||(!listBox&&!selected))return null;return {id:selected?.id||null,query:query.slice(0,160),search:searchOpen,equipment:equipmentFilter,scroll:host.scrollTop}}
+function restorePage(x){if(!active||loading||!listBox)return false;query=String(x.query||'').slice(0,160);searchOpen=!!x.search;equipmentFilter=equipmentGroups.some(([key])=>key===x.equipment)?x.equipment:'';const row=rows.find(r=>r.id===x.id);if(row)showDetail(row);else showList();host.scrollTop=Math.max(0,Number(x.scroll)||0);return true}
 
 window.smbDirectory={capturePage,restorePage,sync};
 })();
