@@ -250,10 +250,10 @@ async function findPartPhoto(partNumber){
  }
  return null;
 }
-function distributorPhotoUrl(partNumber){
- if(String(activeScheme?.manual_id??selected?.manual_id??'')!=='MAN-002'||markerStockCenter()!=='LUCKY STRIKE KH')return null;
+function qubicaManualPhotoUrl(partNumber){
+ if(!['MAN-001','MAN-002','MAN-003','MAN-005'].includes(String(activeScheme?.manual_id??selected?.manual_id??''))||markerStockCenter()!=='LUCKY STRIKE KH')return null;
  const id=String(partNumber??'').trim().toUpperCase();
- const match=id.match(/^(\d{3})[- ]?(\d{3})[- ]?(\d{3})([A-Z0-9]*|-[A-Z0-9]+)$/);
+ const match=id.match(/^(\d{3})[- ]?([A-Z0-9]{3})[- ]?([A-Z0-9]{3})([A-Z0-9]*|-[A-Z0-9]+)$/);
  if(!match)return null;
  const code=match[1]+match[2]+match[3]+match[4];
  return 'https://eshop.qubicaamf.com/wcsstore/QUBCatalogAssetStore/catalog/thumbnails/WCS-'+encodeURIComponent(code)+'.jpg';
@@ -278,7 +278,7 @@ function showPartPhotoViewer(url,partNumber,external=false){
 async function loadPartPhoto(photo,caption,partNumber,isCurrent){
  const id=String(partNumber??'').trim();if(!id){caption.textContent='Номер детали не указан';return}if(!isCurrent())return;
  photo.classList.add('smb-photo-pending');
- const official=distributorPhotoUrl(id);
+ const official=qubicaManualPhotoUrl(id);
  const showError=message=>{if(isCurrent()){photo.classList.remove('smb-photo-pending');caption.textContent=message}};
  function show(url,external,onFailure){
   if(!isCurrent())return;
