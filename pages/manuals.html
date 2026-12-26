@@ -107,7 +107,7 @@ body{overflow:hidden}.app{overflow:hidden}.workspace{background:white}.topbar{po
 #manualPage:has(#content.scheme-view){height:100%;min-height:0;overflow:hidden}
 #content.scheme-view:not(.gallery){display:flex;height:100%;min-height:0;padding:0;gap:0;overflow:hidden}
 #content.scheme-view .map-viewport{flex:1 1 0;min-width:0;height:100%;min-height:0}
-body.embedded #back{display:none!important}body.embedded #embeddedCenter{max-width:130px;min-width:0;border:1px solid #dce1e6;border-radius:8px;background:white;padding:6px;font:inherit;font-size:12px}body.embedded #embeddedCenter[hidden]{display:none!important}
+body.embedded.embedded-desktop-nav .topbar #menuButton{display:none!important}body.embedded #back{display:none!important}body.embedded #embeddedCenter{max-width:130px;min-width:0;border:1px solid #dce1e6;border-radius:8px;background:white;padding:6px;font:inherit;font-size:12px}body.embedded #embeddedCenter[hidden]{display:none!important}
 .map-viewport,.map-layer,.map-layer img,.map-marker,.aim-map,.aim-map img{touch-action:none!important;-webkit-user-select:none;-webkit-touch-callout:none}
 .map-controls button svg{width:24px;height:24px;display:block;flex:none;pointer-events:none}
 .map-layer.markers-hidden .map-marker{display:none!important}
@@ -657,7 +657,12 @@ document.body.classList.add('scheme-image-loading');img.onload=()=>{if(!current(
 let settingsActive=false;function showPage(settings){settingsActive=settings;closeSearch();updateNav();$('settingsPage').hidden=!settings;$('manualPage').hidden=settings;$('back').hidden=settings||!selected;$('title').textContent=settings?'Настройки':selected?'СХЕМЫ МАНУАЛА':'МАНУАЛЫ';$('manualButton').setAttribute('aria-current',settings?'false':'page');$('settingsButton').setAttribute('aria-current',settings?'page':'false');$('workspace').scrollTop=0;if(!settings&&session)render();if(!settings&&!session){message('Для просмотра мануалов войдите в аккаунт.');const b=node('button','','Войти');b.style.margin='0 24px';b.onclick=()=>showPage(true);$('content').append(b)}}$('manualButton').onclick=()=>{if(selected)back();showPage(false);closeMenu()};$('settingsButton').onclick=()=>{showPage(true);closeMenu()};showPage(false);
 
 if(window.parent!==window){
- document.body.classList.add('embedded');busy(true);$('content').replaceChildren();
+ document.body.classList.add('embedded');
+ const syncParentRail=()=>{try{document.body.classList.toggle('embedded-desktop-nav',parent.document.body.classList.contains('desktop-nav'))}catch{document.body.classList.remove('embedded-desktop-nav')}};
+ const railObserver=new MutationObserver(syncParentRail);
+ const watchParentRail=()=>{railObserver.disconnect();syncParentRail();try{railObserver.observe(parent.document.body,{attributes:true,attributeFilter:['class']})}catch{}};
+ watchParentRail();window.addEventListener('pagehide',()=>railObserver.disconnect());window.addEventListener('pageshow',watchParentRail);
+ busy(true);$('content').replaceChildren();
  const clubPicker=node('select');clubPicker.id='embeddedCenter';clubPicker.hidden=true;clubPicker.setAttribute('aria-label','Боулинг-центр');
  let identity=null,loadingShared=false,lastClub=null,restoringPage=false;
  window.smbManualPageMemory={
