@@ -1314,7 +1314,7 @@ function tightLink(side){
  // reproduction. The circular eye is wider than the old model.
  // The side view explicitly follows the owner’s drawn five-section
  // outline: coplanar ends and one raised hill.
- const bigR=26*gearScale/2,tipR=4.35,tipHole=2.55;
+ const bigR=26*gearScale/2,tipR=3.95,tipHole=2.55;
  // Owner's corrected side profile: both mounting eyes share one
  // plane; a sharp rise, a short flat top, then a continuous smooth
  // descent to the same baseline. Never dip below it or rise again.
@@ -1325,15 +1325,18 @@ function tightLink(side){
  const profile=foldProfile(knots,.75);
  tightLinkProfiles.push({side,L,profile,ringU,pivotU,bigR,tipR,tipHole});
  const cuts=profile.map(p=>p[0]).filter(x=>x>9.0&&x<L-tipR);
- const width=w=>w<L-16?3.95-(w-9)*.012:3.55;
+ // The small eye is just the semicircular end of the flat strip,
+ // as on the owner's close-up. Its two sides meet the shank
+ // tangentially; there is no narrowed neck or circular bulge.
+ const width=w=>{const t=Math.max(0,Math.min(1,(w-9)/(L-19)));return 4.10+(tipR-4.10)*t*t*(3-2*t)};
  // Large round eye, rounded neck, broad shank, smaller round tip.
  // The large eye retains its spacer fit and the small bore matches the
  // nominal 1/4-inch pivot, with normal visual clearance.
  const ang=Math.asin(4.10/bigR);
  for(let j=0;j<=64;j++){const a=ang+(TAU-2*ang)*j/64;points.push([bigR*Math.cos(a),bigR*Math.sin(a)])}
- points.push([9.0,-4.0],...cuts.map(x=>[x,-width(x)]),[L-tipR,-3.55]);
+ points.push([9.0,-4.10],...cuts.map(x=>[x,-width(x)]),[L-tipR,-tipR]);
  for(let j=0;j<=40;j++){const a=-PI/2+PI*j/40;points.push([L+tipR*Math.cos(a),tipR*Math.sin(a)])}
- points.push([L-tipR,3.55],...cuts.slice().reverse().map(x=>[x,width(x)]),[9.0,4.0]);
+ points.push([L-tipR,tipR],...cuts.slice().reverse().map(x=>[x,width(x)]),[9.0,4.10]);
  const contour=points.filter((p,i)=>!i||dist2(p,points[i-1])>.025);
  foldedTightPlate([contour,castCircle(0,0,tightSpacerR+.13,64),castCircle(L,0,tipHole,48)],profile,A,N,[tS,tV],.86);
  // Very shallow stamped shoulder, visible on some OEM batches.
