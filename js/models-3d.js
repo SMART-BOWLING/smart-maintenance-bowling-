@@ -378,7 +378,7 @@ const fragmentShader=`precision mediump float;varying vec3 normal,color;void mai
 function rotation(yaw,pitch){const c=Math.cos(yaw),s=Math.sin(yaw),a=Math.cos(pitch),b=Math.sin(pitch);return [c,b*s,-a*s,0,a,b,s,-b*c,a*c]}
 
 const modelOptions=[
- {id:'assembly',label:'Clutch Assembly'},
+ {id:'assembly',label:'Clutch'},
  {id:'plate',label:'088-000-192'},
  {id:'pinion',label:'070-006-686'},
  {id:'bushing',label:'070-006-679'}
@@ -420,7 +420,7 @@ function mount(root,options={}){
  button('Увеличить',icon('<path d="M12 5v14M5 12h14"/>'),()=>{zoom=clamp(zoom*1.25,.45,3.2);render()});
  button('Уменьшить',icon('<path d="M5 12h14"/>'),()=>{zoom=clamp(zoom/1.25,.45,3.2);render()});
  button('Сбросить вид',icon('<path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/><circle cx="12" cy="12" r="3"/>'),()=>{[yaw,pitch]=presets.iso;zoom=1;activeView='iso';refreshButtons();render()});
- rail.append(sliderBox,buttons);area.append(viewport,rail);shell.append(area);
+ rail.append(buttons,sliderBox);area.append(viewport,rail);shell.append(area);
  root.replaceChildren(shell);
  function updateMode(){slider.disabled=mode!=='assembly'&&mode!=='pinion';sliderBox.classList.toggle('is-disabled',slider.disabled);percent.textContent=slider.disabled?'—':Math.round(spread*100)+'%';slider.setAttribute('aria-valuetext',Math.round(spread*100)+'%')}
  select.addEventListener('change',()=>{mode=validMode(select.value);spread=0;slider.value='0';zoom=1;updateMode();options.onSelection?.(mode);render()});
@@ -443,10 +443,10 @@ function mount(root,options={}){
    gl.viewport(0,0,w,h);gl.clearColor(.953,.959,.966,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);
    gl.uniformMatrix3fv(uniforms.rot,false,new Float32Array(rotation(yaw,pitch)));
    const isAssembly=mode==='assembly',pinionOnly=mode==='pinion',bushingOnly=mode==='bushing',plateOnly=mode==='plate';
-   // First separate the flange/gear from the disc, then extract the liner
-   // along the shaft axis through its flanged end. Both moves are reversible.
-   const discGap=isAssembly?47*clamp(spread/.55,0,1):0;
-   const linerGap=isAssembly?39*clamp((spread-.55)/.45,0,1):pinionOnly?39*spread:0;
+   // Separate all three components simultaneously along their common axis.
+   // At full spread their free visual gaps are approximately the same.
+   const discGap=isAssembly?36*spread:0;
+   const linerGap=(isAssembly||pinionOnly)?54*spread:0;
    const discOffset=-discGap/2,steelOffset=discGap/2,bronzeOffset=steelOffset+linerGap;
    const center=plateOnly?5:isAssembly?(33+bronzeOffset-1.75+discOffset)/2:16.5+linerGap/2;
    const base=(pinionOnly||bushingOnly)?.037:.016;

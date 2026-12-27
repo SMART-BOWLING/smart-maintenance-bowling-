@@ -207,18 +207,18 @@ body.embedded.embedded-desktop-nav .topbar #menuButton{display:none!important}bo
 .smb3d-viewport{flex:1 1 0;min-height:0;min-width:0;position:relative;overflow:hidden;background:#f3f5f7;border:1px solid var(--line,#e3e5e8);border-radius:13px}
 .smb3d-canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
 .smb3d-canvas:active{cursor:grabbing}.smb3d-hint{position:absolute;bottom:10px;left:10px;right:10px;text-align:center;color:#737f8b;font-size:12px;pointer-events:none}
-.smb3d-rail{display:flex;gap:7px;align-items:flex-start;flex:none;padding:0;overflow-y:auto;min-height:0;scrollbar-width:none}
-.smb3d-slider-box{display:flex;flex-direction:column;align-items:center;gap:8px;border:1px solid var(--line,#e3e5e8);background:var(--surface,#fff);border-radius:11px;padding:10px 4px;width:41px;flex:none;min-height:220px}
+.smb3d-rail{--smb3d-slider-length:clamp(85px,19vh,170px);display:flex;flex-direction:column;gap:8px;align-items:flex-end;flex:none;padding:0;overflow:hidden;min-height:0;height:100%}
+.smb3d-slider-box{display:flex;flex-direction:column;align-items:center;gap:8px;border:1px solid var(--line,#e3e5e8);background:var(--surface,#fff);border-radius:11px;padding:10px 4px;width:44px;flex:none;margin-top:auto}
 .smb3d-slider-glyph svg{width:23px;height:23px;color:var(--design-accent,#4c806b)}
 .smb3d-percent{font-size:11px;color:#65717e;font-weight:650;font-variant-numeric:tabular-nums}
-.smb3d-slider-track{position:relative;width:32px;height:170px;display:grid;place-items:center}
-.smb3d-slider{appearance:none;-webkit-appearance:none;position:absolute;left:50%;top:50%;width:158px;height:28px;max-width:none;margin:0;border:0;padding:0;background:transparent;transform:translate(-50%,-50%) rotate(-90deg);accent-color:var(--design-accent,#57856f);touch-action:none;cursor:pointer}
+.smb3d-slider-track{position:relative;width:32px;height:var(--smb3d-slider-length);display:grid;place-items:center}
+.smb3d-slider{appearance:none;-webkit-appearance:none;position:absolute;left:50%;top:50%;width:calc(var(--smb3d-slider-length) - 12px);height:28px;max-width:none;margin:0;border:0;padding:0;background:transparent;transform:translate(-50%,-50%) rotate(-90deg);accent-color:var(--design-accent,#57856f);touch-action:none;cursor:pointer}
 .smb3d-slider::-webkit-slider-runnable-track{height:5px;background:#e1e5e8;border-radius:8px}
 .smb3d-slider::-webkit-slider-thumb{-webkit-appearance:none;width:21px;height:21px;border-radius:7px;background:var(--design-accent,#57856f);border:2px solid white;box-shadow:0 0 0 1px var(--line,#dfe3e8);margin-top:-8px}
 .smb3d-slider::-moz-range-track{height:5px;background:#e1e5e8;border-radius:8px}
 .smb3d-slider::-moz-range-thumb{width:18px;height:18px;border-radius:6px;background:var(--design-accent,#57856f);border:2px solid white}
 .smb3d-slider-box.is-disabled{opacity:.38}.smb3d-slider:disabled{cursor:default}
-.smb3d-buttons{display:grid;grid-template-columns:44px;gap:6px;flex:none}
+.smb3d-buttons{display:grid;grid-template-columns:44px;grid-auto-rows:44px;gap:6px;flex:0 1 auto;min-height:0;overflow-y:auto;scrollbar-width:none}.smb3d-buttons::-webkit-scrollbar{display:none}
 .smb3d-button.smb-header-action{width:44px;height:44px;min-width:44px;padding:0;border:0;border-radius:9px;background:var(--smb-action-bg,var(--smb-neutral-bg,#e9edf0));color:var(--smb-action-color,#637180);display:grid;place-items:center}
 .smb3d-button svg{width:23px;height:23px}
 .smb3d-button[aria-pressed=true]{color:var(--design-accent,#527c68);background:var(--design-soft,#e1ebe4)}
@@ -226,13 +226,13 @@ body.embedded.embedded-desktop-nav .topbar #menuButton{display:none!important}bo
 @media(max-width:600px){
  #content.model3d-view:not(.gallery){padding:8px}
  .smb3d-shell{gap:7px}.smb3d-select{width:145px;font-size:16px;padding:0 24px 0 8px}
- .smb3d-area{gap:6px}.smb3d-rail{gap:4px}.smb3d-buttons{grid-template-columns:36px;gap:5px}
+ .smb3d-area{gap:6px}.smb3d-rail{gap:6px;--smb3d-slider-length:clamp(85px,18vh,145px)}.smb3d-buttons{grid-template-columns:36px;grid-auto-rows:36px;gap:5px}
  .smb3d-button.smb-header-action{width:36px;height:36px;min-width:36px;border-radius:8px}
  .smb3d-button svg{width:20px;height:20px}
- .smb3d-slider-box{width:34px;padding:7px 1px;min-height:205px}.smb3d-slider-track{height:156px}.smb3d-slider{width:145px}
+ .smb3d-slider-box{width:36px;padding:7px 1px}.smb3d-slider-track{width:30px}
  .smb3d-hint{font-size:10px;bottom:7px;left:5px;right:5px}
 }
-@media(max-height:560px) and (min-width:601px){.smb3d-buttons{grid-template-columns:repeat(2,44px)}.smb3d-slider-box{min-height:184px}.smb3d-slider-track{height:126px}.smb3d-slider{width:116px}}
+@media(max-height:560px) and (min-width:601px){.smb3d-buttons{grid-template-columns:repeat(2,44px)}.smb3d-rail{--smb3d-slider-length:clamp(68px,17vh,120px)}}
 </style>
 </head><body><div class="app"><header class="topbar"><button id="menuButton" class="icon-button" aria-label="Открыть меню" aria-expanded="false" aria-controls="drawer"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button><button id="back" hidden aria-label="Назад">‹</button><h1 id="title">МАНУАЛЫ</h1><nav id="crumbs" class="crumbs" aria-label="Путь"></nav><div class="search-wrap" id="searchWrap" hidden><button id="searchToggle" class="smb-header-action eq-tone-search" aria-label="Поиск" title="Поиск" aria-expanded="false" aria-controls="searchPop"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg></button><div id="searchPop" class="search-pop" hidden><input id="search" type="search" placeholder="Поиск" aria-label="Поиск"><button id="searchClose" class="smb-header-action eq-tone-search" aria-label="Закрыть поиск" title="Закрыть поиск"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div></div><div id="manualActions" class="manual-crud-actions" hidden></div></header><div class="workspace" id="workspace"><section id="manualPage"><div class="toolbar" id="toolbar" hidden></div><main id="content" aria-live="polite"></main></section><section id="settingsPage" class="settings-page" hidden><form class="login" id="login"><strong>Вход</strong><input id="username" placeholder="Логин" autocomplete="username" required><input id="password" type="password" placeholder="Пароль" autocomplete="current-password" required><button>Войти</button><span id="error" role="alert"></span></form><div id="account" hidden class="settings-group"><div class="setting-row"><span>Пользователь</span><strong id="accountName"></strong></div><label class="setting-row">Боулинг-центр<select id="center" hidden></select></label><button id="logout" class="logout" hidden>Выйти из аккаунта</button></div></section></div></div><dialog class="drawer" id="drawer" aria-label="Основная навигация">
 
@@ -459,7 +459,7 @@ function canModel3d(){return !!session&&!!$('center').value&&canManual('read')}
 function clearModel3d(){model3dEpoch++;model3dActive=false;model3dInstance?.destroy?.();model3dInstance=null;$('content')?.querySelector('.smb3d-root')?.remove();$('model3dPicker')?.remove()}
 function loadModel3d(){
  if(window.smbManual3d)return Promise.resolve(window.smbManual3d);
- if(!model3dPromise)model3dPromise=new Promise((resolve,reject)=>{const tag=document.createElement('script');tag.src='../js/models-3d.js?v=20261227-manual-3d-bushing';tag.onload=()=>window.smbManual3d?resolve(window.smbManual3d):reject(Error('Модуль недоступен'));tag.onerror=()=>{tag.remove();reject(Error('Не удалось открыть 3D-модели'))};document.head.append(tag)}).catch(e=>{model3dPromise=null;throw e});
+ if(!model3dPromise)model3dPromise=new Promise((resolve,reject)=>{const tag=document.createElement('script');tag.src='../js/models-3d.js?v=20261227-manual-3d-slider';tag.onload=()=>window.smbManual3d?resolve(window.smbManual3d):reject(Error('Модуль недоступен'));tag.onerror=()=>{tag.remove();reject(Error('Не удалось открыть 3D-модели'))};document.head.append(tag)}).catch(e=>{model3dPromise=null;throw e});
  return model3dPromise;
 }
 function openModel3d(selection='assembly'){
