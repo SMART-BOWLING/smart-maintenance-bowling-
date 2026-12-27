@@ -512,7 +512,7 @@ function unloadModel3d(){model3dEpoch++;model3dInstance?.destroy?.();model3dInst
 function clearModel3d(){unloadModel3d();model3dActive=false;model3dStage='folders';model3dSelection='assembly';model3dChecked.clear();model3dViewParts=[];model3dScroll=0;$('model3dPicker')?.remove()}
 function loadModel3d(){
  if(window.smbManual3d)return Promise.resolve(window.smbManual3d);
- if(!model3dPromise)model3dPromise=new Promise((resolve,reject)=>{const tag=document.createElement('script');tag.src='../js/models-3d.js?v=20261227-manual-3d-catalog';tag.onload=()=>window.smbManual3d?resolve(window.smbManual3d):reject(Error('Модуль недоступен'));tag.onerror=()=>{tag.remove();reject(Error('Не удалось открыть 3D-модели'))};document.head.append(tag)}).catch(e=>{model3dPromise=null;throw e});
+ if(!model3dPromise)model3dPromise=new Promise((resolve,reject)=>{const tag=document.createElement('script');tag.src='../js/models-3d.js?v=20261227-manual-3d-flat';tag.onload=()=>window.smbManual3d?resolve(window.smbManual3d):reject(Error('Модуль недоступен'));tag.onerror=()=>{tag.remove();reject(Error('Не удалось открыть 3D-модели'))};document.head.append(tag)}).catch(e=>{model3dPromise=null;throw e});
  return model3dPromise;
 }
 function openModel3d(state=null){
@@ -543,7 +543,7 @@ function model3dOpenViewer(id,selectedIds=[]){
 }
 function model3dLabel(){return model3dSelection==='selection'?'Выбрано '+model3dViewParts.length:model3dSelection==='assembly'?'Clutch':model3dById(model3dSelection)?.code||'3D'}
 function model3dPreview(p){
- const v=node('span','smb3d-preview');v.style.backgroundImage='url(../assets/models3d-preview.webp?v=20261227-manual-3d-catalog)';v.style.backgroundPosition=(p.preview%4*100/3)+'% '+(Math.floor(p.preview/4)*100/3)+'%';v.setAttribute('aria-hidden','true');return v;
+ const v=node('span','smb3d-preview');v.style.backgroundImage='url(../assets/models3d-preview.webp?v=20261227-manual-3d-flat)';v.style.backgroundPosition=(p.preview%4*100/3)+'% '+(Math.floor(p.preview/4)*100/3)+'%';v.setAttribute('aria-hidden','true');return v;
 }
 function model3dIconButton(label,svg,fn){
  const b=node('button','smb-header-action eq-tone-settings smb3d-catalog-icon');b.type='button';b.title=label;b.setAttribute('aria-label',label);b.innerHTML=svg;b.onclick=fn;return b;
@@ -569,11 +569,8 @@ function model3dOpenCard(p){
 function renderModel3dCatalog(content){
  const shell=node('div','smb3d-catalog-shell');content.className='model3d-catalog';content.replaceChildren(shell);
  if(model3dStage==='folders'){
-  const folder=node('button','smb3d-folder');folder.type='button';folder.innerHTML='<span class="smb3d-folder-icon">'+model3dFolder+'</span><span class="smb3d-folder-label"><strong>DISTRIBUTOR</strong><small>'+model3dParts.length+' деталей · 1 сборка</small></span>'+model3dSvg('<path d="m9 6 6 6-6 6"/>');folder.onclick=()=>model3dNavigate('distributor');shell.append(folder);return;
+  const folder=node('button','smb3d-folder');folder.type='button';folder.innerHTML='<span class="smb3d-folder-icon">'+model3dFolder+'</span><span class="smb3d-folder-label"><strong>DISTRIBUTOR</strong><small>'+model3dParts.length+' деталей</small></span>'+model3dSvg('<path d="m9 6 6 6-6 6"/>');folder.onclick=()=>model3dNavigate('distributor');shell.append(folder);return;
  }
- const assembly=model3dCatalog[0],assemblyRow=node('article','smb3d-assembly-card'),assemblyOpen=node('button','smb3d-assembly-open');
- assemblyOpen.type='button';const aInfo=node('span','smb3d-folder-label');aInfo.append(node('strong','','Clutch'),node('small','',assembly.code+' · в сборе'));assemblyOpen.append(model3dPreview(assembly),aInfo);assemblyOpen.onclick=()=>model3dOpenCard(assembly);
- assemblyRow.append(assemblyOpen,model3dIconButton('Открыть муфту в 3D',model3dCube,()=>model3dOpenViewer('assembly')));shell.append(assemblyRow);
  const bar=node('div','smb3d-catalog-bar'),all=node('button','smb3d-select-all'),count=node('span','smb3d-selection-count'),go=node('button','smb3d-primary smb3d-selected-go');all.type=go.type='button';
  const grid=node('div','smb3d-parts-grid'),checks=new Map();
  function refresh(){
