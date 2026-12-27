@@ -1217,37 +1217,40 @@ for(const {s,h,side,kind,eye} of armStations){
  }
  // Continuous rounded cap; the middle web stays recessed under
  // the rim. The inside rim follows the same contour, not a decal.
- const topR=7.0;
+ // Video side view: upper axle is about 4.5 model units farther
+ // toward the front than the lower axle. The initial straight plate
+ // was perpendicular to the support tube, which the real casting isn't.
+ const topR=7.0,lean=v=>Math.max(0,v-join)*(4.5/31.2);
  function upright(inset){
   const W=baseW-inset,R=topR-inset,f=8.55-inset,m=7.85-inset;
   const p=[[s-W,join],[s-f,join+7],[s-m,h-17],[s-R,h-4],[s-R,h]];
   for(let j=1;j<=28;j++){const a=PI-PI*j/28;p.push([s+R*Math.cos(a),h+R*Math.sin(a)])}
-  p.push([s+R,h-4],[s+m,h-17],[s+f,join+7],[s+W,join]);return p;
+  p.push([s+R,h-4],[s+m,h-17],[s+f,join+7],[s+W,join]);return p.map(q=>[q[0]+lean(q[1]),q[1]]);
  }
  const outer=upright(0),recess=upright(rib);
  const rim=castRoundSeam(outer.concat(recess.slice().reverse()),.72,join);
  const web=castRoundSeam(upright(rib-.45),.6,join);
- const lower=h-31.2+(kind==='steel'?1.65:0),holes=[castCircle(s,h,2.55,48),castCircle(s,lower,2.55,40)];
+ const lower=h-31.2+(kind==='steel'?1.65:0),upperS=s+lean(h),lowerS=s+lean(lower),holes=[castCircle(upperS,h,2.55,48),castCircle(lowerS,lower,2.55,40)];
  const mapP=p=>[p[1],p[0],p[2]],mapN=n=>[n[1],n[0],n[2]];
  frontPlate([rim],u0,u1,mapP,mapN,frontCast,.36,join);
  frontPlate([web,...holes],mid-webT/2,mid+webT/2,mapP,mapN,webColor,.20,join);
  // Machined bearing seats are part of the casting. The shoulders
  // join the recessed web to the mounting planes; holes stay open.
- for(const V of [h,lower])frontRing(s,V,u0,u1,4.55,2.55,frontCast,.38);
- frontRoller(s,lower,side,face,kind);
- if(kind!=='steel')frontRoller(s,h,side,face,'eccentric');
- else frontScrew(s,h,side,face,8.2);
+ for(const V of [h,lower])frontRing(s+lean(V),V,u0,u1,4.55,2.55,frontCast,.38);
+ frontRoller(lowerS,lower,side,face,kind);
+ if(kind!=='steel')frontRoller(upperS,h,side,face,'eccentric');
+ else frontScrew(upperS,h,side,face,8.2);
  if(eye){
   // The highest arm has the additional horizontal eye for the
   // .313-in spyralign bearing, visible at the end of the drawing.
   const b=[],r=6.4,ri=3.15;
-  frontCylinder(b,r,r,s-7.5,s+7.5,frontCast);frontCylinder(b,ri,ri,s-7.5,s+7.5,frontRace,true);
-  frontAnnulus(b,r,ri,s-7.5,frontCast,false);frontAnnulus(b,r,ri,s+7.5,frontCast,true);
+  frontCylinder(b,r,r,upperS-7.5,upperS+7.5,frontCast);frontCylinder(b,ri,ri,upperS-7.5,upperS+7.5,frontRace,true);
+  frontAnnulus(b,r,ri,upperS-7.5,frontCast,false);frontAnnulus(b,r,ri,upperS+7.5,frontCast,true);
   frontMapMesh(b,p=>[side*(U+3.3)+p[0],p[1],h+9+p[2]],n=>n);frontLocal.push(...b);
   const cup=[];const bore=.313*25.4*gearScale/2;
-  frontCylinder(cup,3.22,3.22,s-7.7,s+7.7,frontDark);
-  frontCylinder(cup,bore,bore,s-7.7,s+7.7,[.83,.83,.80],true);
-  for(const Y of [s-7.7,s+7.7])frontAnnulus(cup,3.22,bore,Y,frontDark,Y>s);
+  frontCylinder(cup,3.22,3.22,upperS-7.7,upperS+7.7,frontDark);
+  frontCylinder(cup,bore,bore,upperS-7.7,upperS+7.7,[.83,.83,.80],true);
+  for(const Y of [upperS-7.7,upperS+7.7])frontAnnulus(cup,3.22,bore,Y,frontDark,Y>upperS);
   frontMapMesh(cup,p=>[side*(U+3.3)+p[0],p[1],h+9+p[2]],n=>n);frontLocal.push(...cup);
  }
 }
