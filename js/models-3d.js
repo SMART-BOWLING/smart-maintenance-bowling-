@@ -401,8 +401,8 @@ annulus(frictionDisc,frictionR-frictionBevel,frictionBore+frictionBevel,friction
 annulus(frictionDisc,frictionR-frictionBevel,frictionBore+frictionBevel,frictionBottom,frictionColour,false);
 /* 070-006-121: original flat clutch washer, black oxide.
    Manufacturer lists 0.64 in ID x 1.06 in OD x 0.05 in thick.
-   First washer (item 8) is on rear of clutch plate. The second instance
-   belongs beyond the adjusting worm, and will be added with those parts. */
+   First washer (item 8) is on rear of clutch plate; second instance
+   is on the OUT side of adjusting worm. */
 const clutchWasher=[],washerR=1.06*25.4*gearScale/2,washerBore=.64*25.4*gearScale/2,washerTop=noseBottom-.02,washerBottom=washerTop-.05*25.4*gearScale,washerBevel=.07;
 const washerMetal=[.23,.245,.26],washerEdge=[.29,.30,.31];
 cylinder(clutchWasher,washerR-washerBevel,washerR,washerBottom,washerBottom+washerBevel,washerEdge);
@@ -458,6 +458,51 @@ for(const P of dpHoles){
 }
 const dpBottom=dpTop-dpDepth-dpThickness;
 
+/* 070-006-125 adjusting worm, front and OUT side from manufacturer photos.
+   Dimensions from AMF: 0.75 x 1.5 x 1.5 in. The split helical flange
+   is the thread that mates with the radial slit of 070-006-130.
+   Long hub toward the gold plate; short OUT hub toward the spring. */
+const worm=[],wormR=1.5*25.4*gearScale/2,wormH=.75*25.4*gearScale,wormTop=washerBottom-.02,wormBottom=wormTop-wormH;
+const wormHub=8.08,wormBore=5.98,wormColour=[.185,.195,.205],wormEdge=[.15,.16,.17],wormFace=[.225,.235,.245];
+const wormA0=-PI/2+.36,wormA1=wormA0+TAU-.72,wormPitch=1.56,wormFlangeT=2.36;
+const wormFlangeY=a=>dpBottom-.04-wormPitch*(a-wormA0)/(wormA1-wormA0);
+const toothNotches=[0,PI/2,PI,3*PI/2],wormNotchHalf=.65;
+const wormHoleAt=a=>{
+ let r=wormBore;
+ for(const t of toothNotches){const d=Math.atan2(Math.sin(a-t),Math.cos(a-t));if(Math.abs(d)<Math.asin(wormNotchHalf/wormBore))r=Math.max(r,Math.min(6.65/Math.cos(d),wormNotchHalf/Math.max(Math.abs(Math.sin(d)),1e-10)))}
+ return r;
+};
+const whAngles=[...Array.from({length:257},(_,i)=>i*TAU/256)];
+for(const a of toothNotches)for(const b of [-1,1])for(const R of [wormBore,6.65])whAngles.push((a+b*Math.asin(wormNotchHalf/R)+TAU)%TAU);
+whAngles.sort((a,b)=>a-b);
+const whA=whAngles.filter((a,i,v)=>!i||a-v[i-1]>1e-8);
+// Continuous hollow molded hub with notch details on the inner bore.
+cylinder(worm,wormHub-.23,wormHub,wormBottom,wormBottom+.23,wormEdge);
+cylinder(worm,wormHub,wormHub,wormBottom+.23,wormTop-.23,wormColour);
+cylinder(worm,wormHub,wormHub-.23,wormTop-.23,wormTop,wormEdge);
+for(let j=0;j<whA.length-1;j++){
+ const a=whA[j],b=whA[j+1],ra=wormHoleAt(a),rb=wormHoleAt(b);
+ quad(worm,pos(ra,a,wormBottom),pos(rb,b,wormBottom),pos(rb,b,wormTop),pos(ra,a,wormTop),wormEdge,rad(a,-1),rad(b,-1),rad(b,-1),rad(a,-1));
+ for(const y of [wormTop,wormBottom])quad(worm,pos(ra,a,y),pos(wormHub-.23,a,y),pos(wormHub-.23,b,y),pos(rb,b,y),wormFace,[0,y===wormTop?1:-1,0])
+}
+// A continuous C-shaped helicoid, not a solid circular flange.
+// Slot center coincides with the open split in the drive plate.
+const WN=192,wr=wormR-.20;
+for(let j=0;j<WN;j++){
+ const a=wormA0+(wormA1-wormA0)*j/WN,b=wormA0+(wormA1-wormA0)*(j+1)/WN,y=wormFlangeY(a),z=wormFlangeY(b);
+ const normal=(r,a,sg)=>unit([sg*(-wormPitch/(wormA1-wormA0))*Math.sin(a)/r,sg,sg*(wormPitch/(wormA1-wormA0))*Math.cos(a)/r]);
+ for(const d of [0,-wormFlangeT]){const sg=d===0?1:-1;quad(worm,pos(wormHub-.01,a,y+d),pos(wr,a,y+d),pos(wr,b,z+d),pos(wormHub-.01,b,z+d),wormFace,normal(wormHub,a,sg),normal(wr,a,sg),normal(wr,b,sg),normal(wormHub,b,sg))}
+ const layers=[[wr,0],[wormR,-.20],[wormR,-wormFlangeT+.20],[wr,-wormFlangeT]];
+ for(let k=0;k<layers.length-1;k++){const [r,d]=layers[k],[s,e]=layers[k+1];quad(worm,pos(r,a,y+d),pos(r,b,z+d),pos(s,b,z+e),pos(s,a,y+e),wormColour,rad(a),rad(b),rad(b),rad(a))}
+}
+for(const a of [wormA0,wormA1]){
+ const y=wormFlangeY(a),sg=a===wormA0?-1:1,n=[-Math.sin(a)*sg,0,Math.cos(a)*sg];
+ quad(worm,pos(wormHub,a,y),pos(wr,a,y),pos(wr,a,y-wormFlangeT),pos(wormHub,a,y-wormFlangeT),wormEdge,n);
+}
+// Two shallow mold impressions visible on the tall-hub side.
+for(const a of [wormA0+1.15,wormA0+4.50]){const rr=11.0,x=rr*Math.cos(a),z=rr*Math.sin(a),y=wormFlangeY(a);cylinder(worm,1.15,1.10,y,y+.10,wormColour,false,0,TAU,x,z);annulus(worm,1.10,0,y+.10,wormFace,true,0,TAU,x,z)}
+const washer2Seat=wormBottom-.02-washerTop,assemblyBottom=washerBottom+washer2Seat;
+
 const vertexShader=`attribute vec3 p;attribute vec3 n;attribute vec3 c;uniform mat3 rot;uniform vec3 offset;uniform float aspect,scale;varying vec3 normal,color;void main(){vec3 v=rot*(p+offset);normal=rot*n;color=c;gl_Position=vec4(v.x*scale/aspect,v.y*scale,-v.z/180.,1.);}`;
 const fragmentShader=`precision mediump float;varying vec3 normal,color;void main(){vec3 n=normalize(normal);vec3 l=normalize(vec3(-.55,.8,.8));vec3 l2=normalize(vec3(.7,.18,.7));vec3 l3=normalize(vec3(.1,.9,-.65));float d=max(dot(n,l),0.);float f=max(dot(n,l2),0.);float r=max(dot(n,l3),0.);vec3 h=normalize(l+vec3(0.,0.,1.));vec3 h2=normalize(l2+vec3(0.,0.,1.));float spec=.33*pow(max(dot(n,h),0.),28.)+.16*pow(max(dot(n,h2),0.),12.);float fres=pow(1.-max(n.z,0.),3.);vec3 outc=color*(.43+.52*d+.19*f+.14*r)+vec3(spec+.055*fres);gl_FragColor=vec4(clamp(outc,0.,1.),1.);}`;
 function rotation(yaw,pitch){const c=Math.cos(yaw),s=Math.sin(yaw),a=Math.cos(pitch),b=Math.sin(pitch);return [c,b*s,-a*s,0,a,b,s,-b*c,a*c]}
@@ -470,7 +515,8 @@ const modelOptions=[
  {id:'sleeve',label:'070-006-676'},
  {id:'friction',label:'070-006-126'},
  {id:'washer',label:'070-006-121'},
- {id:'driveplate',label:'070-006-130'}
+ {id:'driveplate',label:'070-006-130'},
+ {id:'worm',label:'070-006-125'}
 ];
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const icon=(body)=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+body+'</svg>';
@@ -522,7 +568,7 @@ function mount(root,options={}){
  gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);
  const p=gl.getAttribLocation(program,'p'),n=gl.getAttribLocation(program,'n'),c=gl.getAttribLocation(program,'c'),loc=k=>gl.getUniformLocation(program,k);
  const mesh=data=>{const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW);return {b,count:data.length/9}};
- const pm=[mesh(plate),mesh(bracket),mesh(screws)],gm=[mesh(pinionSteel),mesh(pinionBronze),mesh(driveSleeve),mesh(frictionDisc),mesh(clutchWasher),mesh(drivePlate)],uniforms={rot:loc('rot'),aspect:loc('aspect'),scale:loc('scale'),offset:loc('offset')};
+ const pm=[mesh(plate),mesh(bracket),mesh(screws)],gm=[mesh(pinionSteel),mesh(pinionBronze),mesh(driveSleeve),mesh(frictionDisc),mesh(clutchWasher),mesh(drivePlate),mesh(worm)],uniforms={rot:loc('rot'),aspect:loc('aspect'),scale:loc('scale'),offset:loc('offset')};
  let frame=0;
  function render(){
   if(disposed||!root.isConnected||frame)return;
@@ -531,17 +577,17 @@ function mount(root,options={}){
    // Matte background; draw the parts in a single shared coordinate system.
    gl.viewport(0,0,w,h);gl.clearColor(.953,.959,.966,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);
    gl.uniformMatrix3fv(uniforms.rot,false,new Float32Array(rotation(yaw,pitch)));
-   const isAssembly=mode==='assembly',pinionOnly=mode==='pinion',bushingOnly=mode==='bushing',sleeveOnly=mode==='sleeve',frictionOnly=mode==='friction',washerOnly=mode==='washer',drivePlateOnly=mode==='driveplate',plateOnly=mode==='plate';
-   // Separate all seven components simultaneously along their common axis.
+   const isAssembly=mode==='assembly',pinionOnly=mode==='pinion',bushingOnly=mode==='bushing',sleeveOnly=mode==='sleeve',frictionOnly=mode==='friction',washerOnly=mode==='washer',drivePlateOnly=mode==='driveplate',wormOnly=mode==='worm',plateOnly=mode==='plate';
+   // Separate all nine components simultaneously along their common axis.
    // At full spread their free visual gaps are approximately the same.
    const discGap=isAssembly?36*spread:0;
    const linerGap=(isAssembly||pinionOnly)?54*spread:0;
    const sleeveGap=isAssembly?56*spread:0;
-   const washerGap=isAssembly?27*spread:0,frictionGap=isAssembly?54*spread:0,drivePlateGap=isAssembly?81*spread:0;
-   const discOffset=-discGap/2,steelOffset=discGap/2,bronzeOffset=steelOffset+linerGap,sleeveOffset=bronzeOffset+sleeveGap,frictionOffset=discOffset-frictionGap,washerOffset=discOffset-washerGap,drivePlateOffset=discOffset-drivePlateGap;
-   const center=plateOnly?5:isAssembly?(sleeveHigh+sleeveOffset+dpBottom+drivePlateOffset)/2:drivePlateOnly?(dpBottom+dpTop)/2:frictionOnly?(frictionBottom+frictionTop)/2:washerOnly?(washerBottom+washerTop)/2:sleeveOnly?(sleeveLow+sleeveHigh)/2:16.5+linerGap/2;
-   const base=washerOnly?.079:(pinionOnly||bushingOnly||sleeveOnly)?.037:.016;
-   const fit=isAssembly?Math.min(1,100/(sleeveHigh-dpBottom+discGap+linerGap+sleeveGap+drivePlateGap+12*spread)):pinionOnly?35/(35+linerGap):1;
+   const washerGap=isAssembly?27*spread:0,frictionGap=isAssembly?54*spread:0,drivePlateGap=isAssembly?81*spread:0,wormGap=isAssembly?108*spread:0,washer2Gap=isAssembly?135*spread:0;
+   const discOffset=-discGap/2,steelOffset=discGap/2,bronzeOffset=steelOffset+linerGap,sleeveOffset=bronzeOffset+sleeveGap,frictionOffset=discOffset-frictionGap,washerOffset=discOffset-washerGap,drivePlateOffset=discOffset-drivePlateGap,wormOffset=discOffset-wormGap,washer2Offset=discOffset-washer2Gap+washer2Seat;
+   const center=plateOnly?5:isAssembly?(sleeveHigh+sleeveOffset+assemblyBottom+discOffset-washer2Gap)/2:wormOnly?(wormTop+wormBottom)/2:drivePlateOnly?(dpBottom+dpTop)/2:frictionOnly?(frictionBottom+frictionTop)/2:washerOnly?(washerBottom+washerTop)/2:sleeveOnly?(sleeveLow+sleeveHigh)/2:16.5+linerGap/2;
+   const base=washerOnly?.079:wormOnly?.052:(pinionOnly||bushingOnly||sleeveOnly)?.037:.016;
+   const fit=isAssembly?Math.min(1,100/(sleeveHigh-assemblyBottom+discGap+linerGap+sleeveGap+washer2Gap+12*spread)):pinionOnly?35/(35+linerGap):1;
    gl.uniform1f(uniforms.aspect,w/h);gl.uniform1f(uniforms.scale,base*fit*zoom*Math.min(1,w/h));
    const draw=(m,dy)=>{gl.uniform3f(uniforms.offset,0,dy-center,0);gl.bindBuffer(gl.ARRAY_BUFFER,m.b);for(const [a,i] of [[p,0],[n,12],[c,24]]){gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,3,gl.FLOAT,false,36,i)}gl.drawArrays(gl.TRIANGLES,0,m.count)};
    if(isAssembly||plateOnly)for(const m of pm)draw(m,discOffset);
@@ -551,6 +597,8 @@ function mount(root,options={}){
    if(isAssembly||frictionOnly)draw(gm[3],frictionOffset);
    if(isAssembly||washerOnly)draw(gm[4],washerOffset);
    if(isAssembly||drivePlateOnly)draw(gm[5],drivePlateOffset);
+   if(isAssembly||wormOnly)draw(gm[6],wormOffset);
+   if(isAssembly)draw(gm[4],washer2Offset);
   });
  }
  const points=new Map();let lastDist=0;
