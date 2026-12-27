@@ -1166,7 +1166,7 @@ function frontScrew(s,v,side,face,depth=16.0){
 }
 function frontRoller(s,v,side,u,kind){
  const nylon=kind!=='steel',rad=nylon?12.5:10.4,w=nylon?9.2:6.4,
-  lo=side>0?u-w:u,hi=side>0?u:u+w,m=(lo+hi)/2,b=[],col=nylon?frontNylon:frontSteel;
+  gap=1.55,lo=side>0?u-gap-w:u+gap,hi=side>0?u-gap:u+gap+w,m=(lo+hi)/2,b=[],col=nylon?frontNylon:frontSteel;
  // The eccentric hub's axle and wheel centre are not the same axis.
  // A small displacement is visually faithful to the adjustable hub;
  // all four running surfaces remain registered against the guide rail.
@@ -1185,7 +1185,10 @@ function frontRoller(s,v,side,u,kind){
   const P=roundContour([[-4.6,-3.35],[4.6,-3.35],[5.35,-1.6],[5.35,1.6],[4.6,3.35],[-4.6,3.35],[-5.35,1.6],[-5.35,-1.6]],.50);
   frontPlate([P.map(q=>[q[0]+s,q[1]+cv]),castCircle(s,cv,2.45,44)],a,z,p=>[p[1],p[0],p[2]],n=>[n[1],n[0],n[2]],frontSteel,.20);
  }else frontRing(s,cv,a,z,4.9,2.45,frontSteel,.22);
- frontScrew(s,cv,side,u,6.5+w-.8);
+ // The inner ring's raised cylindrical shoulder bears against
+ // the mounting land. The nylon/steel outer race has free clearance.
+ frontRing(s,cv,Math.min(u,u-side*gap),Math.max(u,u-side*gap),4.55,2.45,frontSteel,.16);
+ frontScrew(s,cv,side,u,6.5+gap+w-.8);
  frontGuideRollers.push({s:rollerS,v:rollerV,u:m,kind,side,boltS:s,boltV:cv});
 }
 const armStations=[
@@ -1194,26 +1197,43 @@ const armStations=[
  {s:carriageEnd+33.5,h:69,side:-1,kind:'steel',eye:false}
 ];
 for(const {s,h,side,kind,eye} of armStations){
- // Cast shape is a continuous swept channel. Its root curls from the
- // support sleeve into the straight mounting face; no separate square
- // brackets or fourth arm as in the previous interpretation.
- const U=side>0?53:39,inner=U-6.5,join=21;
- const wing=castRoundSeam([[side*9.6,-8.0],[side*20,-10],[side*29,-9],[side*(U-9),-4],[side*(U-3),3],[side*U,12],[side*U,join],[side*inner,join],[side*inner,13],[side*(U-12),4],[side*27,-1],[side*19,1],[side*9.6,5]],2.7,join);
- frontPlate([wing],s-5.8,s+5.8,p=>p,n=>n,frontCast,.8,join);
- const profile=castRoundSeam([[s-5.8,join],[s-8,join+7],[s-9,h-10],[s-8,h],[s-5,h+5],[s,h+7],[s+5,h+5],[s+8,h],[s+9,h-10],[s+8,join+7],[s+5.8,join]],2.1,join);
- const lower=h-31.2+(kind==='steel'?1.65:0),holes=[castCircle(s,h,2.55,48),castCircle(s,lower,2.55,40)];
- const u0=side>0?inner:-U,u1=side>0?U:-inner,face=side*inner;
- frontPlate([profile,...holes],u0,u1,p=>[p[1],p[0],p[2]],n=>[n[1],n[0],n[2]],frontCast,.68,join);
- // Channel flanges run the entire bent arm, leaving the recessed web
- // and the two drilled circular holes clear, as in the casting photo.
- for(const t of [-1,1]){
-  const r=roundContour([[s+t*6-1.5,join+1],[s+t*6+1.5,join+1],[s+t*7+1.5,h-6],[s+t*7-1.5,h-6]],1.0);
-  frontPlate([r],side>0?inner-2.1:-inner-.2,side>0?inner+.2:-inner+2.1,p=>[p[1],p[0],p[2]],n=>[n[1],n[0],n[2]],frontCast,.42);
-  // Continue the flange along the curved heel instead of stopping
-  // as a separate bar halfway up the casting.
-  const heel=roundContour([[side*11.5,4],[side*22,2],[side*(U-12),6],[side*(U-8),13],[side*(inner-1),join+1],[side*(inner+1),join+1],[side*(U-4),12],[side*(U-10),3],[side*22,-1],[side*11.5,1]],1.1);
-  frontPlate([heel],s+t*4.8-1.2,s+t*4.8+1.2,p=>p,n=>n,frontCast,.4);
+ // OEM 070-006-688 has an open, cast channel section: two
+ // continuous perimeter flanges on BOTH faces, a recessed web
+ // between them, and circular mounting lands around the drilled
+ // bores. The flanges sweep into the sleeve instead of ending at a
+ // square seam. Preserve the existing bearing axes and pin holes.
+ const U=side>0?53:39,inner=U-6.5,join=21,baseW=7.3,rib=2.30,
+  u0=side>0?inner:-U,u1=side>0?U:-inner,face=side*inner,mid=(u0+u1)/2,webT=2.35,webColor=[.635,.655,.665];
+ const outerPath=[[9.6,-8.0],[20,-10],[29,-9],[U-9,-4],[U-3,3],[U,12],[U,join]],
+  innerPath=[[9.6,5],[19,1],[27,-1],[U-12,4],[U-8,13],[inner,16],[inner,join]];
+ const blend=(a,b,t)=>a.map((x,i)=>x+(b[i]-x)*t);
+ const wingOutline=(l,r)=>castRoundSeam(outerPath.map((p,i)=>blend(p,innerPath[i],l)).concat(outerPath.map((p,i)=>blend(p,innerPath[i],r)).reverse()).map(p=>[side*p[0],p[1]]),2.3,join);
+ const wing=wingOutline(0,1),webWing=wingOutline((1-webT/6.5)/2,(1+webT/6.5)/2);
+ // Side ribs are full depth, web is recessed on both sides.
+ frontPlate([webWing],s-baseW+rib-.45,s+baseW-rib+.45,p=>p,n=>n,webColor,.38,join);
+ for(const sign of [-1,1]){
+  const a=s+sign*(baseW-rib),b=s+sign*baseW;
+  frontPlate([wing],Math.min(a,b),Math.max(a,b),p=>p,n=>n,frontCast,.52,join);
  }
+ // Continuous rounded cap; the middle web stays recessed under
+ // the rim. The inside rim follows the same contour, not a decal.
+ const topR=7.65;
+ function upright(inset){
+  const W=baseW-inset,R=topR-inset,f=8.25-inset;
+  const p=[[s-W,join],[s-f,join+7],[s-f,h-17],[s-R,h-4],[s-R,h]];
+  for(let j=1;j<=28;j++){const a=PI-PI*j/28;p.push([s+R*Math.cos(a),h+R*Math.sin(a)])}
+  p.push([s+R,h-4],[s+f,h-17],[s+f,join+7],[s+W,join]);return p;
+ }
+ const outer=upright(0),recess=upright(rib);
+ const rim=castRoundSeam(outer.concat(recess.slice().reverse()),.72,join);
+ const web=castRoundSeam(upright(rib-.45),.6,join);
+ const lower=h-31.2+(kind==='steel'?1.65:0),holes=[castCircle(s,h,2.55,48),castCircle(s,lower,2.55,40)];
+ const mapP=p=>[p[1],p[0],p[2]],mapN=n=>[n[1],n[0],n[2]];
+ frontPlate([rim],u0,u1,mapP,mapN,frontCast,.36,join);
+ frontPlate([web,...holes],mid-webT/2,mid+webT/2,mapP,mapN,webColor,.20,join);
+ // Machined bearing seats are part of the casting. The shoulders
+ // join the recessed web to the mounting planes; holes stay open.
+ for(const V of [h,lower])frontRing(s,V,u0,u1,4.55,2.55,frontCast,.38);
  frontRoller(s,lower,side,face,kind);
  if(kind!=='steel')frontRoller(s,h,side,face,'eccentric');
  else frontScrew(s,h,side,face,8.2);
@@ -1223,12 +1243,12 @@ for(const {s,h,side,kind,eye} of armStations){
   const b=[],r=6.4,ri=3.15;
   frontCylinder(b,r,r,s-7.5,s+7.5,frontCast);frontCylinder(b,ri,ri,s-7.5,s+7.5,frontRace,true);
   frontAnnulus(b,r,ri,s-7.5,frontCast,false);frontAnnulus(b,r,ri,s+7.5,frontCast,true);
-  frontMapMesh(b,p=>[side*(U+1)+p[0],p[1],h+4+p[2]],n=>n);frontLocal.push(...b);
+  frontMapMesh(b,p=>[side*(U+3.3)+p[0],p[1],h+9+p[2]],n=>n);frontLocal.push(...b);
   const cup=[];const bore=.313*25.4*gearScale/2;
   frontCylinder(cup,3.22,3.22,s-7.7,s+7.7,frontDark);
   frontCylinder(cup,bore,bore,s-7.7,s+7.7,[.83,.83,.80],true);
   for(const Y of [s-7.7,s+7.7])frontAnnulus(cup,3.22,bore,Y,frontDark,Y>s);
-  frontMapMesh(cup,p=>[side*(U+1)+p[0],p[1],h+4+p[2]],n=>n);frontLocal.push(...cup);
+  frontMapMesh(cup,p=>[side*(U+3.3)+p[0],p[1],h+9+p[2]],n=>n);frontLocal.push(...cup);
  }
 }
 // 070-006-160 Belt Tightener Assembly, exploded drawing 6-13.
