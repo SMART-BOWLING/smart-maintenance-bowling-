@@ -1,0 +1,20 @@
+/* Mobile landscape view for the Games page. No changes to the game iframe or its data. */
+#gameRotateButton[hidden]{display:none!important}
+#gameRotateButton[aria-pressed="true"]{background:var(--smb-add-bg,#e1efe7);color:var(--smb-add-color,#3d8062)}
+@media (hover:hover) and (pointer:fine) and (min-width:768px){#gameRotateButton{display:none!important}}
+@media (orientation:landscape){#gameRotateButton{display:none!important}}
+body.game-rotated{overflow:hidden;overscroll-behavior:none}
+body.game-rotated > .app{
+ --safe-top:env(safe-area-inset-right,0px);--safe-bottom:env(safe-area-inset-left,0px);
+ position:fixed;top:0;left:0;width:var(--smb-game-long,100dvh);height:var(--smb-game-short,100vw);
+ max-width:none;max-height:none;transform-origin:top left;transform:translateX(var(--smb-game-short,100vw)) rotate(90deg);
+ overflow:hidden;
+}
+body.game-rotated > .app > .topbar{
+ --smb-topbar-height:48px;
+ padding-left:max(8px,env(safe-area-inset-top,0px));padding-right:max(8px,env(safe-area-inset-bottom,0px));
+}
+body.game-rotated > .app > .workspace{
+ padding-left:env(safe-area-inset-top,0px);padding-right:env(safe-area-inset-bottom,0px);padding-bottom:var(--safe-bottom);
+}
+body.game-rotated #gameFrame{flex:1;min-height:0}
