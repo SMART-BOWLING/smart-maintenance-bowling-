@@ -1491,26 +1491,38 @@ const postS=carriageEnd+26,postU=2.0;
  const tab=roundContour([[postS-4,13.5],[postS+4,13.5],[postS+4,18.25],[postS+2.6,22.5],[postS-.35,23.0],[postS-2.7,21.8],[postS-.8,20.35],[postS-.4,18.9],[postS-3.5,17.0]],.6);
  frontPlate([tab],postU-1.45,postU+1.45,p=>[p[1],p[0],p[2]],n=>[n[1],n[0],n[2]],frontCast,.32);
 }
-// 000-026-031: the spring runs from one of the seven real tracking
-// notches to the cast hook. Align it to the two actual endpoints.
-const frontTensionSpring=[];
-{
- const pts=[],col=[.31,.33,.35],r=4.0,wire=.61,
-  u=uc-2*((2*(32.65-2.4)-8)/7),as=tS+10.5,av=tV-15.95,
-  A=trackingPose([u,as,av]),B=[postU,postS,20.2];
- // Hook through the notch: follow the same rotated bracket geometry.
- for(const q of [[1.08,-1.45],[.4,-.65],[-.6,.1],[-.85,1.9],[.3,3.6],[2.9,5.0]])pts.push(trackingPose([u,as+q[0],av+q[1]]));
- const ds=B[1]-A[1],dv=B[2]-A[2],dist=Math.hypot(ds,dv),D=[ds/dist,dv/dist],N=[-D[1],D[0]];
- const start=10.5,finish=dist-7.2,turns=23;
- const coil=(t,a)=>[u+(postU-u)*t+r*Math.sin(a),A[1]+D[0]*(start+(finish-start)*t)+N[0]*r*Math.cos(a),A[2]+D[1]*(start+(finish-start)*t)+N[1]*r*Math.cos(a)];
- pts.push(coil(0,0));
- for(let j=1;j<=turns*20;j++){const t=j/(turns*20);pts.push(coil(t,t*turns*TAU))}
- pts.push([postU,postS-5.5,20.6],[postU,postS-3.3,20.2]);
- for(let k=1;k<=26;k++){const a=-PI/2+1.6*PI*k/26;pts.push([postU+3.3*Math.cos(a),postS+3.3*Math.sin(a),20.2])}
- springWireTube(frontTensionSpring,pts,wire,col);
- frontMapMesh(frontTensionSpring,carriageMap,carriageNormal);
- for(let i=0;i<frontTensionSpring.length;i+=9){frontTensionSpring[i]=-frontTensionSpring[i];frontTensionSpring[i+3]=-frontTensionSpring[i+3]}
+// 000-026-031. The OEM photograph shows a compact extension
+// spring with about twenty close-wound turns and two open round
+// end hooks in different planes. A single steel wire forms the
+// hooks AND the coil; no kinked lines or stretched hook geometry.
+const trackingSpringTurns=20,trackingSpringWire=.87,trackingSpringRadius=6.70;
+const trackingSpringNotchU=uc-2*((2*(32.65-2.4)-8)/7);
+const trackingSpringA=trackingPose([trackingSpringNotchU,tS+10.5+.8,tV-15.95]);
+const trackingSpringB=[postU,postS+3.7,22.4];
+const trackingSpringDist=Math.hypot(...sub(trackingSpringB,trackingSpringA));
+const trackingSpringD=unit(sub(trackingSpringB,trackingSpringA)),trackingSpringE=unit(cross(trackingSpringD,[0,0,1])),trackingSpringN=unit(cross(trackingSpringE,trackingSpringD));
+const trackingHookR=trackingSpringRadius,trackingHookLead=3.8;
+const trackingFreeDist=2*(trackingHookR+trackingHookLead)+(trackingSpringTurns+.25)*(2*trackingSpringWire+.025);
+function trackingSpringGeometry(relax=0){
+ const pts=[],out=[],col=[.34,.36,.38],r=trackingSpringRadius,hr=trackingHookR,lead=trackingHookLead,
+  L=trackingSpringDist+(trackingFreeDist-trackingSpringDist)*relax,begin=hr+lead,end=L-hr-lead,phi=TAU*(trackingSpringTurns+.25);
+ const P=(x,y,z)=>trackingSpringA.map((v,k)=>v+trackingSpringD[k]*x+trackingSpringE[k]*y+trackingSpringN[k]*z);
+ // Left hook is an open C, with its rounded end seated in the
+ // notched lip. Its radius and wire diameter never change.
+ for(let k=0;k<=44;k++){const a=PI*1.08*(1-k/44);pts.push(P(hr-hr*Math.sin(a),0,-hr*Math.cos(a)))}
+ for(let k=1;k<=8;k++){const t=k/8;pts.push(P(hr+lead*t,0,-r))}
+ // Body elongation is entirely a change in pitch, not diameter.
+ const N=Math.ceil((trackingSpringTurns+.25)*32);
+ for(let k=1;k<=N;k++){const t=k/N,a=phi*t;pts.push(P(begin+(end-begin)*t,r*Math.sin(a),-r*Math.cos(a)))}
+ // Opposite end's C hook is quarter-turned relative to the first.
+ for(let k=1;k<=8;k++){const t=k/8;pts.push(P(end+lead*t,r,0))}
+ for(let k=1;k<=44;k++){const a=PI*1.08*k/44;pts.push(P(L-hr+hr*Math.sin(a),hr*Math.cos(a),0))}
+ springWireTube(out,pts,trackingSpringWire,col);
+ frontMapMesh(out,carriageMap,carriageNormal);
+ for(let i=0;i<out.length;i+=9){out[i]=-out[i];out[i+3]=-out[i+3]}
+ return out;
 }
+const frontTensionSpring=trackingSpringGeometry(0),frontTensionFree=trackingSpringGeometry(1);
 frontMapMesh(frontLocal,carriageMap,carriageNormal);for(const v of frontLocal)frontSupport.push(v);
 for(let i=0;i<frontSupport.length;i+=9){frontSupport[i]=-frontSupport[i];frontSupport[i+3]=-frontSupport[i+3]}
 
@@ -1562,7 +1574,7 @@ const modelOptions=[
  {id:'casting',label:'070-007-138'},
  {id:'pulley',label:'070-006-666'},
  {id:'tube',label:'070-006-120'},
- {id:'frontsupport',label:'070-006-838'},
+ {id:'frontsupport',label:'070-006-838'}, {id:'trackspring',label:'000-026-031'},
  {id:'tightener',label:'070-006-160'}, {id:'tighttube',label:'070-006-105'}, {id:'tightspacer',label:'070-006-108'}, {id:'tightbolt',label:'809-849-605'}, {id:'tightnut',label:'844-049-002'}, {id:'tightroller',label:'070-006-011'}, {id:'tightbracket',label:'070-006-106'}, {id:'tightlink',label:'070-006-109'}
 ];
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
@@ -1586,7 +1598,7 @@ function mount(root,options={}){
  const turn=q=>[q[0]*trackingC+q[2]*trackingS,q[1],-q[0]*trackingS+q[2]*trackingC];
  const R=turn(r),U=turn(u),D=turn(d);return [R[0],U[0],D[0],R[1],U[1],D[1],R[2],U[2],D[2]]
  }return [r[0],u[0],d[0],r[1],u[1],d[1],r[2],u[2],d[2]]};
- const usesCasting=()=>mode==='casting'||mode==='tube'||mode==='frontsupport'||mode==='tightener'||tightIds.includes(mode)||mode==='selection'&&(selectedSet.has('casting')||selectedSet.has('tube')||selectedSet.has('frontsupport')||selectedSet.has('tightener')||tightIds.some(id=>selectedSet.has(id)));
+ const usesCasting=()=>mode==='casting'||mode==='tube'||mode==='frontsupport'||mode==='trackspring'||mode==='tightener'||tightIds.includes(mode)||mode==='selection'&&(selectedSet.has('casting')||selectedSet.has('tube')||selectedSet.has('frontsupport')||selectedSet.has('trackspring')||selectedSet.has('tightener')||tightIds.some(id=>selectedSet.has(id)));
  let orientation=usesCasting()?castingPerspective():matMul(axisRot([0,0,1],(mode==='assembly'||mode==='selection'||mode==='shaft')?PI/2:0),rotation(-.35,.83));
  let focus=null,renderFocus=[0,0,0],cameraBaseScale=.016;
  const shell=create('div','smb3d-shell'),select=create('select','smb3d-select');
@@ -1643,7 +1655,7 @@ function mount(root,options={}){
  for(const k of ['top','bottom','front','back','left','right'])viewButtons[k]=button(labels[k],faceIcon(k),()=>chooseView(k));
  rail.append(buttons,sliderBox);area.append(viewport,rail);shell.append(area);
  root.replaceChildren(shell);
- function updateMode(){slider.disabled=mode!=='assembly'&&mode!=='selection'&&mode!=='pinion'&&mode!=='tightener';sliderBox.classList.toggle('is-disabled',slider.disabled);percent.textContent=slider.disabled?'—':Math.round(spread*100)+'%';slider.setAttribute('aria-valuetext',Math.round(spread*100)+'%')}
+ function updateMode(){slider.disabled=mode!=='assembly'&&mode!=='selection'&&mode!=='pinion'&&mode!=='tightener'&&mode!=='frontsupport';sliderBox.classList.toggle('is-disabled',slider.disabled);percent.textContent=slider.disabled?'—':Math.round(spread*100)+'%';slider.setAttribute('aria-valuetext',Math.round(spread*100)+'%')}
  select.addEventListener('change',()=>{mode=validMode(select.value);spread=0;slider.value='0';zoom=1;focus=null;orientation=preset('iso');activeView='iso';setPanMode(false);refreshButtons();updateMode();options.onSelection?.(mode);render()});
  slider.addEventListener('input',()=>{spread=clamp(Number(slider.value)/100,0,1);percent.textContent=Math.round(spread*100)+'%';slider.setAttribute('aria-valuetext',percent.textContent);render()});
  updateMode();refreshButtons();
@@ -1660,7 +1672,13 @@ function mount(root,options={}){
  }
  const mesh=data=>{const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW);return {b,count:data.length/9,bounds:meshBounds(data)}};
  const pm=[mesh(plate),mesh(bracket),mesh(screws)],gm=[mesh(pinionSteel),mesh(pinionBronze),mesh(driveSleeve),mesh(frictionDisc),mesh(clutchWasher),mesh(drivePlate),mesh(worm)],uniforms={rot:loc('rot'),aspect:loc('aspect'),scale:loc('scale'),offset:loc('offset'),partAngle:loc('partAngle')};
- const springBuffer=mesh([]),nutBuffer=mesh(nut),thrustBuffer=mesh(thrustWasher),shaftBuffer=mesh(mainShaft),hitchBuffer=mesh(hitchPin),castingBuffer=mesh(mainCasting),pulleyBuffer=mesh(beltPulley),tubeBuffer=mesh(carriageTube),frontBuffer=mesh(frontSupport),frontTensionBuffer=mesh(frontTensionSpring),tightBuffers=Object.fromEntries(Object.entries(tightParts).map(([id,data])=>[id,mesh(data)]));let springCache='',springInfo;
+ const springBuffer=mesh([]),nutBuffer=mesh(nut),thrustBuffer=mesh(thrustWasher),shaftBuffer=mesh(mainShaft),hitchBuffer=mesh(hitchPin),castingBuffer=mesh(mainCasting),pulleyBuffer=mesh(beltPulley),tubeBuffer=mesh(carriageTube),frontBuffer=mesh(frontSupport),frontTensionBuffer=mesh(frontTensionSpring),tightBuffers=Object.fromEntries(Object.entries(tightParts).map(([id,data])=>[id,mesh(data)]));let springCache='',springInfo,trackingCache=-1;
+ function updateTrackingSpring(q){
+  q=Math.max(0,Math.min(1,q));const key=Math.round(q*500);if(key===trackingCache)return;trackingCache=key;
+  const x=key/500,a=frontTensionSpring,b=frontTensionFree,values=new Float32Array(a.length);
+  for(let i=0;i<a.length;i++)values[i]=a[i]+(b[i]-a[i])*x;
+  gl.bindBuffer(gl.ARRAY_BUFFER,frontTensionBuffer.b);gl.bufferData(gl.ARRAY_BUFFER,values,gl.DYNAMIC_DRAW||gl.STATIC_DRAW);frontTensionBuffer.count=values.length/9;frontTensionBuffer.bounds=meshBounds(values);
+ }
  function updateSpring(relaxed,lift,detach){
   const key=relaxed.toFixed(3)+':'+lift.toFixed(3)+':'+detach.toFixed(3);if(key===springCache)return;
   springInfo=springGeometry(relaxed,lift,detach);springCache=key;
@@ -1683,7 +1701,7 @@ function mount(root,options={}){
    // Matte background; draw the parts in a single shared coordinate system.
    gl.viewport(0,0,w,h);gl.clearColor(.953,.959,.966,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);
    gl.uniformMatrix3fv(uniforms.rot,false,new Float32Array(orientation));
-   const isGroup=mode==='selection',isAssembly=mode==='assembly'||isGroup,show=id=>!isGroup||selectedSet.has(id),pinionOnly=mode==='pinion',bushingOnly=mode==='bushing',sleeveOnly=mode==='sleeve',frictionOnly=mode==='friction',washerOnly=mode==='washer',drivePlateOnly=mode==='driveplate',wormOnly=mode==='worm',plateOnly=mode==='plate',springOnly=mode==='spring',nutOnly=mode==='nut',thrustOnly=mode==='thrust',shaftOnly=mode==='shaft',hitchOnly=mode==='hitch',castingOnly=mode==='casting',hasCasting=isGroup&&show('casting'),pulleyOnly=mode==='pulley',hasPulley=isGroup&&show('pulley'),tubeOnly=mode==='tube',hasTube=isGroup&&show('tube'),frontOnly=mode==='frontsupport',hasFront=isGroup&&show('frontsupport'),tightOnly=mode==='tightener',tightPartOnly=tightIds.includes(mode),hasTight=isGroup&&show('tightener'),hasTightParts=isGroup&&tightIds.some(id=>show(id));
+   const isGroup=mode==='selection',isAssembly=mode==='assembly'||isGroup,show=id=>!isGroup||selectedSet.has(id),pinionOnly=mode==='pinion',bushingOnly=mode==='bushing',sleeveOnly=mode==='sleeve',frictionOnly=mode==='friction',washerOnly=mode==='washer',drivePlateOnly=mode==='driveplate',wormOnly=mode==='worm',plateOnly=mode==='plate',springOnly=mode==='spring',nutOnly=mode==='nut',thrustOnly=mode==='thrust',shaftOnly=mode==='shaft',hitchOnly=mode==='hitch',castingOnly=mode==='casting',hasCasting=isGroup&&show('casting'),pulleyOnly=mode==='pulley',hasPulley=isGroup&&show('pulley'),tubeOnly=mode==='tube',hasTube=isGroup&&show('tube'),frontOnly=mode==='frontsupport',hasFront=isGroup&&show('frontsupport'),trackingOnly=mode==='trackspring',hasTracking=isGroup&&show('trackspring'),tightOnly=mode==='tightener',tightPartOnly=tightIds.includes(mode),hasTight=isGroup&&show('tightener'),hasTightParts=isGroup&&tightIds.some(id=>show(id));
    const springPose=isGroup?groupMotion(spread):fullClutchMotion(isAssembly?spread:1),coreSpread=isAssembly?springPose.core:spread;
    if(isAssembly||springOnly)updateSpring(isAssembly?springPose.relaxed:1,isAssembly?springPose.lift:0,isAssembly?springPose.detach:1);
    // After the spring is released, separate the other components simultaneously along their common axis.
@@ -1733,19 +1751,22 @@ function mount(root,options={}){
    if(tubeOnly||hasTube)queue(tubeBuffer,0,0,-carriageCos*tubeTravel,carriageSin*tubeTravel);
    // Remove the front support further along the same axis than the tube.
    const frontTravel=hasFront?(hasTube?tubeTravel+100*coreSpread:100*coreSpread):0;
-   if(frontOnly||hasFront){
-    queue(frontBuffer,0,0,-carriageCos*frontTravel,carriageSin*frontTravel);
-    // Release the tensioner spring away from the plate before the
-    // linkage is separated. On single-part view it stays installed.
-    const detach=hasFront?Math.min(1,coreSpread*6):0;
-    queue(frontTensionBuffer,0,0,-carriageCos*frontTravel+carriageSin*42*detach,carriageSin*frontTravel+carriageCos*42*detach);
+   if(frontOnly||hasFront)queue(frontBuffer,0,0,-carriageCos*frontTravel,carriageSin*frontTravel);
+   if(frontOnly||hasFront||trackingOnly||hasTracking){
+    // First lift free of the cast post, then relax the body pitch.
+    // A selected spring alone always displays its unstrained shape.
+    const assembled=frontOnly||hasFront,Q=frontOnly?spread:coreSpread,
+     release=assembled?springCl((Q-.035)/.15):1,detach=assembled?springCl(Q/.08):0;
+    updateTrackingSpring(release);
+    const travel=assembled?frontTravel:0,clear=assembled?52*detach:0;
+    queue(frontTensionBuffer,0,0,-carriageCos*travel+carriageSin*clear,carriageSin*travel+carriageCos*clear);
    }
    // Within the folder, the nut leaves first and the bolt pulls out
    // along its own axis. Then the nested tubes, bracket and two links
    // separate. No duplicated geometry when the parent is selected.
    const tightAll=frontOnly||hasFront||tightOnly||hasTight;
-   const subExplode=tightOnly||hasTight||hasTightParts;
-   const t=subExplode?(isGroup?coreSpread:spread):0;
+   const subExplode=frontOnly||tightOnly||hasTight||hasTightParts;
+   const t=frontOnly?springCl((spread-.22)/.78):subExplode?(isGroup?coreSpread:spread):0;
    const nutTurn=springCl(t/.14),nutRelease=springCl((t-.14)/.11);
    const boltPull=springCl((t-.22)/.25),linkPull=springCl((t-.43)/.20),tubePull=springCl((t-.60)/.28),free=springCl((t-.85)/.15);
    const offs={tightnut:-5.0*nutTurn-190*nutRelease,tightbolt:225*boltPull,tighttube:90*tubePull,tightspacer:-90*tubePull,tightroller:0,tightbracket:0,tightlink:160*linkPull,tightlink2:-150*linkPull};
@@ -1765,7 +1786,7 @@ function mount(root,options={}){
    }
    if((isAssembly||hitchOnly)&&show('hitch'))queue(hitchBuffer,hitchOffset,0,isAssembly?springPose.hitchX:0);
    let groupCenter=null,groupScale=0;
-   if((isGroup||castingOnly||pulleyOnly||tubeOnly||frontOnly||tightOnly||tightPartOnly)&&items.length){
+   if((isGroup||castingOnly||pulleyOnly||tubeOnly||frontOnly||trackingOnly||tightOnly||tightPartOnly)&&items.length){
     const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
     for(const {m,dy,angle,dx,dz} of items){
      const a=Math.cos(angle),b=Math.sin(angle),B=m.bounds;
@@ -1775,7 +1796,7 @@ function mount(root,options={}){
     }
     groupCenter=lo.map((v,i)=>(v+hi[i])/2);const span=Math.max(12,...hi.map((v,i)=>v-lo[i]));groupScale=1.58/span;
    }
-   cameraBaseScale=((isGroup||castingOnly||pulleyOnly||tubeOnly||frontOnly||tightOnly||tightPartOnly)&&groupScale?groupScale:base*fit)*Math.min(1,w/h);renderFocus=focus||groupCenter||[0,center,0];
+   cameraBaseScale=((isGroup||castingOnly||pulleyOnly||tubeOnly||frontOnly||trackingOnly||tightOnly||tightPartOnly)&&groupScale?groupScale:base*fit)*Math.min(1,w/h);renderFocus=focus||groupCenter||[0,center,0];
    gl.uniform1f(uniforms.aspect,w/h);gl.uniform1f(uniforms.scale,cameraBaseScale*zoom);
    for(const {m,dy,angle,dx,dz} of items){
     gl.uniform1f(uniforms.partAngle,angle);gl.uniform3f(uniforms.offset,dx-renderFocus[0],dy-renderFocus[1],dz-renderFocus[2]);gl.bindBuffer(gl.ARRAY_BUFFER,m.b);for(const [a,i] of [[p,0],[n,12],[c,24]]){gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,3,gl.FLOAT,false,36,i)}gl.drawArrays(gl.TRIANGLES,0,m.count);
