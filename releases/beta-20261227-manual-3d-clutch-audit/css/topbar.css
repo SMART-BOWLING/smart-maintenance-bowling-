@@ -1,0 +1,129 @@
+/* Shared application header. Use .smb-header-action for icon actions in every new section. */
+:root{
+ --smb-topbar-height:56px;
+ --smb-topbar-gap:12px;
+ --smb-title-size:20px;
+ --smb-crumb-size:14px;
+ --smb-action-size:42px;
+ --smb-action-icon:22px;
+ --smb-action-radius:9px;
+ --smb-action-gap:8px;
+}
+@media(min-width:768px){:root{--smb-topbar-height:64px;--smb-topbar-gap:16px}}
+@media(max-width:600px){:root{--smb-topbar-gap:6px;--smb-title-size:18px;--smb-crumb-size:13px;--smb-action-size:36px;--smb-action-icon:20px;--smb-action-radius:8px;--smb-action-gap:5px}}
+@media(max-width:360px){:root{--smb-crumb-size:12px;--smb-action-size:34px;--smb-action-gap:4px}}
+.topbar,body.equipment-page .topbar{
+ position:relative;display:flex;flex:0 0 auto;align-items:center;flex-wrap:nowrap;justify-content:flex-start;
+ box-sizing:border-box;width:100%;height:calc(var(--smb-topbar-height) + var(--safe-top,0px));
+ min-height:calc(var(--smb-topbar-height) + var(--safe-top,0px));
+ padding:var(--safe-top,0px) max(8px,env(safe-area-inset-right,0px)) 0 max(8px,env(safe-area-inset-left,0px));
+ gap:var(--smb-topbar-gap);background:var(--surface,#fff);color:var(--text,#30343b);
+ border:0;border-bottom:1px solid var(--line,#e3e5e8);font-family:Roboto,Arial,sans-serif;z-index:5;overflow:hidden;
+}
+.topbar #menuButton{
+ width:48px;height:48px;flex:0 0 48px;display:grid;place-items:center;padding:0;border:0;border-radius:50%;color:var(--text,#30343b);
+ background:transparent;cursor:pointer;-webkit-tap-highlight-color:transparent;
+}
+.topbar #menuButton:hover{background:transparent}
+.topbar #menuButton:active{background:#eef0f3}
+.topbar #menuButton svg{width:24px;height:24px;stroke-width:2;stroke-linecap:round}
+.topbar>.title,.topbar .eq-crumb-root,.topbar .crumbs .current:only-child{
+ font-size:var(--smb-title-size);font-weight:500;line-height:1.25;color:var(--text,#30343b);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.topbar>.title{flex:1 1 0}
+.topbar .crumbs,.topbar .eq-crumbs{
+ display:flex;align-items:center;gap:7px;flex:1 1 0;min-width:0;overflow:hidden;white-space:nowrap;font-size:var(--smb-crumb-size);line-height:1.25
+}
+.topbar .crumbs button,.topbar .eq-crumb-link{
+ flex:0 0 auto;border:0;padding:7px 2px;background:transparent;color:var(--text,#30343b);font:inherit;white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent
+}
+.topbar .crumbs .sep,.topbar .eq-crumb-sep{flex:none;color:#92979e}
+.topbar .crumbs .current,.topbar .eq-crumb-current{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+.topbar .crumbs .current:only-child{font-weight:500}
+.topbar .eq-top-actions{display:flex;flex:0 0 auto;align-items:center;gap:var(--smb-action-gap)}
+/* One semantic palette for all SMB action buttons. */
+:root{
+ --smb-neutral-bg:#edf0f4;--smb-neutral-color:#5f6d7c;
+ --smb-add-bg:#e1efe7;--smb-add-color:#3d8062;
+ --smb-refresh-bg:#e7eff9;--smb-refresh-color:#4e729b;
+ --smb-history-bg:#ebeff5;--smb-history-color:#5b7090;
+ --smb-graph-bg:#eee8f6;--smb-graph-color:#7b619a;
+ --smb-edit-bg:#f8efdf;--smb-edit-color:#967643;
+ --smb-delete-bg:#f8e7e9;--smb-delete-color:#a95d65;
+ --smb-download-bg:#e2f1ee;--smb-download-color:#3e8175;
+}
+.smb-tone-neutral,.eq-tone-search,.eq-tone-settings,.eq-tone-zoom{--smb-action-bg:var(--smb-neutral-bg);--smb-action-color:var(--smb-neutral-color)}
+.eq-tone-add{--smb-action-bg:var(--smb-add-bg);--smb-action-color:var(--smb-add-color)}
+.eq-tone-refresh{--smb-action-bg:var(--smb-refresh-bg);--smb-action-color:var(--smb-refresh-color)}
+.eq-tone-history,.eq-tone-view{--smb-action-bg:var(--smb-history-bg);--smb-action-color:var(--smb-history-color)}
+.eq-tone-graph,.eq-tone-select{--smb-action-bg:var(--smb-graph-bg);--smb-action-color:var(--smb-graph-color)}
+.eq-tone-edit{--smb-action-bg:var(--smb-edit-bg);--smb-action-color:var(--smb-edit-color)}
+.eq-tone-delete,.eq-tone-close{--smb-action-bg:var(--smb-delete-bg);--smb-action-color:var(--smb-delete-color)}
+.eq-tone-download{--smb-action-bg:var(--smb-download-bg);--smb-action-color:var(--smb-download-color)}
+.topbar .smb-header-action,.topbar .eq-top-action{
+ box-sizing:border-box;display:grid;place-items:center;flex:0 0 var(--smb-action-size);width:var(--smb-action-size);height:var(--smb-action-size);
+ min-width:var(--smb-action-size);min-height:var(--smb-action-size);padding:0;border:0;border-radius:var(--smb-action-radius);
+ background:var(--smb-action-bg,#edf0f4);color:var(--smb-action-color,#5f6d7c);cursor:pointer;-webkit-tap-highlight-color:transparent;
+}
+.topbar .smb-header-action .eq-icon,.topbar .eq-top-action .eq-icon,.topbar .smb-header-action>svg{
+ display:block;width:var(--smb-action-icon);height:var(--smb-action-icon);flex:none;pointer-events:none
+}
+.topbar .smb-header-action .eq-icon svg{width:100%;height:100%}
+.topbar .smb-header-action>span:not(.eq-icon){display:none}
+.topbar .smb-header-action:disabled{opacity:.48;cursor:default}
+.topbar #menuButton:focus,.topbar .smb-header-action:focus,.topbar .crumbs button:focus,.topbar .eq-crumb-link:focus{outline:none;box-shadow:none}
+@media(hover:hover) and (pointer:fine){
+ .topbar #menuButton:focus-visible,.topbar .smb-header-action:focus-visible,.topbar .crumbs button:focus-visible,.topbar .eq-crumb-link:focus-visible{outline:2px solid #64748b;outline-offset:-3px}
+}
+/* The manual and equipment searches share the same inline control. */
+.topbar .search-wrap{display:flex;align-items:center;flex:0 0 auto;min-width:0;max-width:100%}
+.topbar .search-wrap:has(#searchToggle[aria-expanded=true]){flex:0 1 470px;min-width:0;margin-left:auto}
+.topbar .search-wrap:has(#searchToggle[aria-expanded=true]) #searchToggle{display:none}
+.topbar:has(#searchToggle[aria-expanded=true]) .crumbs{display:flex}
+.topbar .search-pop{position:static;display:flex;align-items:center;justify-content:flex-end;gap:var(--smb-action-gap);width:100%;min-width:0;flex:1 1 0;padding:0;border:0;box-shadow:none;background:transparent;overflow:visible;animation:none}
+.topbar .eq-top-search{
+ display:flex;align-items:center;flex:0 1 420px;min-width:0;width:100%;max-width:420px;margin-left:auto;height:var(--smb-action-size);padding:0 10px;background:#f7f8fa;border:1px solid var(--line,#e3e5e8);border-radius:var(--smb-action-radius)
+}
+.topbar .search-pop #search{flex:1 1 0;width:0;max-width:520px;min-width:0;height:var(--smb-action-size);padding:0 10px;background:#f7f8fa;border:1px solid var(--line,#e3e5e8);border-radius:var(--smb-action-radius);font:inherit;color:var(--text,#30343b);outline:none}
+.topbar .eq-top-search input{min-width:0;width:100%;min-height:0;height:100%;font:inherit;color:var(--text,#30343b);border:0;background:transparent;outline:none}
+.topbar .eq-top-search:focus-within,.topbar .search-pop #search:focus{border-color:#94a3b8;outline:none;box-shadow:none}
+@media(max-width:600px){.topbar .crumbs,.topbar .eq-crumbs{gap:4px}.topbar .crumbs button,.topbar .eq-crumb-link{padding:7px 0}.topbar .search-pop #search,.topbar .eq-top-search input{font-size:16px}}
+#equipmentCrumbs[hidden],#equipmentActions[hidden],#pageTitle[hidden],#searchPop[hidden],#searchWrap[hidden]{display:none!important}
+body.manual-page .app>.topbar{display:none}
+
+/* Keep the expanded search next to its close action, aligned to the right. */
+.equipment-page.eq-search-open .eq-top-actions .eq-tone-refresh,
+.equipment-page.eq-search-open .eq-top-actions .eq-tone-add,
+.parts-page.parts-search-open .eq-top-actions .eq-tone-refresh{display:none}
+.topbar .eq-search-title{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:600px){
+ .topbar:has(#searchToggle[aria-expanded=true]) .crumbs{display:none}
+ .topbar .search-wrap:has(#searchToggle[aria-expanded=true]){flex:1 1 0}
+ .topbar .eq-search-title{display:none}
+ .topbar .eq-top-search{flex:1 1 0;max-width:none}
+}
+
+/* Repeated icon actions inside details use the same semantic colors. */
+.map-controls button.smb-header-action{width:var(--smb-action-size);height:var(--smb-action-size);min-width:var(--smb-action-size);min-height:var(--smb-action-size);border:0;border-radius:var(--smb-action-radius);background:var(--smb-action-bg);color:var(--smb-action-color);box-shadow:0 1px 5px #0002;padding:0}
+.map-controls button.smb-header-action svg{width:var(--smb-action-icon);height:var(--smb-action-icon)}
+.marker-panel .action-icon.edit-icon,.eq-work-actions .eq-work-edit-link{background:var(--smb-edit-bg);color:var(--smb-edit-color)}
+.marker-panel .action-icon.close-icon,.eq-work-delete-link,.balls-delete-icon,.stock-entry-clear-photo{background:var(--smb-delete-bg);color:var(--smb-delete-color)}
+.lanes-card .lanes-history-action{background:var(--smb-history-bg);color:var(--smb-history-color)}
+#orderDeleteButton.smb-header-action{background:var(--smb-delete-bg);color:var(--smb-delete-color)}
+#orderSelectButton.smb-header-action[aria-pressed=true]{background:var(--smb-delete-bg);color:var(--smb-delete-color)}
+
+/* The same add/remove/save colors follow their corresponding form actions. */
+#stockHost .stock-qty-plus,#shoppingHost .shopping-qty-plus,#ordersHost .order-plus,
+.marker-panel button.marker-order-plus{background:var(--smb-add-bg);color:var(--smb-add-color)}
+#stockHost .stock-qty-minus,#shoppingHost .shopping-qty-minus,#ordersHost .order-minus,
+.marker-panel button.marker-order-minus{background:var(--smb-delete-bg);color:var(--smb-delete-color)}
+#stockHost .stock-operation.stock-add,.stock-entry-form .stock-entry-save,.note-editor-actions .note-tone-save,
+.marker-panel button.marker-order-submit{background:var(--smb-add-bg);color:var(--smb-add-color)}
+#stockHost .stock-operation.stock-take,.note-editor-actions .note-tone-danger{background:var(--smb-delete-bg);color:var(--smb-delete-color)}
+.marker-panel .action-icon.copy-icon,.eq-copy-button{background:var(--smb-neutral-bg);color:var(--smb-neutral-color)}
+.marker-panel .action-icon.copy-icon.copied,.eq-copy-button.copied{background:var(--smb-add-bg);color:var(--smb-add-color)}
+
+#settingsCrumbs[hidden]{display:none!important}
+
+/* Hidden actions and breadcrumb containers must not occupy header space. */
+.topbar [hidden]{display:none!important}
