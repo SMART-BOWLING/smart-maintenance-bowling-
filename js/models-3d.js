@@ -838,7 +838,7 @@ function fullClutchMotion(spread){
 // reinforcement ribs, three parallel bearing axes, and vertical pivot.
 // Proportions are visual, aligned to the existing 5/8-inch shaft model.
 const mainCasting=[],castCol=[.67,.69,.70],castEdge=[.59,.61,.62],castMach=[.78,.79,.80],castSeal=[.20,.22,.23],castSteel=[.54,.57,.59];
-const castNear=75,castFar=166,castCam=[72,-43],castArm=[128,-106];
+const castNear=75,castFar=160,castCam=[113,-71],castArm=[196,-180],castCamNear=131,castCamFar=187;
 function castCircle(x,z,r,N=48){return Array.from({length:N},(_,i)=>[x+r*Math.cos(i*TAU/N),z+r*Math.sin(i*TAU/N)])}
 function castFace(contours,lo,hi,col=castCol,bevel=.65){
  // Swept rounded plate with genuine through holes and subtly beveled edges.
@@ -876,61 +876,108 @@ function castBearing(x,z,y,thick=7,outer=12.65,inner=shaftR+.10){
  // Retaining ring recessed in the enclosing bearing boss.
  castTube(x,z,a-.32,a+.12,outer+.35,outer-.68,castSteel,'y',.06);
 }
-const forkTop=[[-16,-49],[-19,-40],[-19,-13],[-15,0],[-22,15],[-32,31],[-37,42],[-35,47],[-29,49],[-20,47],[-12,42],[-8,32],[-2,23],[5,19],[14,20],[29,34],[37,37],[42,34],[41,28],[32,20],[17,7],[13,-2],[14,-20],[17,-43],[13,-49],[2,-53],[-9,-52]];
-const forkBack=[[-16,-49],[-19,-40],[-19,-13],[-15,0],[-22,15],[-32,31],[-37,42],[-35,47],[-29,49],[-20,47],[-12,42],[-8,32],[-2,23],[5,19],[14,20],[29,34],[37,37],[42,34],[41,28],[32,20],[17,7],[18,-3],[30,-13],[61,-25],[80,-24],[90,-33],[91,-49],[78,-62],[61,-59],[42,-39],[24,-33],[19,-44],[13,-49],[2,-53],[-9,-52]];
-const forkHoles=[castCircle(0,0,12.85),castCircle(-30,42,3.3,28),castCircle(-18,41,3.3,28),castCircle(35,31,3.25,28)];
-castFace([roundContour(forkTop,2.4),...forkHoles],castNear-5,castNear+5);
-castFace([roundContour(forkBack,2.5),...forkHoles,castCircle(...castCam,12.85)],castFar-5,castFar+5);
+// Main-shaft, cam and arm axes were fitted against both isometric views
+// on pages 6-11 and 6-12, at the same physical scale as the shaft bearings.
+const forkTop=[[-20,-81],[-23,-71],[-22,-27],[-17,-5],[-24,9],[-42,27],[-58,36],[-59,42],[-53,46],[-42,45],[-30,43],[-21,42],[-17,37],[-13,26],[-5,19],[5,17],[15,20],[39,44],[47,52],[54,52],[57,46],[53,40],[41,30],[22,11],[16,1],[15,-22],[18,-63],[23,-81],[16,-89],[3,-93],[-10,-90]];
+const forkHoles=[castCircle(0,0,12.85),castCircle(-52,39,3.3,28),castCircle(-25,37,3.3,28),castCircle(48,46,3.3,28)];
 for(const y of [castNear,castFar]){
+ castFace([roundContour(forkTop,2.8),...forkHoles],y-4.4,y+4.4,castCol,.9);
  castTube(0,0,y-7.8,y+7.8,16.2,12.85,castCol);
  castBearing(0,0,y,12.5);
- // Raised cast beads around all three mounting ears.
- for(const [x,z] of [[-30,42],[-18,41],[35,31]])castTube(x,z,y-5.9,y+5.9,5.7,3.3,castCol,'y',.35);
- // Two raised ribs run along each fork's long, reinforced lower leg.
+ for(const [x,z] of [[-52,39],[-25,37],[48,46]])castTube(x,z,y-5.7,y+5.7,5.5,3.3,castCol,'y',.48);
  for(const side of [-1,1]){
+  // Rounded cast perimeter ribs; the broad face between them is recessed.
   const ribs=[
-   [[-14,-43],[-14,-10],[-9,-14],[-9,-38],[-5,-44],[-10,-46]],
-   [[-11,-43],[-2,-46],[8,-42],[11,-15],[14,-10],[13,-44],[4,-50],[-8,-48]],
-   [[-14,4],[-19,13],[-32,37],[-30,36],[-16,15],[-12,9]],
-   [[12,5],[18,13],[31,28],[33,25],[19,10],[14,2]]
+   [[-18,-80],[-17,-68],[-16,-17],[-10,-14],[-10,-63],[-6,-76],[-3,-81],[-10,-85]],
+   [[-10,-82],[0,-87],[12,-82],[15,-70],[9,-20],[13,-12],[18,-69],[18,-83],[5,-91],[-9,-89]],
+   [[-17,7],[-23,12],[-48,36],[-49,32],[-25,7],[-18,1]],
+   [[13,7],[18,12],[43,42],[47,40],[26,15],[18,4]],
+   [[-41,42],[-34,41],[-29,40],[-31,43],[-39,45]]
   ];
-  for(const r of ribs)castFace([roundContour(r,1.1)],y+side*5-(side<0?2.7:0),y+side*5+(side>0?2.7:0),castCol,.40);
+  for(const r of ribs)castFace([roundContour(r,1.5)],y+side*4.3-(side<0?2.9:0),y+side*4.3+(side>0?2.9:0),castCol,.55);
  }
 }
-// Lower cast bridge: connects the two fork walls without filling the pulley space.
-// The wide tapered web and twin raised lands follow the OEM casting profile.
-const web=roundContour([[-15,-47],[-7,-38],[11,-38],[25,-47],[55,-30],[69,-25],[83,-28],[91,-43],[85,-58],[71,-63],[45,-60],[18,-55],[5,-56],[-12,-55]],2.8);
-castFace([web,castCircle(...castCam,12.85)],castNear+3,castFar-3,castCol,1.0);
-// The bearing tube is bored through along the same direction as the main shaft.
-castTube(...castCam,castNear-3,castFar+8,18.0,12.85,castCol);
-castBearing(...castCam,castNear+4,7.0);castBearing(...castCam,castFar+3,7.0);
-castTube(...castCam,castNear+8,castFar-1,8.9,shaftR+.2,castSteel,'y',.22);
-// Full length arm below the carriage support. Real box-section shape, relieved
-// on both outside faces with raised longitudinal ribs.
-const armOutline=roundContour([[65,-44],[82,-36],[94,-52],[145,-95],[148,-109],[138,-125],[119,-126],[108,-112],[70,-65],[61,-54]],2.7);
-castFace([armOutline,castCircle(...castArm,12.85)],castNear+2,castFar-2,castCol,1.1);
-castTube(...castArm,castNear-2,castFar+2,16.8,12.85,castCol);
-castBearing(...castArm,castNear+2,7.0);castBearing(...castArm,castFar-2,7.0);
-castTube(...castArm,castNear+6,castFar-6,8.8,shaftR+.2,castSteel,'y',.22);
-for(const y of [castNear+1,castFar-1]){
- const rib=roundContour([[76,-61],[80,-57],[125,-103],[122,-107]],1);
- castFace([rib],y-2.1,y+2.1,castEdge,.45);
+// I-section cast ribs: tapered flanges and a central structural web rather
+// than solid extruded slabs. The section axis follows each diagonal.
+function castBeam(A,B,ya,yb,da,db,wa,wb,webA=8,webB=8,flange=4.7,trimA=0,trimB=0){
+ const dx=B[0]-A[0],dz=B[1]-A[1],len=Math.hypot(dx,dz),nx=-dz/len,nz=dx/len;
+ // Stop in the outer bearing boss, not inside the machined through-bore.
+ const ring=(p,y,d,w,t,end)=>{
+  const h=(end?Math.min(d,30):d)/2,b=w/2,c=t/2,f=Math.min(flange,h*.4);
+  return roundContour([[-b,-h],[b,-h],[b,-h+f],[c,-h+f],[c,h-f],[b,h-f],[b,h],[-b,h],[-b,h-f],[-c,h-f],[-c,-h+f],[-b,-h+f]],1.25).map(([v,u])=>{
+   const inset=end*Math.sqrt(Math.max(1,15.9*15.9-u*u));
+   return [p[0]+nx*u+dx/len*inset,y+v,p[1]+nz*u+dz/len*inset]
+  })
+ };
+ const p=ring(A,ya,da,wa,webA,trimA?1:0),q=ring(B,yb,db,wb,webB,trimB?-1:0);
+ const center=[(A[0]+B[0])/2,(ya+yb)/2,(A[1]+B[1])/2];
+ for(let i=0;i<p.length;i++){const j=(i+1)%p.length,a=p[i],b=p[j],c=q[j],d=q[i],n=unit(cross(sub(b,a),sub(d,a)));quad(mainCasting,a,b,c,d,castCol,n)}
+ // End caps are buried in the bearing bosses/other webs. Only the exposed
+ // I-profile side surfaces should be visible.
 }
-// Carriage tube receiver (perpendicular to the shaft axes), and the fixed
-// upright pivot boss beneath the rear section of the casting.
-castTube(121,-44,85,126,16.5,12.0,castCol,'x',.75);
-castTube(121,-44,125.5,127.2,16.1,12.0,castMach,'x',.30);
-// Machined needle-bearing cavity, closed top / open bottom with thrust stack.
-castTube(-3,121,-88,-43,20.2,9.3,castCol,'z',.85);
-castTube(-3,121,-91,-85,23.2,9.3,castCol,'z',.6);
-castTube(-3,121,-94,-91,20.5,9.3,castMach,'z',.25);
-castTube(-3,121,-97,-94,18.0,9.3,castSteel,'z',.22);
-castTube(-3,121,-87,-76,12.7,9.3,castSteel,'z',.2);
-// The rear pivot cap is a distinct machined face, not a solid plug.
-castTube(-3,121,-45,-42,13.0,9.3,castMach,'z',.25);
-// Small integral spring-post lug and its steel roller.
-castFace([roundContour([[-16,-53],[-33,-54],[-38,-57],[-37,-62],[-32,-64],[-13,-60]],2),castCircle(-31,-58.5,3.0,24)],115,126,castCol,.5);
-castTube(-31,-58.5,109,115,5.0,3.15,castSteel,'y',.23);
+// Rounded horizontal bridge/pivot mounting plate with genuine circular bore.
+function castHorizontal(contours,z0,z1,col=castCol){
+ const at=mainCasting.length;castFace(contours,z0,z1,col,.8);
+ for(let i=at;i<mainCasting.length;i+=9){[mainCasting[i+1],mainCasting[i+2]]=[mainCasting[i+2],mainCasting[i+1]];[mainCasting[i+4],mainCasting[i+5]]=[mainCasting[i+5],mainCasting[i+4]]}
+}
+const pivotY=(castNear+castFar)/2;
+const bridge=roundContour([[-19,castNear-2],[17,castNear-2],[26,castNear+13],[26,castFar-13],[17,castFar+2],[-19,castFar+2],[-28,castFar-14],[-28,castNear+14]],3.5);
+castHorizontal([bridge,castCircle(-2,pivotY,13.4)],-93,-81);
+// Lower connecting beam is a wide cast rib that shifts toward the cam axis.
+castBeam([6,-88],castCam,pivotY,(castCamNear+castCamFar)/2,28,28,76,62,9,10,5,0,14.7);
+// Upper diagonal rib descends from the rear fork into the cam bearing boss.
+castBeam([13,-12],castCam,castFar,(castCamNear+castCamFar)/2,23,32,12,63,8,11,4.4,0,14.7);
+// Cam bearing seats share the axis but sit closer together than the pulley
+// forks, exactly as shown by the two spacer/bearing stacks in drawing 6-12.
+function castBearingHousing(x,z,lo,hi){
+ castTube(x,z,lo-5,hi+5,17.0,12.85,castCol,'y',.95);
+ castBearing(x,z,lo,8.4);castBearing(x,z,hi,8.4);
+ castTube(x,z,lo+4.2,hi-4.2,8.7,shaftR+.22,castSteel,'y',.28);
+}
+castBearingHousing(...castCam,castCamNear,castCamFar);
+// The lower projecting arm is the long, slightly tapered I-beam with full
+// cylindrical hubs at both ends (not a broad solid block).
+castBeam(castCam,castArm,(castCamNear+castCamFar)/2,(castCamNear+castCamFar)/2,35,31,62,59,8.8,8.8,5.4,14.6,14.6);
+castBearingHousing(...castArm,castCamNear,castCamFar);
+// Perpendicular carriage tube receiver, with two real radial cross holes
+// visible in the manufacturer's photo. The main bore is open on the end.
+function castReceiver(y,z,lo,hi){
+ const ro=16.0,ri=11.6,hr=3.2,holes=[lo+11,lo+32],base=mainCasting.length;
+ for(const r of [ro,ri]){
+  const inner=r===ri,sg=inner?-1:1,angle=Math.asin(hr/r);
+  let start=lo;
+  for(const h of holes){
+   cylinder(mainCasting,r,r,start,h-hr,castCol,inner);
+   cylinder(mainCasting,r,r,h-hr,h+hr,castCol,inner,0,PI-angle);
+   cylinder(mainCasting,r,r,h-hr,h+hr,castCol,inner,PI+angle,TAU);
+   const point=t=>{const u=Math.cos(t),v=Math.sin(t),q=1/Math.max(Math.abs(u),Math.abs(v)),a=PI+Math.asin(hr*u/r),b=PI+Math.asin(hr*u*q/r);return {i:pos(r,a,h+hr*v),o:pos(r,b,h+hr*v*q),ni:rad(a,sg),no:rad(b,sg)}};
+   for(let j=0;j<48;j++){const a=point(j*TAU/48),b=point((j+1)*TAU/48);quad(mainCasting,a.i,a.o,b.o,b.i,castCol,a.ni,a.no,b.no,b.ni)}
+   start=h+hr;
+  }
+  cylinder(mainCasting,r,r,start,hi,castCol,inner);
+ }
+ for(const h of holes)for(let j=0;j<48;j++){
+  const a=j*TAU/48,b=(j+1)*TAU/48,p=(r,t)=>{const v=hr*Math.cos(t);return [-Math.sqrt(r*r-v*v),h+hr*Math.sin(t),-v]};
+  quad(mainCasting,p(ro,a),p(ri,a),p(ri,b),p(ro,b),castMach);
+ }
+ annulus(mainCasting,ro,ri,lo,castCol,false);annulus(mainCasting,ro,ri,hi,castMach,true);
+ // Rotate from local y to longitudinal x. The openings face the accessible side.
+ for(let i=base;i<mainCasting.length;i+=9){const x=mainCasting[i],Y=mainCasting[i+1],nx=mainCasting[i+3],ny=mainCasting[i+4];mainCasting[i]=Y;mainCasting[i+1]=x+y;mainCasting[i+2]+=z;mainCasting[i+3]=ny;mainCasting[i+4]=nx}
+}
+castReceiver(castCamNear+1,castCam[1]-29,castCam[0]+7,castCam[0]+55);
+// Long upright pivot boss: blind upper needle-bearing seat and the lower
+// open bearing / thrust washer / snap-ring stack visible on the underside.
+castTube(-2,pivotY,-151,-83,19.3,9.3,castCol,'z',1.0);
+castTube(-2,pivotY,-154,-148.5,23.2,9.3,castCol,'z',.7);
+castTube(-2,pivotY,-157,-154,20.5,9.3,castMach,'z',.3);
+castTube(-2,pivotY,-159,-157,18.0,9.3,castSteel,'z',.22);
+castTube(-2,pivotY,-151,-139,12.7,9.3,castSteel,'z',.2);
+castTube(-2,pivotY,-88,-76,13.0,9.3,castMach,'z',.3);
+castTube(-2,pivotY,-76,-73,13.0,0,castMach,'z',.35);
+// Integral short lateral lug on the pivot cylinder, and spring-post tab.
+castTube(pivotY,-142,-38,-16,9.0,4.6,castCol,'x',.55);
+castHorizontal([roundContour([[-13,pivotY-5],[-34,pivotY-5],[-40,pivotY+3],[-34,pivotY+8],[-13,pivotY+8]],2),castCircle(-31,pivotY+2,3,24)],-116,-110);
+castTube(-31,pivotY+2,-123,-115,4.9,3.15,castSteel,'z',.23);
 
 const vertexShader=`attribute vec3 p;attribute vec3 n;attribute vec3 c;uniform mat3 rot;uniform vec3 offset;uniform float aspect,scale,partAngle;varying vec3 normal,color;void main(){float cs=cos(partAngle),sn=sin(partAngle);vec3 pp=vec3(p.x*cs-p.z*sn,p.y,p.x*sn+p.z*cs);vec3 nn=vec3(n.x*cs-n.z*sn,n.y,n.x*sn+n.z*cs);vec3 v=rot*(pp+offset);normal=rot*nn;color=c;gl_Position=vec4(v.x*scale/aspect,v.y*scale,-v.z/420.,1.);}`;
 const fragmentShader=`precision mediump float;varying vec3 normal,color;void main(){vec3 n=normalize(normal);vec3 l=normalize(vec3(-.55,.8,.8));vec3 l2=normalize(vec3(.7,.18,.7));vec3 l3=normalize(vec3(.1,.9,-.65));float d=max(dot(n,l),0.);float f=max(dot(n,l2),0.);float r=max(dot(n,l3),0.);vec3 h=normalize(l+vec3(0.,0.,1.));vec3 h2=normalize(l2+vec3(0.,0.,1.));float spec=.33*pow(max(dot(n,h),0.),28.)+.16*pow(max(dot(n,h2),0.),12.);float fres=pow(1.-max(n.z,0.),3.);vec3 outc=color*(.43+.52*d+.19*f+.14*r)+vec3(spec+.055*fres);gl_FragColor=vec4(clamp(outc,0.,1.),1.);}`;
