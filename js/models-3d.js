@@ -370,13 +370,9 @@ for(const centre of keys){
   quad(pinionSteel,pos(noseBore,a,noseBottom),pos(noseOuter(a),a,noseBottom),pos(noseOuter(a),a,noseTop),pos(noseBore,a,noseTop),noseSteel,n);
  }
 }
-// Bronze liner remains inside the bore, recessed well below the raised
-// teeth; it is not an additional full-diameter steel collar.
-const insertOuter=7.90,insertBore=9.55*gearScale,insertEnd=.48;
-cylinder(pinionBronze,insertOuter,insertOuter,insertEnd,noseTop+.28,noseBronze);
-cylinder(pinionBronze,insertBore,insertBore,insertEnd,noseTop+.28,noseBronze,true);
-annulus(pinionBronze,insertOuter,insertBore,insertEnd,noseBronze,false);
-annulus(pinionBronze,11.14*gearScale,insertBore,noseTop+.28,noseBronze,true);
+// The original bronze sleeve ends recessed INSIDE the steel shoulder.
+ // No bronze lip is added on the castellated end: only the steel teeth
+ // protrude there. The flange at the toothed gear end remains unchanged.
 const vertexShader=`attribute vec3 p;attribute vec3 n;attribute vec3 c;uniform mat3 rot;uniform vec3 offset;uniform float aspect,scale;varying vec3 normal,color;void main(){vec3 v=rot*(p+offset);normal=rot*n;color=c;gl_Position=vec4(v.x*scale/aspect,v.y*scale,-v.z/180.,1.);}`;
 const fragmentShader=`precision mediump float;varying vec3 normal,color;void main(){vec3 n=normalize(normal);vec3 l=normalize(vec3(-.55,.8,.8));vec3 l2=normalize(vec3(.7,.18,.7));vec3 l3=normalize(vec3(.1,.9,-.65));float d=max(dot(n,l),0.);float f=max(dot(n,l2),0.);float r=max(dot(n,l3),0.);vec3 h=normalize(l+vec3(0.,0.,1.));vec3 h2=normalize(l2+vec3(0.,0.,1.));float spec=.33*pow(max(dot(n,h),0.),28.)+.16*pow(max(dot(n,h2),0.),12.);float fres=pow(1.-max(n.z,0.),3.);vec3 outc=color*(.43+.52*d+.19*f+.14*r)+vec3(spec+.055*fres);gl_FragColor=vec4(clamp(outc,0.,1.),1.);}`;
 function rotation(yaw,pitch){const c=Math.cos(yaw),s=Math.sin(yaw),a=Math.cos(pitch),b=Math.sin(pitch);return [c,b*s,-a*s,0,a,b,s,-b*c,a*c]}
