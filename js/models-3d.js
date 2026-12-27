@@ -413,6 +413,51 @@ cylinder(clutchWasher,washerBore,washerBore,washerBottom+washerBevel,washerTop-w
 cylinder(clutchWasher,washerBore,washerBore+washerBevel,washerTop-washerBevel,washerTop,washerEdge,true);
 annulus(clutchWasher,washerR-washerBevel,washerBore+washerBevel,washerTop,washerMetal,true);
 annulus(clutchWasher,washerR-washerBevel,washerBore+washerBevel,washerBottom,washerMetal,false);
+/* 070-006-130: pressed steel drive plate; original photos show a keyhole
+   and two rounded oblong holes. The raised center faces the adjusting worm
+   (away from the friction disc); unmeasured depth is a visual estimate. */
+const drivePlate=[],dpR=49.0,dpTop=frictionBottom-.02,dpThickness=1.45,dpDepth=6.6,dpFloor=26.0,dpRim=38.7;
+const dpMetal=[.37,.39,.40],dpEdge=[.27,.29,.30];
+const dpY=r=>{const u=Math.min(1,Math.max(0,(r-dpFloor)/(dpRim-dpFloor)));return dpTop-dpDepth*(1-u*u*(3-2*u))};
+const dpSlope=r=>{const u=(r-dpFloor)/(dpRim-dpFloor);return u<=0||u>=1?0:dpDepth*6*u*(1-u)/(dpRim-dpFloor)};
+const dpP=(r,a,top)=>pos(r,a,dpY(r)-(top?0:dpThickness));
+const dpN=(r,a,top)=>{const slope=dpSlope(r),sign=top?1:-1;return unit([-slope*Math.cos(a)*sign,sign,-slope*Math.sin(a)*sign])};
+const dpKeyR=8.55,dpKeyHalf=2.05,dpKeyTip=25.4;
+const dpKeyStart=-PI/2+Math.asin(dpKeyHalf/dpKeyR),dpKeyEnd=3*PI/2-Math.asin(dpKeyHalf/dpKeyR);
+const dpKey=arc(dpKeyR,dpKeyStart,dpKeyEnd,100);
+dpKey.push([-dpKeyHalf,-dpKeyTip+dpKeyHalf]);
+for(let j=1;j<=20;j++){let a=PI+PI*j/20;dpKey.push([dpKeyHalf*Math.cos(a),-dpKeyTip+dpKeyHalf+dpKeyHalf*Math.sin(a)])}
+const dpSlot=(x0,x1)=>roundContour([[x0,26.5],[x1,26.5],[x1,29.75],[x0,29.75]],1.5);
+const dpHoles=[dpKey,dpSlot(-18.5,-3.25),dpSlot(3.25,18.5)];
+const dpEdges=dpHoles.flatMap(P=>P.map((p,i)=>[p,P[(i+1)%P.length]]));
+const dpAngle=(x,z)=>(Math.atan2(z,x)+TAU)%TAU;
+const dpAngles=[...Array.from({length:257},(_,i)=>i*TAU/256),...dpHoles.flatMap(P=>P.map(p=>dpAngle(...p)))].sort((a,b)=>a-b).filter((a,i,v)=>!i||a-v[i-1]>1e-8);
+function dpHit(e,a){const [p,q]=e,d=[Math.cos(a),Math.sin(a)],v=[q[0]-p[0],q[1]-p[1]],den=cross2(d,v);if(Math.abs(den)<1e-9)return null;return {r:cross2(p,v)/den,u:cross2(p,d)/den}}
+function dpRAt(e,a){if(!e)return dpR;const hit=dpHit(e,a);if(hit&&Number.isFinite(hit.r))return Math.max(0,Math.min(dpR,hit.r));const [p,q]=e;return Math.min(Math.hypot(...p),Math.hypot(...q))}
+for(let j=0;j<dpAngles.length-1;j++){
+ const a=dpAngles[j],b=dpAngles[j+1],m=(a+b)/2,H=dpEdges.map(e=>({e,h:dpHit(e,m)})).filter(o=>o.h&&o.h.r>1e-7&&o.h.u>=0&&o.h.u<1).sort((x,y)=>x.h.r-y.h.r);
+ // The origin is inside the central keyhole. Alternate solid intervals after leaving it.
+ for(let k=0;k<H.length;k+=2){
+  const e=H[k].e,f=H[k+1]?.e,A=dpRAt(e,a),B=dpRAt(e,b),C=dpRAt(f,a),D=dpRAt(f,b);
+  const N=Math.max(1,Math.ceil(Math.max(C-A,D-B)/1.8));
+  for(let i=0;i<N;i++){
+   let u=i/N,v=(i+1)/N,ra=A+(C-A)*u,rb=B+(D-B)*u,sa=A+(C-A)*v,sb=B+(D-B)*v;
+   for(const top of [true,false])quad(drivePlate,dpP(ra,a,top),dpP(sa,a,top),dpP(sb,b,top),dpP(rb,b,top),dpMetal,dpN(ra,a,top),dpN(sa,a,top),dpN(sb,b,top),dpN(rb,b,top));
+  }
+ }
+}
+// Both surfaces and all three cutout walls are genuine open geometry.
+cylinder(drivePlate,dpR,dpR,dpTop-dpThickness,dpTop,dpEdge);
+for(const P of dpHoles){
+ const sign=Math.sign(area(P));
+ for(let i=0;i<P.length;i++){
+  const a=P[i],b=P[(i+1)%P.length],v=[b[0]-a[0],b[1]-a[1]],n=unit([-v[1]*sign,0,v[0]*sign]);
+  const A=dpY(Math.hypot(...a)),B=dpY(Math.hypot(...b));
+  quad(drivePlate,[a[0],A,a[1]],[b[0],B,b[1]],[b[0],B-dpThickness,b[1]],[a[0],A-dpThickness,a[1]],dpEdge,n);
+ }
+}
+const dpBottom=dpTop-dpDepth-dpThickness;
+
 const vertexShader=`attribute vec3 p;attribute vec3 n;attribute vec3 c;uniform mat3 rot;uniform vec3 offset;uniform float aspect,scale;varying vec3 normal,color;void main(){vec3 v=rot*(p+offset);normal=rot*n;color=c;gl_Position=vec4(v.x*scale/aspect,v.y*scale,-v.z/180.,1.);}`;
 const fragmentShader=`precision mediump float;varying vec3 normal,color;void main(){vec3 n=normalize(normal);vec3 l=normalize(vec3(-.55,.8,.8));vec3 l2=normalize(vec3(.7,.18,.7));vec3 l3=normalize(vec3(.1,.9,-.65));float d=max(dot(n,l),0.);float f=max(dot(n,l2),0.);float r=max(dot(n,l3),0.);vec3 h=normalize(l+vec3(0.,0.,1.));vec3 h2=normalize(l2+vec3(0.,0.,1.));float spec=.33*pow(max(dot(n,h),0.),28.)+.16*pow(max(dot(n,h2),0.),12.);float fres=pow(1.-max(n.z,0.),3.);vec3 outc=color*(.43+.52*d+.19*f+.14*r)+vec3(spec+.055*fres);gl_FragColor=vec4(clamp(outc,0.,1.),1.);}`;
 function rotation(yaw,pitch){const c=Math.cos(yaw),s=Math.sin(yaw),a=Math.cos(pitch),b=Math.sin(pitch);return [c,b*s,-a*s,0,a,b,s,-b*c,a*c]}
@@ -424,7 +469,8 @@ const modelOptions=[
  {id:'bushing',label:'070-006-679'},
  {id:'sleeve',label:'070-006-676'},
  {id:'friction',label:'070-006-126'},
- {id:'washer',label:'070-006-121'}
+ {id:'washer',label:'070-006-121'},
+ {id:'driveplate',label:'070-006-130'}
 ];
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const icon=(body)=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+body+'</svg>';
@@ -476,7 +522,7 @@ function mount(root,options={}){
  gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);
  const p=gl.getAttribLocation(program,'p'),n=gl.getAttribLocation(program,'n'),c=gl.getAttribLocation(program,'c'),loc=k=>gl.getUniformLocation(program,k);
  const mesh=data=>{const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW);return {b,count:data.length/9}};
- const pm=[mesh(plate),mesh(bracket),mesh(screws)],gm=[mesh(pinionSteel),mesh(pinionBronze),mesh(driveSleeve),mesh(frictionDisc),mesh(clutchWasher)],uniforms={rot:loc('rot'),aspect:loc('aspect'),scale:loc('scale'),offset:loc('offset')};
+ const pm=[mesh(plate),mesh(bracket),mesh(screws)],gm=[mesh(pinionSteel),mesh(pinionBronze),mesh(driveSleeve),mesh(frictionDisc),mesh(clutchWasher),mesh(drivePlate)],uniforms={rot:loc('rot'),aspect:loc('aspect'),scale:loc('scale'),offset:loc('offset')};
  let frame=0;
  function render(){
   if(disposed||!root.isConnected||frame)return;
@@ -485,17 +531,17 @@ function mount(root,options={}){
    // Matte background; draw the parts in a single shared coordinate system.
    gl.viewport(0,0,w,h);gl.clearColor(.953,.959,.966,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);
    gl.uniformMatrix3fv(uniforms.rot,false,new Float32Array(rotation(yaw,pitch)));
-   const isAssembly=mode==='assembly',pinionOnly=mode==='pinion',bushingOnly=mode==='bushing',sleeveOnly=mode==='sleeve',frictionOnly=mode==='friction',washerOnly=mode==='washer',plateOnly=mode==='plate';
-   // Separate all six components simultaneously along their common axis.
+   const isAssembly=mode==='assembly',pinionOnly=mode==='pinion',bushingOnly=mode==='bushing',sleeveOnly=mode==='sleeve',frictionOnly=mode==='friction',washerOnly=mode==='washer',drivePlateOnly=mode==='driveplate',plateOnly=mode==='plate';
+   // Separate all seven components simultaneously along their common axis.
    // At full spread their free visual gaps are approximately the same.
    const discGap=isAssembly?36*spread:0;
    const linerGap=(isAssembly||pinionOnly)?54*spread:0;
    const sleeveGap=isAssembly?56*spread:0;
-   const washerGap=isAssembly?27*spread:0,frictionGap=isAssembly?54*spread:0;
-   const discOffset=-discGap/2,steelOffset=discGap/2,bronzeOffset=steelOffset+linerGap,sleeveOffset=bronzeOffset+sleeveGap,frictionOffset=discOffset-frictionGap,washerOffset=discOffset-washerGap;
-   const center=plateOnly?5:isAssembly?(sleeveHigh+sleeveOffset+frictionBottom+frictionOffset)/2:frictionOnly?(frictionBottom+frictionTop)/2:washerOnly?(washerBottom+washerTop)/2:sleeveOnly?(sleeveLow+sleeveHigh)/2:16.5+linerGap/2;
+   const washerGap=isAssembly?27*spread:0,frictionGap=isAssembly?54*spread:0,drivePlateGap=isAssembly?81*spread:0;
+   const discOffset=-discGap/2,steelOffset=discGap/2,bronzeOffset=steelOffset+linerGap,sleeveOffset=bronzeOffset+sleeveGap,frictionOffset=discOffset-frictionGap,washerOffset=discOffset-washerGap,drivePlateOffset=discOffset-drivePlateGap;
+   const center=plateOnly?5:isAssembly?(sleeveHigh+sleeveOffset+dpBottom+drivePlateOffset)/2:drivePlateOnly?(dpBottom+dpTop)/2:frictionOnly?(frictionBottom+frictionTop)/2:washerOnly?(washerBottom+washerTop)/2:sleeveOnly?(sleeveLow+sleeveHigh)/2:16.5+linerGap/2;
    const base=washerOnly?.079:(pinionOnly||bushingOnly||sleeveOnly)?.037:.016;
-   const fit=isAssembly?Math.min(1,100/(sleeveHigh-frictionBottom+discGap+linerGap+sleeveGap+frictionGap+12*spread)):pinionOnly?35/(35+linerGap):1;
+   const fit=isAssembly?Math.min(1,100/(sleeveHigh-dpBottom+discGap+linerGap+sleeveGap+drivePlateGap+12*spread)):pinionOnly?35/(35+linerGap):1;
    gl.uniform1f(uniforms.aspect,w/h);gl.uniform1f(uniforms.scale,base*fit*zoom*Math.min(1,w/h));
    const draw=(m,dy)=>{gl.uniform3f(uniforms.offset,0,dy-center,0);gl.bindBuffer(gl.ARRAY_BUFFER,m.b);for(const [a,i] of [[p,0],[n,12],[c,24]]){gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,3,gl.FLOAT,false,36,i)}gl.drawArrays(gl.TRIANGLES,0,m.count)};
    if(isAssembly||plateOnly)for(const m of pm)draw(m,discOffset);
@@ -504,6 +550,7 @@ function mount(root,options={}){
    if(isAssembly||sleeveOnly)draw(gm[2],sleeveOffset);
    if(isAssembly||frictionOnly)draw(gm[3],frictionOffset);
    if(isAssembly||washerOnly)draw(gm[4],washerOffset);
+   if(isAssembly||drivePlateOnly)draw(gm[5],drivePlateOffset);
   });
  }
  const points=new Map();let lastDist=0;
