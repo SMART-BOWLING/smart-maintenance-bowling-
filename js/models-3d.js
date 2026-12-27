@@ -1309,22 +1309,28 @@ const tightLinkProfiles=[];
 function tightLink(side){
  const ringU=uc+side*30.8,pivotU=uc+side*26.1,
   D=[pS-tS,pV-tV],L=Math.hypot(...D),A=[D[0]/L,D[1]/L],N=[-A[1],A[0]],points=[];
- // Large eye stays square to the roller axis. A short joggle moves
- // outward; the short flat shoulder and the angled main leg follow,
- // then the small eye finishes in its own parallel plane.
- const profile=foldProfile([[-9,ringU],[8.1,ringU],[10.2,ringU+side*1.6],[14.8,ringU+side*7.3],[23.5,ringU+side*7.3],[27,ringU+side*6.2],[L-13,pivotU],[L+5,pivotU]],1.25);
- tightLinkProfiles.push({side,L,profile,ringU,pivotU});
- const cuts=profile.map(p=>p[0]).filter(x=>x>8.0&&x<L-4.6);
- const width=w=>w<L-13?3.85-(w-8)*.009:3.55;
- // Whole blank has one large and one small real through-hole.
- for(let j=0;j<=48;j++){const a=.49+(TAU-.98)*j/48;points.push([8.1*Math.cos(a),8.1*Math.sin(a)])}
- points.push([8,-3.85],...cuts.map(x=>[x,-width(x)]),[L-4.6,-3.55]);
- for(let j=0;j<=32;j++){const a=-PI/2+PI*j/32;points.push([L+4.6*Math.cos(a),4.6*Math.sin(a)])}
- points.push([L-4.6,3.55],...cuts.slice().reverse().map(x=>[x,width(x)]),[8,3.85]);
+ // Confirmed in the owner's close-up, the OEM image, Bowl-Easy and
+ // Dynamic/Bowling Vision catalogue, plus the MWM 103 x 26 x 13 mm
+ // reproduction. The circular eye is wider than the old model.
+ // The first joggle is sharp and short; the remainder is a much
+ // shallower two-plane bend, not the exaggerated corrugated shape.
+ const bigR=26*gearScale/2,tipR=4.35,tipHole=2.55;
+ const profile=foldProfile([[-bigR-1,ringU],[10.2,ringU],[12.8,ringU+side*3.25],[18.0,ringU+side*3.25],[36,ringU+side*.80],[L-7.4,pivotU],[L+tipR+1,pivotU]],.78);
+ tightLinkProfiles.push({side,L,profile,ringU,pivotU,bigR,tipR,tipHole});
+ const cuts=profile.map(p=>p[0]).filter(x=>x>9.0&&x<L-tipR);
+ const width=w=>w<L-16?3.95-(w-9)*.012:3.55;
+ // Large round eye, rounded neck, broad shank, smaller round tip.
+ // The large eye retains its spacer fit and the small bore matches the
+ // nominal 1/4-inch pivot, with normal visual clearance.
+ const ang=Math.asin(4.10/bigR);
+ for(let j=0;j<=64;j++){const a=ang+(TAU-2*ang)*j/64;points.push([bigR*Math.cos(a),bigR*Math.sin(a)])}
+ points.push([9.0,-4.0],...cuts.map(x=>[x,-width(x)]),[L-tipR,-3.55]);
+ for(let j=0;j<=40;j++){const a=-PI/2+PI*j/40;points.push([L+tipR*Math.cos(a),tipR*Math.sin(a)])}
+ points.push([L-tipR,3.55],...cuts.slice().reverse().map(x=>[x,width(x)]),[9.0,4.0]);
  const contour=points.filter((p,i)=>!i||dist2(p,points[i-1])>.025);
- foldedTightPlate([contour,castCircle(0,0,tightSpacerR+.13,64),castCircle(L,0,2.9,48)],profile,A,N,[tS,tV],.86);
- // Shallow embossed ring seen on the original pressed steel eye.
- frontRing(tS,tV,ringU-.91,ringU+.91,6.35,tightSpacerR+.13,frontDark,.13);
+ foldedTightPlate([contour,castCircle(0,0,tightSpacerR+.13,64),castCircle(L,0,tipHole,48)],profile,A,N,[tS,tV],.86);
+ // Very shallow stamped shoulder, visible on some OEM batches.
+ frontRing(tS,tV,ringU-.9,ringU+.9,6.35,tightSpacerR+.13,frontDark,.10);
 }
 takeTight('tightlink',()=>tightLink(-1));takeTight('tightlink2',()=>tightLink(1));
 // Stamped tracking bracket 070-006-106. Its cheeks curve around the
@@ -1361,7 +1367,7 @@ for(const side of [-1,1]){
  const lug=roundContour([[pS-1,-8],[pS+12,-8],[pS+5,pV-6],[pS-5,pV-6],[pS-8,pV]],2);
  frontPlate([lug,castCircle(pS,pV,2.9,36)],side>0?8:-15,side>0?15:-8,p=>[p[1],p[0],p[2]],n=>[n[1],n[0],n[2]],frontCast,.5);
 }
-frontRing(pS,pV,uc-30.5,uc+30.5,2.8,0,frontSteel,.2);
+frontRing(pS,pV,uc-30.5,uc+30.5,tightBoltR,0,frontSteel,.2);
 frontRing(pS,pV,15,uc+25,4.85,2.85,frontRace,.4);frontRing(pS,pV,-8,8,4.85,2.85,frontSteel,.3);
 frontHex(pS,pV,uc-32,uc-28.5,4.15,frontSteel);frontHex(pS,pV,uc+28.5,uc+32,4.15,frontSteel);
 // Translate independent meshes into the same world frame as the front
@@ -1451,7 +1457,7 @@ function mount(root,options={}){
  const validMode=m=>m==='selection'&&selectedSet.size?'selection':modelOptions.some(x=>x.id===m)?m:'assembly';
  let mode=validMode(options.selection),spread=0,zoom=1,activeView='iso',disposed=false,panMode=false;
  const tightPerspective=()=>mode==='tightener'||tightIds.includes(mode)||mode==='selection'&&[...selectedSet].every(id=>id==='tightener'||tightIds.includes(id));
- const castingPerspective=()=>{const d=unit([-0.70,-0.68,tightPerspective()?.50:.23]),r=unit(cross([0,0,1],d)),u=unit(cross(d,r));return [r[0],u[0],d[0],r[1],u[1],d[1],r[2],u[2],d[2]]};
+ const castingPerspective=()=>{const link=mode==='tightlink',d=unit(link?[.17,.985,.85]:[-.70,-.68,tightPerspective()?.50:.23]);let r=unit(cross([0,0,1],d)),u=unit(cross(d,r));if(link){const old=r;r=u.map(x=>-x);u=old}return [r[0],u[0],d[0],r[1],u[1],d[1],r[2],u[2],d[2]]};
  const usesCasting=()=>mode==='casting'||mode==='tube'||mode==='frontsupport'||mode==='tightener'||tightIds.includes(mode)||mode==='selection'&&(selectedSet.has('casting')||selectedSet.has('tube')||selectedSet.has('frontsupport')||selectedSet.has('tightener')||tightIds.some(id=>selectedSet.has(id)));
  let orientation=usesCasting()?castingPerspective():matMul(axisRot([0,0,1],(mode==='assembly'||mode==='selection'||mode==='shaft')?PI/2:0),rotation(-.35,.83));
  let focus=null,renderFocus=[0,0,0],cameraBaseScale=.016;
