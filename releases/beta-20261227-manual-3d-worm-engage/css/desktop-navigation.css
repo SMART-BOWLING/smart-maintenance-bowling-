@@ -1,0 +1,24 @@
+/* Desktop navigation keeps the original permission-aware, reorderable buttons. */
+#desktopMenuButton{display:none}
+body.desktop-nav{--smb-desktop-rail-width:68px}
+body.desktop-nav.desktop-nav-expanded{--smb-desktop-rail-width:250px}
+body.desktop-nav>.app{margin-left:var(--smb-desktop-rail-width);width:calc(100% - var(--smb-desktop-rail-width));min-width:0}
+body.desktop-nav .topbar #menuButton{display:none}
+body.desktop-nav>.app>.topbar{padding-left:16px}
+#drawer.desktop-navigation[open]{position:fixed;inset:0 auto 0 0;width:var(--smb-desktop-rail-width);max-width:none;height:100dvh;margin:0;border:0;border-right:1px solid var(--line);box-shadow:none;transform:none;animation:none;z-index:6;overflow:hidden}
+#drawer.desktop-navigation .drawer-header{padding:0 8px;gap:9px;height:var(--smb-topbar-height,64px);min-height:var(--smb-topbar-height,64px);align-items:center;justify-content:flex-start}
+#drawer.desktop-navigation #desktopMenuButton{width:48px;height:44px;flex:0 0 48px;display:grid;place-items:center;border:0;background:transparent;border-radius:8px;cursor:pointer;padding:0}
+#drawer.desktop-navigation #desktopMenuButton:hover{background:#eef0f3}
+#drawer.desktop-navigation .brand-logo{width:36px;height:36px;aspect-ratio:1}
+#drawer.desktop-navigation .brand-name{font-size:11px;line-height:1.2;letter-spacing:0}
+#drawer.desktop-navigation .drawer-content{padding:6px 5px;overflow-x:hidden;scrollbar-width:thin}
+#drawer.desktop-navigation .drawer-footer{min-height:60px;padding:6px 5px;gap:0}
+#drawer.desktop-navigation .settings-link{min-height:46px;padding:5px 8px;border-radius:8px;gap:9px;white-space:nowrap;font-size:14px}
+#drawer.desktop-navigation .settings-link:hover{background:#f2f4f6}
+#drawer.desktop-navigation .settings-link[aria-current="page"]{background:#eef0f3}
+body.desktop-nav:not(.desktop-nav-expanded) #drawer.desktop-navigation .brand-logo,body.desktop-nav:not(.desktop-nav-expanded) #drawer.desktop-navigation .brand-name{display:none}
+body.desktop-nav:not(.desktop-nav-expanded) #drawer.desktop-navigation .drawer-header{justify-content:center;padding:0}
+body.desktop-nav:not(.desktop-nav-expanded) #drawer.desktop-navigation .settings-link{font-size:0;justify-content:center;gap:0;padding:5px 0}
+body.desktop-nav:not(.desktop-nav-expanded) #drawer.desktop-navigation .settings-link>span:not(.drawer-icon){display:none}
+#drawer.desktop-navigation .settings-link:focus-visible,#drawer.desktop-navigation #desktopMenuButton:focus-visible{outline:2px solid #8795a4;outline-offset:-3px;text-decoration:none}
+body.desktop-nav #directoryHost{overflow-y:auto;overscroll-behavior-y:contain}

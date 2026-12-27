@@ -1,0 +1,61 @@
+/* Billiards statistics: aggregate-only data returned by the Supabase analytics service. */
+(()=>{'use strict';
+const A=window.smbAnalytics;
+const API='https://gntmfiuqvjyfhgjrqxim.supabase.co/functions/v1/smb-billiards-analytics',KEY='sb_publishable_KQoT4zIA2JnrmUBaCJ15Qw_teZx82cd';
+const node=(t,c,v)=>{const n=document.createElement(t);if(c)n.className=c;if(v!==undefined)n.textContent=String(v);return n};
+const fmt=n=>n==null?'—':Number(n).toLocaleString('ru-RU',{maximumFractionDigits:1}),pct=n=>n==null?'—':fmt(n)+'%',hours=n=>fmt(n)+' ч';
+const names=A.months,full=['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'],days=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
+const monthsOfYear=y=>Array.from({length:12},(_,i)=>`${y}-${String(i+1).padStart(2,'0')}`),years=()=>data.calendarYears.map(String).sort(),monthLabel=m=>full[Number(m)-1],known=k=>data.report[k]?.system!=null,activeCount=k=>known(k)?(data.monthly[k]?.count||0):null,partialMonth=k=>k>=data.today.slice(0,7)||(k===data.first.slice(0,7)&&data.first.slice(8)!=='01'),monthPoint=k=>activeCount(k)===null?null:{value:activeCount(k),partial:partialMonth(k)};
+const keyFor=(y,m)=>y==='all'?(m==='all'?'all':'calendar:'+m):(m==='all'?'year:'+y:'month:'+y+'-'+m);
+let host=null,refresh=null,active=false,data=null,selectedYear='all',selectedMonth='all',loading=false,notice='',generation=0,aborter=null;
+const cardClass='reserve-card billiard-stat-card';
+function section(title){return A.section(title,cardClass)}
+const metric=A.metric,cardGrid=A.metrics;
+function open(el,button){close();if(!window.siteCan?.('reserve.analytics'))return;host=el;refresh=button;active=true;data=null;selectedYear='all';selectedMonth='all';load()}
+function close(){generation++;aborter?.abort();aborter=null;active=false;loading=false;data=null;if(refresh)refresh.disabled=false;host=null;refresh=null}
+async function load(){if(!active||!host||!window.siteCan?.('reserve.analytics'))return;generation++;aborter?.abort();aborter=new AbortController();const id=generation,signal=aborter.signal;loading=true;notice='';draw(true);try{const token=await window.smbProfiles.personalToken();const r=await fetch(API,{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:'{}',signal,cache:'no-store'});const j=await r.json().catch(()=>null);if(!r.ok||!j?.stats?.all||!j?.report||!Array.isArray(j?.calendarYears))throw Error(j?.error||'Не удалось получить статистику.');if(!active||id!==generation)return;data=j;if(selectedYear!=='all'&&!years().includes(selectedYear))selectedYear='all';}catch(e){if(id!==generation||signal.aborted)return;notice=e.message||'Не удалось получить статистику.'}finally{if(active&&id===generation){loading=false;draw(true)}}}
+const colors=[A.colors.green,A.colors.blue,A.colors.amber,A.colors.purple,A.colors.rose,A.colors.teal];
+function dynamics(){
+ const allY=selectedYear==='all',allM=selectedMonth==='all',ys=years();let labels=[],series=[],title;
+ if(allM){title='Брони по месяцам';labels=names;series=(allY?ys:[selectedYear]).map((y,i)=>({label:y,color:A.yearColor(y),values:monthsOfYear(y).map(monthPoint)}))}
+ else if(allY){title='Брони · '+monthLabel(selectedMonth)+' по годам';labels=ys;series=[{label:'Брони',color:colors[0],values:ys.map(y=>{const p=monthPoint(y+'-'+selectedMonth);return p?{...p,pointColor:A.yearColor(y)}:null})}]}
+ else{title='Брони по дням';const n=new Date(Date.UTC(Number(selectedYear),Number(selectedMonth),0)).getUTCDate(),keys=Array.from({length:n},(_,i)=>selectedYear+'-'+selectedMonth+'-'+String(i+1).padStart(2,'0'));labels=keys.map((k,i)=>i===0||((i+1)%5===0)||i===n-1?String(i+1):'');series=[{label:'Брони',color:A.yearColor(selectedYear),values:keys.map(k=>data.daily[k]??((k>=data.first&&k<=data.today&&known(k.slice(0,7)))?0:null))}]}
+ const onYear=y=>{selectedYear=y;draw(false)}, onSelect=allM?i=>{selectedMonth=String(i+1).padStart(2,'0');draw(false)}:allY?i=>{selectedYear=ys[i];draw(false)}:undefined;
+ return A.chartCard({title,extra:cardClass,controls:A.yearChoices(ys,selectedYear,onYear),chart:A.line({labels,series,aria:title,onSelect,accessibleLabels:allM?full:allY?ys:Array.from({length:labels.length},(_,i)=>String(i+1).padStart(2,'0')+'.'+selectedMonth+'.'+selectedYear),selectLabel:allM?'Показать месяц':'Показать год',container:host}),note:series.some(s=>s.values.some(v=>v?.partial))?A.partialNote:undefined});
+}
+function statsTable(headers,rows,highlight=-1){const t=node('table','billiard-report smb-analytics-table smb-analytics-table-common'),head=node('thead'),tr=node('tr');headers.forEach(h=>tr.append(node('th','',h)));head.append(tr);t.append(head);const body=node('tbody');for(const row of rows){const r=node('tr');row.forEach((v,i)=>{const td=node(i?'td':'th',i===highlight?'billiard-system-count':'');if(i===0&&headers[0]==='Год'&&/^\d{4}$/.test(String(v))){const dot=node('i','smb-year-dot');dot.style.setProperty('--series-color',A.yearColor(v));td.append(dot,node('span','',v))}else td.textContent=String(v);r.append(td)});body.append(r)}t.append(body);return t}
+function comparison(){
+ const c=section('Показатели по годам'),rs=years().map(y=>{const s=data.stats[keyFor(y,selectedMonth)],ks=selectedMonth==='all'?monthsOfYear(y):[y+'-'+selectedMonth],has=ks.some(known);return [y,has?fmt(s.bookings):'—',has?fmt(s.hours):'—',has?pct(s.utilization):'—',has?pct(s.attendance):'—']});
+ c.append(statsTable(['Год','Брони','Часы','Загрузка','Явка'],rs));if(selectedMonth==='all')c.append(node('p','billiard-stat-muted smb-analytics-note','Суммы за доступные месяцы; неполные годы не пересчитываются на 12 месяцев.'));return c;
+}
+function sourceRows(){
+ const allY=selectedYear==='all',allM=selectedMonth==='all',groups=allY?years().map(y=>({label:y,keys:allM?monthsOfYear(y):[y+'-'+selectedMonth]})):(allM?monthsOfYear(selectedYear):[selectedYear+'-'+selectedMonth]).map(k=>({label:monthLabel(k.slice(5)),keys:[k]}));
+ return groups.map(({label,keys})=>{const row={label,partial:{}};for(const f of ['website','system','hall']){const values=keys.map(k=>data.report[k]?.[f]).filter(v=>typeof v==='number'&&Number.isFinite(v));row[f]=values.length?values.reduce((a,b)=>a+b,0):null;row.partial[f]=keys.length>1&&values.length>0&&values.length<keys.filter(known).length}return row})
+}
+function report(){
+ const rows=sourceRows(),series=[['website','С сайта',A.yearColor(2025)],['system','В системе',A.yearColor(2026)],['hall','В зале',A.yearColor(2023)]];let partial=false;
+ const chartSeries=series.map(([key,label,color])=>({label,color,values:rows.map(r=>r[key]===null?null:{value:r[key],partial:r.partial[key]})}));
+ const c=rows.length>1?A.chartCard({title:'Бронирование бильярда',extra:cardClass,controls:A.legend(chartSeries),chart:A.line({labels:rows.map(r=>selectedYear==='all'?r.label:names[full.indexOf(r.label)]),series:chartSeries,accessibleLabels:rows.map(r=>r.label),aria:'Источники бронирования',container:host})}):section('Бронирование бильярда');
+ c.append(statsTable([selectedYear==='all'?'Год':'Месяц','С сайта','В системе','В зале'],rows.map(r=>[r.label,...series.map(([key])=>{if(r.partial[key]){partial=true;return fmt(r[key])+'*'}return fmt(r[key])})]),2));
+ c.append(node('p','billiard-stat-muted smb-analytics-note','В системе — все записи, включая отменённые. С сайта и в зале — исходный отчёт.'+(partial?' * Неполные данные за год.':'')+(selectedYear==='all'&&selectedMonth==='all'?' Итоги за доступные месяцы.':'')));return c;
+}
+function heatmap(s){const c=section('Часы пик'),map=node('div','billiard-heatmap');if(s.peak)c.append(node('div','billiard-peak',days[s.peak.weekday]+' · '+String(s.peak.hour).padStart(2,'0')+':00 · '+pct(s.peak.percent)));map.append(node('span',''));for(let h=11;h<22;h++)map.append(node('span','billiard-heat-axis',String(h)));for(let d=0;d<7;d++){map.append(node('span','billiard-heat-axis',days[d]));for(let h=0;h<11;h++){const n=s.heat[d][h],cell=node('span','billiard-heat-cell',n==null?'—':Math.round(n));cell.style.background=n==null?'#f1f3f5':'rgba(66,127,99,'+(n?0.10+.73*n/100:.035)+')';if(n>57)cell.style.color='#fff';cell.title=days[d]+' · '+(h+11)+':00 · '+pct(n);map.append(cell)}}c.append(map,node('p','billiard-stat-muted smb-analytics-note','Загрузка по броням, % от 12 столов в каждом часе. Только прошедшие дни.'));return c}
+function ranking(s){return A.ranking({title:'Популярность столов',extra:cardClass,entity:'Стол №',container:host,note:'Загрузка в часах бронирования.',items:s.table.map(t=>({label:t.table,value:t.hours,primary:hours(t.hours),secondary:fmt(t.count)+' броней',tone:t.table===4?'green':t.table<=6?'blue':'rose'}))})}
+function attendance(s){const c=section('Посещаемость'),total=s.visited+s.missed+s.unknown,bar=node('div','billiard-attendance-bar');for(const [key,count] of [['visited',s.visited],['missed',s.missed],['unknown',s.unknown]]){const b=node('span',key);b.style.width=(total?count/total*100:0)+'%';bar.append(b)}
+ c.append(cardGrid([metric('Явка',pct(s.attendance),'среди отмеченных'),metric('Статус указан',pct(s.coverage),'прошедшие брони')]),bar);const list=node('div','billiard-status-list');for(const [key,label,count] of [['visited','Пришли',s.visited],['missed','Не пришли',s.missed],['unknown','Не отмечены',s.unknown]]){const row=node('div','billiard-status-row');row.append(node('i','billiard-status-dot '+key),node('span','',label),node('strong','',fmt(count)),node('span','billiard-status-percent',total?pct(count/total*100):'—'));list.append(row)}c.append(list);return c}
+function draw(keepScroll=false){if(!active||!host)return;const old=host.querySelector('.reserve-page-scroll'),top=old?.scrollTop||0;host.replaceChildren();host.classList.toggle('reserve-loading',loading);refresh.disabled=loading;const scroll=node('div','reserve-page-scroll'),wrap=node('div','reserve-wrap billiard-stats-wrap');scroll.append(wrap);host.append(scroll);if(notice)wrap.append(node('div','reserve-card billiard-stat-error',notice));if(!data){if(loading){for(let i=0;i<3;i++)wrap.append(node('div','reserve-card billiard-stat-placeholder'))}return}
+ const controls=A.periodFilters({years:years(),year:selectedYear,month:selectedMonth,onYear:y=>{selectedYear=y;draw(false)},onMonth:m=>{selectedMonth=m;draw(false)},extra:cardClass});wrap.append(controls);
+ const s=data.stats[keyFor(selectedYear,selectedMonth)];
+ const dayEntries=Object.entries(data.daily||{}).filter(([d])=>(selectedYear==='all'||d.slice(0,4)===selectedYear)&&(selectedMonth==='all'||d.slice(5,7)===selectedMonth)),peakDay=dayEntries.sort((a,b)=>b[1]-a[1])[0];
+ const summary=section('Основные показатели');summary.append(cardGrid([metric('Брони',fmt(s.bookings)),metric('Максимум за день',peakDay?fmt(peakDay[1]):'—',peakDay?peakDay[0].slice(8,10)+'.'+peakDay[0].slice(5,7)+'.'+peakDay[0].slice(0,4):''),metric('Часы брони',hours(s.hours)),metric('Средняя бронь',s.average==null?'—':hours(s.average))]));
+ wrap.append(summary);
+ wrap.append(dynamics());if(selectedYear==='all')wrap.append(comparison());wrap.append(report(),heatmap(s),ranking(s),attendance(s));
+ const guests=section('Гости');guests.append(cardGrid([metric('Уникальные гости',fmt(s.uniqueGuests)),metric('Повторные гости',fmt(s.repeatGuests)),metric('Брони с телефоном',fmt(s.phoneBookings)),metric('Брони без телефона',fmt(s.bookings-s.phoneBookings)),metric('Всего броней',fmt(s.bookings)),metric('Доля повторных гостей',pct(s.uniqueGuests?s.repeatGuests/s.uniqueGuests*100:null))]),node('p','billiard-stat-muted smb-analytics-note','Гостей считаем по уникальным номерам телефонов. Повторные — бронировали в разные дни.'));wrap.append(guests);
+ scroll.scrollTop=keepScroll?top:0
+}
+
+function capturePage(){return active&&data?{year:selectedYear,month:selectedMonth,scroll:host.querySelector('.reserve-page-scroll')?.scrollTop||0}:null}
+function restorePage(x){if(!active||!data||loading)return false;selectedYear=years().map(String).includes(String(x.year))?String(x.year):'all';selectedMonth=/^(0[1-9]|1[0-2])$/.test(x.month)?x.month:'all';draw(false);const el=host.querySelector('.reserve-page-scroll');if(el)el.scrollTop=Math.max(0,Number(x.scroll)||0);return true}
+
+window.smbReserveStats={capturePage,restorePage,open,close,refresh:load};
+})();
