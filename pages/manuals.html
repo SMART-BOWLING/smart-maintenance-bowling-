@@ -545,7 +545,7 @@ function unloadModel3d(){model3dEpoch++;model3dInstance?.destroy?.();model3dInst
 function clearModel3d(){unloadModel3d();model3dActive=false;model3dStage='distributor';model3dSelection='assembly';model3dChecked.clear();model3dViewParts=[];model3dScroll=0;model3dTightScroll=0;model3dViewerFrom='distributor';$('model3dPicker')?.remove()}
 function loadModel3d(){
  if(window.smbManual3d)return Promise.resolve(window.smbManual3d);
- if(!model3dPromise)model3dPromise=new Promise((resolve,reject)=>{const tag=document.createElement('script');tag.src='../js/models-3d.js?v=20261228-manual-3d-main-parts';tag.onload=()=>window.smbManual3d?resolve(window.smbManual3d):reject(Error('Модуль недоступен'));tag.onerror=()=>{tag.remove();reject(Error('Не удалось открыть 3D-модели'))};document.head.append(tag)}).catch(e=>{model3dPromise=null;throw e});
+ if(!model3dPromise)model3dPromise=new Promise((resolve,reject)=>{const tag=document.createElement('script');tag.src='../js/models-3d.js?v=20261228-manual-3d-disassembly';tag.onload=()=>window.smbManual3d?resolve(window.smbManual3d):reject(Error('Модуль недоступен'));tag.onerror=()=>{tag.remove();reject(Error('Не удалось открыть 3D-модели'))};document.head.append(tag)}).catch(e=>{model3dPromise=null;throw e});
  return model3dPromise;
 }
 function openModel3d(state=null){
@@ -577,7 +577,7 @@ function model3dOpenViewer(id,selectedIds=[]){
 }
 function model3dLabel(){return model3dSelection==='selection'?'Выбрано '+model3dViewParts.length:model3dSelection==='assembly'?'Clutch':model3dById(model3dSelection)?.code||'3D'}
 function model3dPreview(p){
- const v=node('span','smb3d-preview');v.style.backgroundImage='url(../assets/models3d-preview.webp?v=20261228-manual-3d-main-parts)';v.style.backgroundPosition=(p.preview%4*100/3)+'% '+(Math.floor(p.preview/4)*100/11)+'%';v.setAttribute('aria-hidden','true');return v;
+ const v=node('span','smb3d-preview');v.style.backgroundImage='url(../assets/models3d-preview.webp?v=20261228-manual-3d-disassembly)';v.style.backgroundPosition=(p.preview%4*100/3)+'% '+(Math.floor(p.preview/4)*100/11)+'%';v.setAttribute('aria-hidden','true');return v;
 }
 function model3dIconButton(label,svg,fn){
  const b=node('button','smb-header-action eq-tone-settings smb3d-catalog-icon');b.type='button';b.title=label;b.setAttribute('aria-label',label);b.innerHTML=svg;b.onclick=fn;return b;
