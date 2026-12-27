@@ -892,14 +892,15 @@ const faceIcon=(face)=>{
 };
 function mount(root,options={}){
  const create=(tag,cls,txt)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(txt!==undefined)el.textContent=txt;return el};
- const validMode=m=>modelOptions.some(x=>x.id===m)?m:'assembly';
+ const selectedSet=new Set((Array.isArray(options.selectedParts)?options.selectedParts:[]).filter(id=>id!=='assembly'&&modelOptions.some(x=>x.id===id)));
+ const validMode=m=>m==='selection'&&selectedSet.size?'selection':modelOptions.some(x=>x.id===m)?m:'assembly';
  let mode=validMode(options.selection),spread=0,zoom=1,activeView='iso',disposed=false,panMode=false;
- let orientation=matMul(axisRot([0,0,1],(mode==='assembly'||mode==='shaft')?PI/2:0),rotation(-.35,.83));
+ let orientation=matMul(axisRot([0,0,1],(mode==='assembly'||mode==='selection'||mode==='shaft')?PI/2:0),rotation(-.35,.83));
  let focus=null,renderFocus=[0,0,0],cameraBaseScale=.016;
  const shell=create('div','smb3d-shell'),select=create('select','smb3d-select');
  select.setAttribute('aria-label','Выбрать 3D-модель');
  for(const item of modelOptions){const o=create('option','',item.label);o.value=item.id;select.append(o)}
- select.value=mode;if(options.headerHost)options.headerHost.replaceChildren(select);else shell.append(select);
+ select.value=mode;if(!options.hideSelector){if(options.headerHost)options.headerHost.replaceChildren(select);else shell.append(select)}
  const area=create('div','smb3d-area'),viewport=create('div','smb3d-viewport'),cv=create('canvas','smb3d-canvas');cv.setAttribute('aria-label','Интерактивная визуальная 3D-модель; размеры ориентировочные. Вращение одним пальцем. Два пальца: перемещение, масштаб и поворот. ПК: правая кнопка — перемещение, колесо — масштаб.');cv.setAttribute('tabindex','0');
  const hint=create('div','smb3d-hint','');hint.hidden=true;
  viewport.append(cv,hint);
@@ -911,7 +912,7 @@ function mount(root,options={}){
  function button(label,svg,fn){
   const b=create('button','smb-header-action eq-tone-zoom smb3d-button');b.type='button';b.title=label;b.setAttribute('aria-label',label);b.innerHTML=svg;b.addEventListener('click',fn);buttons.append(b);return b;
  }
- const horizontal=()=>mode==='assembly'||mode==='shaft';
+ const horizontal=()=>mode==='assembly'||mode==='selection'||mode==='shaft';
  function preset(k){const [y,p]=presets[k];return matMul(axisRot([0,0,1],horizontal()?PI/2:0),rotation(y,p))}
  function refreshButtons(){for(const [k,b] of Object.entries(viewButtons))b.setAttribute('aria-pressed',String(activeView===k))}
  function chooseView(k){orientation=preset(k);activeView=k;refreshButtons();render()}
@@ -946,7 +947,7 @@ function mount(root,options={}){
  for(const k of ['top','bottom','front','back','left','right'])viewButtons[k]=button(labels[k],faceIcon(k),()=>chooseView(k));
  rail.append(buttons,sliderBox);area.append(viewport,rail);shell.append(area);
  root.replaceChildren(shell);
- function updateMode(){slider.disabled=mode!=='assembly'&&mode!=='pinion';sliderBox.classList.toggle('is-disabled',slider.disabled);percent.textContent=slider.disabled?'—':Math.round(spread*100)+'%';slider.setAttribute('aria-valuetext',Math.round(spread*100)+'%')}
+ function updateMode(){slider.disabled=mode!=='assembly'&&mode!=='selection'&&mode!=='pinion';sliderBox.classList.toggle('is-disabled',slider.disabled);percent.textContent=slider.disabled?'—':Math.round(spread*100)+'%';slider.setAttribute('aria-valuetext',Math.round(spread*100)+'%')}
  select.addEventListener('change',()=>{mode=validMode(select.value);spread=0;slider.value='0';zoom=1;focus=null;orientation=preset('iso');activeView='iso';setPanMode(false);refreshButtons();updateMode();options.onSelection?.(mode);render()});
  slider.addEventListener('input',()=>{spread=clamp(Number(slider.value)/100,0,1);percent.textContent=Math.round(spread*100)+'%';slider.setAttribute('aria-valuetext',percent.textContent);render()});
  updateMode();refreshButtons();
@@ -956,13 +957,27 @@ function mount(root,options={}){
  const vs=shader(gl.VERTEX_SHADER,vertexShader),fs=shader(gl.FRAGMENT_SHADER,fragmentShader),program=gl.createProgram();
  gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);
  const p=gl.getAttribLocation(program,'p'),n=gl.getAttribLocation(program,'n'),c=gl.getAttribLocation(program,'c'),loc=k=>gl.getUniformLocation(program,k);
- const mesh=data=>{const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW);return {b,count:data.length/9}};
+ function meshBounds(data){
+  const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
+  for(let i=0;i<data.length;i+=9)for(let k=0;k<3;k++){const v=data[i+k];if(v<lo[k])lo[k]=v;if(v>hi[k])hi[k]=v}
+  return data.length?{lo,hi}:{lo:[0,0,0],hi:[0,0,0]};
+ }
+ const mesh=data=>{const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW);return {b,count:data.length/9,bounds:meshBounds(data)}};
  const pm=[mesh(plate),mesh(bracket),mesh(screws)],gm=[mesh(pinionSteel),mesh(pinionBronze),mesh(driveSleeve),mesh(frictionDisc),mesh(clutchWasher),mesh(drivePlate),mesh(worm)],uniforms={rot:loc('rot'),aspect:loc('aspect'),scale:loc('scale'),offset:loc('offset'),partAngle:loc('partAngle')};
  const springBuffer=mesh([]),nutBuffer=mesh(nut),thrustBuffer=mesh(thrustWasher),shaftBuffer=mesh(mainShaft),hitchBuffer=mesh(hitchPin);let springCache='',springInfo;
  function updateSpring(relaxed,lift,detach){
   const key=relaxed.toFixed(3)+':'+lift.toFixed(3)+':'+detach.toFixed(3);if(key===springCache)return;
   springInfo=springGeometry(relaxed,lift,detach);springCache=key;
-  gl.bindBuffer(gl.ARRAY_BUFFER,springBuffer.b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(springInfo.vertices),gl.DYNAMIC_DRAW||gl.STATIC_DRAW);springBuffer.count=springInfo.vertices.length/9;
+  gl.bindBuffer(gl.ARRAY_BUFFER,springBuffer.b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(springInfo.vertices),gl.DYNAMIC_DRAW||gl.STATIC_DRAW);springBuffer.count=springInfo.vertices.length/9;springBuffer.bounds=meshBounds(springInfo.vertices);
+ }
+ function groupMotion(v){
+  const stages=[];if(selectedSet.has('hitch'))stages.push([0,.07]);
+  if(selectedSet.has('spring'))stages.push([.07,.07+.93*.18]);
+  if(selectedSet.has('nut'))stages.push([.07+.93*.18,.07+.93*.32]);
+  stages.push([.07+.93*.32,1]);
+  let distance=v*stages.reduce((sum,[a,b])=>sum+b-a,0);
+  for(const [a,b] of stages){const len=b-a;if(distance<=len+1e-9)return fullClutchMotion(Math.min(b,a+distance));distance-=len}
+  return fullClutchMotion(1);
  }
  let frame=0;
  function render(){
@@ -972,8 +987,8 @@ function mount(root,options={}){
    // Matte background; draw the parts in a single shared coordinate system.
    gl.viewport(0,0,w,h);gl.clearColor(.953,.959,.966,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);
    gl.uniformMatrix3fv(uniforms.rot,false,new Float32Array(orientation));
-   const isAssembly=mode==='assembly',pinionOnly=mode==='pinion',bushingOnly=mode==='bushing',sleeveOnly=mode==='sleeve',frictionOnly=mode==='friction',washerOnly=mode==='washer',drivePlateOnly=mode==='driveplate',wormOnly=mode==='worm',plateOnly=mode==='plate',springOnly=mode==='spring',nutOnly=mode==='nut',thrustOnly=mode==='thrust',shaftOnly=mode==='shaft',hitchOnly=mode==='hitch';
-   const springPose=fullClutchMotion(isAssembly?spread:1),coreSpread=isAssembly?springPose.core:spread;
+   const isGroup=mode==='selection',isAssembly=mode==='assembly'||isGroup,show=id=>!isGroup||selectedSet.has(id),pinionOnly=mode==='pinion',bushingOnly=mode==='bushing',sleeveOnly=mode==='sleeve',frictionOnly=mode==='friction',washerOnly=mode==='washer',drivePlateOnly=mode==='driveplate',wormOnly=mode==='worm',plateOnly=mode==='plate',springOnly=mode==='spring',nutOnly=mode==='nut',thrustOnly=mode==='thrust',shaftOnly=mode==='shaft',hitchOnly=mode==='hitch';
+   const springPose=isGroup?groupMotion(spread):fullClutchMotion(isAssembly?spread:1),coreSpread=isAssembly?springPose.core:spread;
    if(isAssembly||springOnly)updateSpring(isAssembly?springPose.relaxed:1,isAssembly?springPose.lift:0,isAssembly?springPose.detach:1);
    // After the spring is released, separate the other components simultaneously along their common axis.
    // At full coreSpread their free visual gaps are approximately the same.
@@ -982,7 +997,7 @@ function mount(root,options={}){
    const sleeveGap=isAssembly?56*coreSpread:0;
    const washerGap=isAssembly?27*coreSpread:0,frictionGap=isAssembly?54*coreSpread:0,wormGap=isAssembly?81*coreSpread:0,washer2Gap=isAssembly?135*coreSpread:0;
    const thread=clutchThreadPose(isAssembly?coreSpread:0);
-   const pull=isAssembly?-234*coreSpread:0;
+   const pull=isAssembly&&(!isGroup||selectedSet.has('shaft'))?-234*coreSpread:0;
    const discOffset=pull-discGap/2,steelOffset=pull+discGap/2,bronzeOffset=steelOffset+linerGap,sleeveOffset=bronzeOffset+sleeveGap,frictionOffset=discOffset-frictionGap,washerOffset=discOffset-washerGap,wormOffset=discOffset-wormGap,drivePlateOffset=isAssembly?wormOffset+thread.relative:0,washer2Offset=discOffset-washer2Gap+washer2Seat;
    const springOffset=isAssembly?pull+springPose.offset:0;
    const thrustOffset=isAssembly?pull+155*coreSpread:0;
@@ -994,23 +1009,38 @@ function mount(root,options={}){
    const center=hitchOnly?hitchY:shaftOnly?(shaftTip+shaftEnd)/2:nutOnly?(nutTop+nutBottom)/2:thrustOnly?(thrustHigh+thrustLow)/2:springOnly?(springInfo.clipY+springInfo.hookY)/2:plateOnly?5:isAssembly?(Math.max(shaftEnd,thrustHigh+thrustOffset,sleeveHigh+sleeveOffset)+Math.min(shaftTip,springBottom,nutBottom+nutOffset,hitchBottom,assemblyBottom+discOffset-washer2Gap))/2:wormOnly?(wormTop+wormBottom)/2:drivePlateOnly?(dpBottom+dpTop)/2:frictionOnly?(frictionBottom+frictionTop)/2:washerOnly?(washerBottom+washerTop)/2:sleeveOnly?(sleeveLow+sleeveHigh)/2:16.5+linerGap/2;
    const base=hitchOnly?.032:shaftOnly?.0068:(nutOnly||thrustOnly)?.077:springOnly?.023:washerOnly?.079:wormOnly?.052:(pinionOnly||bushingOnly||sleeveOnly)?.037:.016;
    const fit=isAssembly?Math.min(1,100/(100+Math.max(Math.abs(springInfo.slide)*1.1,Math.max(0,springPose.hitchX-50)*.85)),100/(Math.max(shaftEnd,thrustHigh+thrustOffset,sleeveHigh+sleeveOffset)-Math.min(shaftTip,springBottom,nutBottom+nutOffset,hitchBottom,assemblyBottom+discOffset-washer2Gap)+12*coreSpread)):pinionOnly?35/(35+linerGap):1;
-   cameraBaseScale=base*fit*Math.min(1,w/h);renderFocus=focus||[0,center,0];
+   const items=[];
+   const queue=(m,dy,angle=0,dx=0)=>items.push({m,dy,angle,dx});
+   if((isAssembly||plateOnly)&&show('plate'))for(const m of pm)queue(m,discOffset);
+   if((isAssembly||pinionOnly)&&show('pinion'))queue(gm[0],steelOffset);
+   if((isAssembly||pinionOnly||bushingOnly)&&show('bushing'))queue(gm[1],bronzeOffset);
+   if((isAssembly||sleeveOnly)&&show('sleeve'))queue(gm[2],sleeveOffset);
+   if((isAssembly||frictionOnly)&&show('friction'))queue(gm[3],frictionOffset);
+   if((isAssembly||washerOnly)&&show('washer'))queue(gm[4],washerOffset);
+   if((isAssembly||drivePlateOnly)&&show('driveplate'))queue(gm[5],drivePlateOffset,isAssembly?thread.angle:0);
+   if((isAssembly||wormOnly)&&show('worm'))queue(gm[6],wormOffset);
+   if(isAssembly&&show('washer'))queue(gm[4],washer2Offset);
+   if((isAssembly||springOnly)&&show('spring'))queue(springBuffer,springOffset,isAssembly?PI:0);
+   if((isAssembly||nutOnly)&&show('nut'))queue(nutBuffer,nutOffset,nutAngle);
+   if((isAssembly||thrustOnly)&&show('thrust'))queue(thrustBuffer,thrustOffset);
+   if((isAssembly||shaftOnly)&&show('shaft'))queue(shaftBuffer,0);
+   if((isAssembly||hitchOnly)&&show('hitch'))queue(hitchBuffer,hitchOffset,0,isAssembly?springPose.hitchX:0);
+   let groupCenter=null,groupScale=0;
+   if(isGroup&&items.length){
+    const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
+    for(const {m,dy,angle,dx} of items){
+     const a=Math.cos(angle),b=Math.sin(angle),B=m.bounds;
+     for(const x of [B.lo[0],B.hi[0]])for(const z of [B.lo[2],B.hi[2]])for(const y of [B.lo[1],B.hi[1]]){
+      const v=[x*a-z*b+dx,y+dy,x*b+z*a];for(let j=0;j<3;j++){lo[j]=Math.min(lo[j],v[j]);hi[j]=Math.max(hi[j],v[j])}
+     }
+    }
+    groupCenter=lo.map((v,i)=>(v+hi[i])/2);const span=Math.max(12,...hi.map((v,i)=>v-lo[i]));groupScale=1.58/span;
+   }
+   cameraBaseScale=(isGroup&&groupScale?groupScale:base*fit)*Math.min(1,w/h);renderFocus=focus||groupCenter||[0,center,0];
    gl.uniform1f(uniforms.aspect,w/h);gl.uniform1f(uniforms.scale,cameraBaseScale*zoom);
-   const draw=(m,dy,angle=0,dx=0)=>{gl.uniform1f(uniforms.partAngle,angle);gl.uniform3f(uniforms.offset,dx-renderFocus[0],dy-renderFocus[1],-renderFocus[2]);gl.bindBuffer(gl.ARRAY_BUFFER,m.b);for(const [a,i] of [[p,0],[n,12],[c,24]]){gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,3,gl.FLOAT,false,36,i)}gl.drawArrays(gl.TRIANGLES,0,m.count)};
-   if(isAssembly||plateOnly)for(const m of pm)draw(m,discOffset);
-   if(isAssembly||pinionOnly)draw(gm[0],steelOffset);
-   if(isAssembly||pinionOnly||bushingOnly)draw(gm[1],bronzeOffset);
-   if(isAssembly||sleeveOnly)draw(gm[2],sleeveOffset);
-   if(isAssembly||frictionOnly)draw(gm[3],frictionOffset);
-   if(isAssembly||washerOnly)draw(gm[4],washerOffset);
-   if(isAssembly||drivePlateOnly)draw(gm[5],drivePlateOffset,isAssembly?thread.angle:0);
-   if(isAssembly||wormOnly)draw(gm[6],wormOffset);
-   if(isAssembly)draw(gm[4],washer2Offset);
-   if(isAssembly||springOnly)draw(springBuffer,springOffset,isAssembly?PI:0);
-   if(isAssembly||nutOnly)draw(nutBuffer,nutOffset,nutAngle);
-   if(isAssembly||thrustOnly)draw(thrustBuffer,thrustOffset);
-   if(isAssembly||shaftOnly)draw(shaftBuffer,0);
-   if(isAssembly||hitchOnly)draw(hitchBuffer,hitchOffset,0,isAssembly?springPose.hitchX:0);
+   for(const {m,dy,angle,dx} of items){
+    gl.uniform1f(uniforms.partAngle,angle);gl.uniform3f(uniforms.offset,dx-renderFocus[0],dy-renderFocus[1],-renderFocus[2]);gl.bindBuffer(gl.ARRAY_BUFFER,m.b);for(const [a,i] of [[p,0],[n,12],[c,24]]){gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,3,gl.FLOAT,false,36,i)}gl.drawArrays(gl.TRIANGLES,0,m.count);
+   }
   });
  }
  const points=new Map();
