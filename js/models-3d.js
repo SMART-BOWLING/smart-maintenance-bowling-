@@ -349,27 +349,34 @@ seatPinion(sourcePinion.bronze,pinionBronze);
 // A small shoulder on the sleeve remains on the blue side. The final
 // keyed end matches the disc outline, with two opposing extensions.
 const noseSteel=[.57,.59,.61],noseBronze=[.54,.34,.17];
-const noseTop=gearSeat,noseBottom=-.72,noseBore=7.94,noseOuter=a=>keyedRadius(a,8.16,10.25,4.97);
-const bodyRadius=13.8*gearScale;
-let noseAngles=Array.from({length:257},(_,i)=>i*TAU/256);
-for(const r of [8.16,10.25])for(const c of keys){
- const d=Math.asin(4.97/r);noseAngles.push(wrap(c-d),wrap(c+d));
+// Only the two raised castellations extend from the sleeve end. The
+// continuous cylindrical collar stops at the shoulder, leaving two open
+// sectors between the teeth, as in the original pinion photograph.
+const noseTop=gearSeat,noseBottom=-1.20,noseBore=7.94,noseOuter=a=>keyedRadius(a,8.16,10.25,4.97);
+const keySpan=Math.asin(4.97/8.16);
+for(const centre of keys){
+ const a0=centre-keySpan,a1=centre+keySpan;
+ const angles=Array.from({length:81},(_,i)=>a0+(a1-a0)*i/80);
+ for(const sign of [-1,1])angles.push(centre+sign*Math.asin(4.97/10.25));
+ angles.sort((a,b)=>a-b);
+ for(let j=0;j<angles.length-1;j++){
+  const a=angles[j],b=angles[j+1],ra=noseOuter(a),rb=noseOuter(b);
+  quad(pinionSteel,pos(ra,a,noseBottom),pos(rb,b,noseBottom),pos(rb,b,noseTop),pos(ra,a,noseTop),noseSteel,rad(a),rad(b),rad(b),rad(a));
+  quad(pinionSteel,pos(noseBore,a,noseBottom),pos(ra,a,noseBottom),pos(rb,b,noseBottom),pos(noseBore,b,noseBottom),noseSteel,[0,-1,0]);
+  quad(pinionSteel,pos(noseBore,a,noseTop),pos(noseBore,b,noseTop),pos(noseBore,b,noseBottom),pos(noseBore,a,noseBottom),noseSteel,rad(a,-1),rad(b,-1),rad(b,-1),rad(a,-1));
+ }
+ for(const a of [a0,a1]){
+  const n=[Math.sin(a),0,-Math.cos(a)].map(x=>a===a0?x:-x);
+  quad(pinionSteel,pos(noseBore,a,noseBottom),pos(noseOuter(a),a,noseBottom),pos(noseOuter(a),a,noseTop),pos(noseBore,a,noseTop),noseSteel,n);
+ }
 }
-noseAngles=noseAngles.sort((a,b)=>a-b).filter((a,i,x)=>!i||a-x[i-1]>1e-8);
-for(let j=0;j<noseAngles.length-1;j++){
- const a=noseAngles[j],b=noseAngles[j+1],ra=noseOuter(a),rb=noseOuter(b);
- quad(pinionSteel,pos(ra,a,noseBottom),pos(rb,b,noseBottom),pos(rb,b,noseTop),pos(ra,a,noseTop),noseSteel,rad(a),rad(b),rad(b),rad(a));
- quad(pinionSteel,pos(noseBore,a,noseBottom),pos(ra,a,noseBottom),pos(rb,b,noseBottom),pos(noseBore,b,noseBottom),noseSteel,[0,-1,0]);
- quad(pinionSteel,pos(noseBore,a,noseTop),pos(ra,a,noseTop),pos(rb,b,noseTop),pos(noseBore,b,noseTop),noseSteel,[0,1,0]);
-}
-cylinder(pinionSteel,noseBore,noseBore,noseBottom,noseTop+.15,noseSteel,true);
-// The bronze bushing continues through the keyed sleeve, open all the way.
-const insertOuter=7.90,insertBore=9.55*gearScale,insertEnd=-.58;
+// Bronze liner remains inside the bore, recessed well below the raised
+// teeth; it is not an additional full-diameter steel collar.
+const insertOuter=7.90,insertBore=9.55*gearScale,insertEnd=.48;
 cylinder(pinionBronze,insertOuter,insertOuter,insertEnd,noseTop+.28,noseBronze);
 cylinder(pinionBronze,insertBore,insertBore,insertEnd,noseTop+.28,noseBronze,true);
 annulus(pinionBronze,insertOuter,insertBore,insertEnd,noseBronze,false);
 annulus(pinionBronze,11.14*gearScale,insertBore,noseTop+.28,noseBronze,true);
-
 const vertexShader=`attribute vec3 p;attribute vec3 n;attribute vec3 c;uniform mat3 rot;uniform vec3 offset;uniform float aspect,scale;varying vec3 normal,color;void main(){vec3 v=rot*(p+offset);normal=rot*n;color=c;gl_Position=vec4(v.x*scale/aspect,v.y*scale,-v.z/180.,1.);}`;
 const fragmentShader=`precision mediump float;varying vec3 normal,color;void main(){vec3 n=normalize(normal);vec3 l=normalize(vec3(-.55,.8,.8));vec3 l2=normalize(vec3(.7,.18,.7));vec3 l3=normalize(vec3(.1,.9,-.65));float d=max(dot(n,l),0.);float f=max(dot(n,l2),0.);float r=max(dot(n,l3),0.);vec3 h=normalize(l+vec3(0.,0.,1.));vec3 h2=normalize(l2+vec3(0.,0.,1.));float spec=.33*pow(max(dot(n,h),0.),28.)+.16*pow(max(dot(n,h2),0.),12.);float fres=pow(1.-max(n.z,0.),3.);vec3 outc=color*(.43+.52*d+.19*f+.14*r)+vec3(spec+.055*fres);gl_FragColor=vec4(clamp(outc,0.,1.),1.);}`;
 function rotation(yaw,pitch){const c=Math.cos(yaw),s=Math.sin(yaw),a=Math.cos(pitch),b=Math.sin(pitch);return [c,b*s,-a*s,0,a,b,s,-b*c,a*c]}
