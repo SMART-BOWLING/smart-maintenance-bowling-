@@ -428,7 +428,11 @@ const dpThreadRise=a=>screwPitch*Math.min(1,Math.max(0,(dpPhase(a)-screwGap)/scr
 const dpFade=r=>{const t=Math.min(1,Math.max(0,(r-14.2)/(25.35-14.2)));return 1-t*t*(3-2*t)};
 // Direction follows the owner's correction. Each radial section remains
 // flat; the rise is angular only, and the other end reaches the hub end.
-const dpY=(r,a)=>dpBase(r)+dpThreadRise(a)*dpFade(r);
+// Threaded position: the split lip rotates past the plate slit. The
+// inner formed plate follows the helical contact on the main overlap;
+// outer friction face is unchanged.
+const wormAssemblyAngle=.68,dpMateDrop=screwPitch*wormAssemblyAngle/screwTravel;
+const dpY=(r,a)=>dpBase(r)+(dpThreadRise(a)-dpMateDrop)*dpFade(r);
 const dpP=(r,a,top)=>pos(r,a,dpY(r,a)-(top?0:dpThickness));
 const dpN=(r,a,top)=>{
  const dr=.015,da=.0008,sg=top?1:-1,dyR=(dpY(r+dr,a)-dpY(r-dr,a))/(2*dr);
@@ -536,7 +540,7 @@ for(const a of [wormA0,wormA1]){
 for(const a of [wormA0+1.15,wormA0+4.50]){const rr=11.0,x=rr*Math.cos(a),z=rr*Math.sin(a),y=wormFlangeY(a,rr);cylinder(worm,1.15,1.10,y,y+.10,wormColour,false,0,TAU,x,z);annulus(worm,1.10,0,y+.10,wormFace,true,0,TAU,x,z)}
 const washer2Seat=wormBottom-.02-washerTop,assemblyBottom=washerBottom+washer2Seat;
 
-const vertexShader=`attribute vec3 p;attribute vec3 n;attribute vec3 c;uniform mat3 rot;uniform vec3 offset;uniform float aspect,scale;varying vec3 normal,color;void main(){vec3 v=rot*(p+offset);normal=rot*n;color=c;gl_Position=vec4(v.x*scale/aspect,v.y*scale,-v.z/180.,1.);}`;
+const vertexShader=`attribute vec3 p;attribute vec3 n;attribute vec3 c;uniform mat3 rot;uniform vec3 offset;uniform float aspect,scale,partAngle;varying vec3 normal,color;void main(){float cs=cos(partAngle),sn=sin(partAngle);vec3 pp=vec3(p.x*cs-p.z*sn,p.y,p.x*sn+p.z*cs);vec3 nn=vec3(n.x*cs-n.z*sn,n.y,n.x*sn+n.z*cs);vec3 v=rot*(pp+offset);normal=rot*nn;color=c;gl_Position=vec4(v.x*scale/aspect,v.y*scale,-v.z/180.,1.);}`;
 const fragmentShader=`precision mediump float;varying vec3 normal,color;void main(){vec3 n=normalize(normal);vec3 l=normalize(vec3(-.55,.8,.8));vec3 l2=normalize(vec3(.7,.18,.7));vec3 l3=normalize(vec3(.1,.9,-.65));float d=max(dot(n,l),0.);float f=max(dot(n,l2),0.);float r=max(dot(n,l3),0.);vec3 h=normalize(l+vec3(0.,0.,1.));vec3 h2=normalize(l2+vec3(0.,0.,1.));float spec=.33*pow(max(dot(n,h),0.),28.)+.16*pow(max(dot(n,h2),0.),12.);float fres=pow(1.-max(n.z,0.),3.);vec3 outc=color*(.43+.52*d+.19*f+.14*r)+vec3(spec+.055*fres);gl_FragColor=vec4(clamp(outc,0.,1.),1.);}`;
 function rotation(yaw,pitch){const c=Math.cos(yaw),s=Math.sin(yaw),a=Math.cos(pitch),b=Math.sin(pitch);return [c,b*s,-a*s,0,a,b,s,-b*c,a*c]}
 
@@ -601,7 +605,7 @@ function mount(root,options={}){
  gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);
  const p=gl.getAttribLocation(program,'p'),n=gl.getAttribLocation(program,'n'),c=gl.getAttribLocation(program,'c'),loc=k=>gl.getUniformLocation(program,k);
  const mesh=data=>{const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW);return {b,count:data.length/9}};
- const pm=[mesh(plate),mesh(bracket),mesh(screws)],gm=[mesh(pinionSteel),mesh(pinionBronze),mesh(driveSleeve),mesh(frictionDisc),mesh(clutchWasher),mesh(drivePlate),mesh(worm)],uniforms={rot:loc('rot'),aspect:loc('aspect'),scale:loc('scale'),offset:loc('offset')};
+ const pm=[mesh(plate),mesh(bracket),mesh(screws)],gm=[mesh(pinionSteel),mesh(pinionBronze),mesh(driveSleeve),mesh(frictionDisc),mesh(clutchWasher),mesh(drivePlate),mesh(worm)],uniforms={rot:loc('rot'),aspect:loc('aspect'),scale:loc('scale'),offset:loc('offset'),partAngle:loc('partAngle')};
  let frame=0;
  function render(){
   if(disposed||!root.isConnected||frame)return;
@@ -622,7 +626,7 @@ function mount(root,options={}){
    const base=washerOnly?.079:wormOnly?.052:(pinionOnly||bushingOnly||sleeveOnly)?.037:.016;
    const fit=isAssembly?Math.min(1,100/(sleeveHigh-assemblyBottom+discGap+linerGap+sleeveGap+washer2Gap+12*spread)):pinionOnly?35/(35+linerGap):1;
    gl.uniform1f(uniforms.aspect,w/h);gl.uniform1f(uniforms.scale,base*fit*zoom*Math.min(1,w/h));
-   const draw=(m,dy)=>{gl.uniform3f(uniforms.offset,0,dy-center,0);gl.bindBuffer(gl.ARRAY_BUFFER,m.b);for(const [a,i] of [[p,0],[n,12],[c,24]]){gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,3,gl.FLOAT,false,36,i)}gl.drawArrays(gl.TRIANGLES,0,m.count)};
+   const draw=(m,dy,angle=0)=>{gl.uniform1f(uniforms.partAngle,angle);gl.uniform3f(uniforms.offset,0,dy-center,0);gl.bindBuffer(gl.ARRAY_BUFFER,m.b);for(const [a,i] of [[p,0],[n,12],[c,24]]){gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,3,gl.FLOAT,false,36,i)}gl.drawArrays(gl.TRIANGLES,0,m.count)};
    if(isAssembly||plateOnly)for(const m of pm)draw(m,discOffset);
    if(isAssembly||pinionOnly)draw(gm[0],steelOffset);
    if(isAssembly||pinionOnly||bushingOnly)draw(gm[1],bronzeOffset);
@@ -630,7 +634,7 @@ function mount(root,options={}){
    if(isAssembly||frictionOnly)draw(gm[3],frictionOffset);
    if(isAssembly||washerOnly)draw(gm[4],washerOffset);
    if(isAssembly||drivePlateOnly)draw(gm[5],drivePlateOffset);
-   if(isAssembly||wormOnly)draw(gm[6],wormOffset);
+   if(isAssembly||wormOnly)draw(gm[6],wormOffset,isAssembly?wormAssemblyAngle*(1-spread):0);
    if(isAssembly)draw(gm[4],washer2Offset);
   });
  }
