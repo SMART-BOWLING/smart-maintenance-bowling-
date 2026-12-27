@@ -377,7 +377,7 @@ for(const centre of keys){
    Profile inferred from catalog photograph; dimensions are proportional.
    It seats coaxially through the 070-006-679 bore, not part of 070-006-686. */
 const driveSleeve=[],sleeveMetal=[.26,.28,.30],sleeveEnd=[.38,.40,.42],sleeveInner=[.22,.24,.26];
-const sleeveR=6.90,sleeveBore=5.79,sleeveLow=-.30,sleeveHigh=34.4,sleeveBevel=.17;
+const sleeveR=6.90,sleeveBore=5.79,sleeveLow=-.30,sleeveHigh=gearSeat+gearEnd*gearScale,sleeveBevel=.17;
 cylinder(driveSleeve,sleeveR-sleeveBevel,sleeveR,sleeveLow,sleeveLow+sleeveBevel,sleeveMetal);
 cylinder(driveSleeve,sleeveR,sleeveR,sleeveLow+sleeveBevel,sleeveHigh-sleeveBevel,sleeveMetal);
 cylinder(driveSleeve,sleeveR,sleeveR-sleeveBevel,sleeveHigh-sleeveBevel,sleeveHigh,sleeveMetal);
