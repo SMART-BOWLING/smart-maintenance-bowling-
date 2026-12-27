@@ -610,7 +610,10 @@ function springMotion(spread){
  const detach=springCl((spread-.13)/.05);
  const lift=3.1*springCl(spread/.035)*(1-detach);
  const core=springCl((spread-springReleaseEnd)/(1-springReleaseEnd));
- return {lift,relaxed,detach,core,offset:-6.5*detach-180*core};
+ const extract=springCl(detach/.72),clear=springCl((detach-.72)/.28);
+ const slide=-38.8*extract*(1-clear);
+ // No axial movement until the tip has exited BOTH slots.
+ return {lift,relaxed,detach,core,extract,clear,slide,offset:-6.5*clear-180*core};
 }
 function springWireTube(buf,pts,r,col){
  const sides=12,rs=[];
@@ -624,21 +627,38 @@ function springWireTube(buf,pts,r,col){
  for(let i=0;i<rs.length-1;i++)for(let j=0;j<sides;j++){const k=(j+1)%sides,a=rs[i][j],b=rs[i][k],c=rs[i+1][k],d=rs[i+1][j];quad(buf,a.p,b.p,c.p,d.p,col,a.n,b.n,c.n,d.n)}
  for(const i of [0,rs.length-1])for(let j=0;j<sides;j++){const a=rs[i][j],b=rs[i][(j+1)%sides];tri(buf,pts[i],a.p,b.p,col)}
 }
-function springGeometry(relaxed=1,lift=0){
+// The actual bent chord threads behind the bridge separating the two
+// plate slots. Positive axial direction is toward the inner face.
+const springBridgeY=Math.max(...[-4,-2,0,2,4].map(x=>dpY(Math.hypot(x,springHookZ),Math.atan2(springHookZ,x))))+springWire+.17;
+function springHookYAt(x){
+ const t=springCl((12-Math.abs(x))/(12-6));
+ const eased=t*t*(3-2*t);
+ return springHookY+(springBridgeY-springHookY)*eased;
+}
+function springGeometry(relaxed=1,lift=0,detach=1){
  // Release changes the relative turn count and coil diameter, while
  // the straight hook keeps the same anchor point in both plate slots.
  const turns=5.75-.75*relaxed,R=springFreeR*5/turns;
  const ax=-Math.sqrt(Math.max(0,R*R-springHookZ*springHookZ)),a0=Math.atan2(springHookZ,ax);
  const a1=a0+turns*TAU,hy=springHookY,travel=springH-2*springWire;
+ const extract=springCl(detach/.72),clear=springCl((detach-.72)/.28);
+ const slide=-38.8*extract*(1-clear);
+ const tip=18.3+slide,anchor=ax+slide,coilLift=6.5*extract*(1-clear);
  const pts=[],out=[];
  const add=(p)=>{if(!pts.length||Math.hypot(...sub(p,pts.at(-1)))>1e-7)pts.push(p)};
- // The chord ends over both oblong slots. Round the turn into the coil.
- add([18.3,hy,springHookZ]);add([ax+2.1,hy,springHookZ]);
- add([ax+.75,hy,springHookZ+.1]);
+ // Thread the bent end through the fixed guide, then retract its tip
+ // along the same path. Only when fully clear may the complete spring
+ // lift out and recenter; the bent free shape remains visible.
+ const hookTrace=[],nHook=Math.max(16,Math.ceil((tip-anchor)/.4));
+ for(let i=0;i<=nHook;i++){
+  const x=tip+(anchor-tip)*i/nHook;
+  const fixed=springHookYAt(x),free=springHookYAt(x-slide),raise=coilLift*springCl((-x-14)/8),y=fixed+(free-fixed)*clear-raise;
+  const q=[x,y,springHookZ];hookTrace.push(q);add(q);
+ }
  const N=540;
- for(let i=0;i<=N;i++){const t=i/N,a=a0+turns*TAU*t;add(pos(R,a,hy-(travel+lift)*t))}
- const clipY=hy-travel-lift,ca=Math.cos(a1),sa=Math.sin(a1),h=springKeyHalf;
- const local=(x,z,y=clipY)=>[x*ca-z*sa,y,x*sa+z*ca];
+ for(let i=0;i<=N;i++){const t=i/N,a=a0+turns*TAU*t;add(pos(R,a,hy-coilLift-(travel+lift)*t,slide,0))}
+ const clipY=hy-coilLift-travel-lift,ca=Math.cos(a1),sa=Math.sin(a1),h=springKeyHalf;
+ const local=(x,z,y=clipY)=>[slide+x*ca-z*sa,y,x*sa+z*ca];
  // Tangential exit and two 90-degree bends through the rolled key edges.
  // Smooth the first elbow and bend around the key corner.
  const bez=(p0,p1,p2,p3,n=14)=>{for(let i=1;i<=n;i++){const t=i/n,u=1-t;add(local(u*u*u*p0[0]+3*u*u*t*p1[0]+3*u*t*t*p2[0]+t*t*t*p3[0],u*u*u*p0[1]+3*u*u*t*p1[1]+3*u*t*t*p2[1]+t*t*t*p3[1]))}};
@@ -666,7 +686,7 @@ function springGeometry(relaxed=1,lift=0){
  // Rolled retaining channels along two adjacent sides of stamped key.
  springWireTube(out,[local(-h+.9,l),local(h-.9,l)],1.30,springKeyMetal);
  springWireTube(out,[local(-l,-h+.9),local(-l,h-.9)],1.30,springKeyMetal);
- return {vertices:out,clipY,hookY:hy,radius:R,turns,angle:a1};
+ return {vertices:out,clipY,hookY:hy,radius:R,turns,angle:a1,hookTrace,slide,tip};
 }
 
 const vertexShader=`attribute vec3 p;attribute vec3 n;attribute vec3 c;uniform mat3 rot;uniform vec3 offset;uniform float aspect,scale,partAngle;varying vec3 normal,color;void main(){float cs=cos(partAngle),sn=sin(partAngle);vec3 pp=vec3(p.x*cs-p.z*sn,p.y,p.x*sn+p.z*cs);vec3 nn=vec3(n.x*cs-n.z*sn,n.y,n.x*sn+n.z*cs);vec3 v=rot*(pp+offset);normal=rot*nn;color=c;gl_Position=vec4(v.x*scale/aspect,v.y*scale,-v.z/240.,1.);}`;
@@ -737,9 +757,9 @@ function mount(root,options={}){
  const mesh=data=>{const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW);return {b,count:data.length/9}};
  const pm=[mesh(plate),mesh(bracket),mesh(screws)],gm=[mesh(pinionSteel),mesh(pinionBronze),mesh(driveSleeve),mesh(frictionDisc),mesh(clutchWasher),mesh(drivePlate),mesh(worm)],uniforms={rot:loc('rot'),aspect:loc('aspect'),scale:loc('scale'),offset:loc('offset'),partAngle:loc('partAngle')};
  const springBuffer=mesh([]);let springCache='',springInfo;
- function updateSpring(relaxed,lift){
-  const key=relaxed.toFixed(3)+':'+lift.toFixed(3);if(key===springCache)return;
-  springInfo=springGeometry(relaxed,lift);springCache=key;
+ function updateSpring(relaxed,lift,detach){
+  const key=relaxed.toFixed(3)+':'+lift.toFixed(3)+':'+detach.toFixed(3);if(key===springCache)return;
+  springInfo=springGeometry(relaxed,lift,detach);springCache=key;
   gl.bindBuffer(gl.ARRAY_BUFFER,springBuffer.b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(springInfo.vertices),gl.DYNAMIC_DRAW||gl.STATIC_DRAW);springBuffer.count=springInfo.vertices.length/9;
  }
  let frame=0;
@@ -752,7 +772,7 @@ function mount(root,options={}){
    gl.uniformMatrix3fv(uniforms.rot,false,new Float32Array(rotation(yaw,pitch)));
    const isAssembly=mode==='assembly',pinionOnly=mode==='pinion',bushingOnly=mode==='bushing',sleeveOnly=mode==='sleeve',frictionOnly=mode==='friction',washerOnly=mode==='washer',drivePlateOnly=mode==='driveplate',wormOnly=mode==='worm',plateOnly=mode==='plate',springOnly=mode==='spring';
    const springPose=springMotion(isAssembly?spread:1),coreSpread=isAssembly?springPose.core:spread;
-   if(isAssembly||springOnly)updateSpring(isAssembly?springPose.relaxed:1,isAssembly?springPose.lift:0);
+   if(isAssembly||springOnly)updateSpring(isAssembly?springPose.relaxed:1,isAssembly?springPose.lift:0,isAssembly?springPose.detach:1);
    // After the spring is released, separate the other components simultaneously along their common axis.
    // At full coreSpread their free visual gaps are approximately the same.
    const discGap=isAssembly?36*coreSpread:0;
@@ -765,7 +785,7 @@ function mount(root,options={}){
    const springBottom=isAssembly?springInfo.clipY-springKeyT+springOffset:0;
    const center=springOnly?(springInfo.clipY+springInfo.hookY)/2:plateOnly?5:isAssembly?(sleeveHigh+sleeveOffset+Math.min(springBottom,assemblyBottom+discOffset-washer2Gap))/2:wormOnly?(wormTop+wormBottom)/2:drivePlateOnly?(dpBottom+dpTop)/2:frictionOnly?(frictionBottom+frictionTop)/2:washerOnly?(washerBottom+washerTop)/2:sleeveOnly?(sleeveLow+sleeveHigh)/2:16.5+linerGap/2;
    const base=springOnly?.023:washerOnly?.079:wormOnly?.052:(pinionOnly||bushingOnly||sleeveOnly)?.037:.016;
-   const fit=isAssembly?Math.min(1,100/(sleeveHigh+sleeveOffset-Math.min(springBottom,assemblyBottom+discOffset-washer2Gap)+12*coreSpread)):pinionOnly?35/(35+linerGap):1;
+   const fit=isAssembly?Math.min(1,100/(100+Math.abs(springInfo.slide)*1.1),100/(sleeveHigh+sleeveOffset-Math.min(springBottom,assemblyBottom+discOffset-washer2Gap)+12*coreSpread)):pinionOnly?35/(35+linerGap):1;
    gl.uniform1f(uniforms.aspect,w/h);gl.uniform1f(uniforms.scale,base*fit*zoom*Math.min(1,w/h));
    const draw=(m,dy,angle=0)=>{gl.uniform1f(uniforms.partAngle,angle);gl.uniform3f(uniforms.offset,0,dy-center,0);gl.bindBuffer(gl.ARRAY_BUFFER,m.b);for(const [a,i] of [[p,0],[n,12],[c,24]]){gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,3,gl.FLOAT,false,36,i)}gl.drawArrays(gl.TRIANGLES,0,m.count)};
    if(isAssembly||plateOnly)for(const m of pm)draw(m,discOffset);
