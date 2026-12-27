@@ -352,12 +352,12 @@ const noseSteel=[.57,.59,.61],noseBronze=[.54,.34,.17];
 // Only the two raised castellations extend from the sleeve end. The
 // continuous cylindrical collar stops at the shoulder, leaving two open
 // sectors between the teeth, as in the original pinion photograph.
-const noseTop=gearSeat,noseBottom=noseTop-2.10-gearScale,noseBore=7.94,noseOuter=a=>keyedRadius(a,8.16,10.25,4.97);
+const noseTop=gearSeat,noseBottom=noseTop-2.10-gearScale,noseBore=7.94,noseOuter=a=>keyedRadius(a,8.16,13.8*gearScale,4.97);
 const keySpan=Math.asin(4.97/8.16);
 for(const centre of keys){
  const a0=centre-keySpan,a1=centre+keySpan;
  const angles=Array.from({length:81},(_,i)=>a0+(a1-a0)*i/80);
- for(const sign of [-1,1])angles.push(centre+sign*Math.asin(4.97/10.25));
+ for(const sign of [-1,1])angles.push(centre+sign*Math.asin(4.97/(13.8*gearScale)));
  angles.sort((a,b)=>a-b);
  for(let j=0;j<angles.length-1;j++){
   const a=angles[j],b=angles[j+1],ra=noseOuter(a),rb=noseOuter(b);
