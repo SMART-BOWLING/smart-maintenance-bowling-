@@ -1133,7 +1133,7 @@ function frontPlate(contours,lo,hi,map,normal,col=frontCast,bev=.65,seam=null){
    for(let i=0;i<P.length;i++){const j=(i+1)%P.length,v=(p,t)=>[p[0],t,p[1]],a=v(A[i],y),c=v(A[j],y),d=v(D[j],Y),e=v(D[i],Y),n=unit(cross(sub(e,a),sub(c,a))).map(t=>t*sign);if(h===0&&isSeam(P[i])&&isSeam(P[j]))continue;quad(b,a,c,d,e,col,n)}
   }
  }
- frontMapMesh(b,map,normal);frontLocal.push(...b);
+ frontMapMesh(b,map,normal);for(const v of b)frontLocal.push(v);
 }
 function frontCylinder(b,r,R,y,Y,col,inner=false){const sg=inner?-1:1,slope=(r-R)/(Y-y||1);for(let j=0;j<64;j++){const a=j*TAU/64,c=(j+1)*TAU/64,n=unit([Math.cos(a)*sg,slope*sg,Math.sin(a)*sg]),N=unit([Math.cos(c)*sg,slope*sg,Math.sin(c)*sg]);quad(b,pos(r,a,y),pos(r,c,y),pos(R,c,Y),pos(R,a,Y),col,n,N,N,n)}}
 function frontAnnulus(b,ro,ri,y,col,top){for(let j=0;j<64;j++){const a=j*TAU/64,c=(j+1)*TAU/64;quad(b,pos(ri,a,y),pos(ro,a,y),pos(ro,c,y),pos(ri,c,y),col,[0,top?1:-1,0])}}
@@ -1343,24 +1343,47 @@ function tightLink(side){
  frontRing(tS,tV,ringU-.9,ringU+.9,6.35,tightSpacerR+.13,frontDark,.10);
 }
 takeTight('tightlink',()=>tightLink(-1));takeTight('tightlink2',()=>tightLink(1));
-// Stamped tracking bracket 070-006-106. Its cheeks curve around the
-// end of the nylon roller and joggle outward at the connection to the
-// seven-notched scraper edge. The eyes remain coaxial with the tube.
+// 070-006-106: formed sheet-metal tracking bracket. The user's zinc
+// finish photograph, the black OEM image, the Dynamic catalogue and the
+// OEM assembly drawing all show a short 90-degree return, a distinct
+// transverse joggle, and round coaxial eyes. Seven shallow U-notches.
+// The bridge and cheeks are joined by actual cylindrical sheet bends.
 takeTight('tightbracket',()=>{
- const eyeU=28.9,edgeU=31.0,edgeV=tV-14.1,tip=tS+10.1,base=tS+21.6;
+ const eyeU=28.9,edgeU=32.45,edgeV=tV-14.1,bendR=2.45,half=.80,
+  tip=tS+10.1,base=tS+21.6,join=edgeV+bendR,metal=[.69,.71,.73],ringR=8.55;
  for(const side of [-1,1]){
   const u=uc+side*eyeU,out=uc+side*edgeU;
-  const profile=foldProfile([[-9,u],[6.2,u],[10.5,u],[13.9,out],[24,out]],.9);
-  // The curved shoulder is tangent to the eye, and the outer curved
-  // wing reaches the rounded end of the scraper instead of a square tab.
-  const outer=roundContour([[-8,-3],[-8,3.3],[-4.4,7.5],[2,8.3],[6.3,5.5],[8.7,1.5],[11,-.7],[14,-3],[17.6,-6.3],[19.9,-10],[21.6,-14.1],[18.2,-14.1],[12.6,-14.1],[10.1,-14.1],[8.1,-10.4],[5.4,-8.0],[1.0,-8.2],[-4,-7]],1.1);
-  // Add detailed vertices at every fold to both edges, ensuring the
-  // planar triangulation retains the sheet's three-dimensional bend.
-  const dense=[];for(let i=0;i<outer.length;i++){const a=outer[i],b=outer[(i+1)%outer.length];dense.push(a);const xs=profile.map(p=>p[0]).filter(x=>x>Math.min(a[0],b[0])+.01&&x<Math.max(a[0],b[0])-.01).sort((x,y)=>a[0]<b[0]?x-y:y-x);for(const x of xs)dense.push([x,a[1]+(b[1]-a[1])*(x-a[0])/(b[0]-a[0])])}
-  foldedTightPlate([dense,castCircle(0,0,tightTubeR+.13,64)],profile,[1,0],[0,1],[tS,tV],.8);
+  // Eye flat, rapid joggle, then a short planar cheek. The eye
+  // position and hole are untouched, exactly on the idler's axis.
+  const profile=foldProfile([[-9.1,u],[8.65,u],[10.05,out],[23.5,out]],.45);
+  // Side view of the real stamped blank: circular eye and wide
+  // shallow curved shoulder joining the full width of the bridge.
+  const raw=[];
+  const aa=-.04,bb=TAU-1.42;
+  for(let j=0;j<=64;j++){const a=aa+(bb-aa)*j/64;raw.push([ringR*Math.cos(a),ringR*Math.sin(a)])}
+  raw.push([3.0,-8.7],[5.2,-9.0],[8.7,-10.2],[10.1,join-tV],[21.6,join-tV],[21.0,-8.2],[19.0,-5.4],[15.7,-2.5],[11.4,-.65],[9.4,-.20]);
+  const outer=raw;
+  const dense=[];
+  for(let i=0;i<outer.length;i++){
+   const a=outer[i],b=outer[(i+1)%outer.length];dense.push(a);
+   const xs=profile.map(p=>p[0]).filter(x=>x>Math.min(a[0],b[0])+.01&&x<Math.max(a[0],b[0])-.01).sort((x,y)=>a[0]<b[0]?x-y:y-x);
+   for(const x of xs)dense.push([x,a[1]+(b[1]-a[1])*(x-a[0])/(b[0]-a[0])]);
+  }
+  foldedTightPlate([dense,castCircle(0,0,tightTubeR+.13,64)],profile,[1,0],[0,1],[tS,tV],half,metal);
+  // Continuous rounded 90-degree bend between cheek and bridge.
+  // One quarter annulus of constant sheet thickness along the full lip.
+  const N=22,centerU=uc+side*(edgeU-bendR),centerV=edgeV+bendR;
+  const posB=(r,a,s)=>[centerU+side*r*Math.cos(a),s,centerV+r*Math.sin(a)],normal=(a,k)=>[side*Math.cos(a)*k,0,Math.sin(a)*k];
+  for(let j=0;j<N;j++){
+   const a=-PI/2*j/N,b=-PI/2*(j+1)/N;
+   for(const sign of [-1,1]){
+    const r=bendR+sign*half,na=normal(a,sign),nb=normal(b,sign);
+    quad(frontLocal,posB(r,a,tip),posB(r,a,base),posB(r,b,base),posB(r,b,tip),metal,na,na,nb,nb);
+   }
+   for(const [s,sign] of [[tip,-1],[base,1]])quad(frontLocal,posB(bendR-half,a,s),posB(bendR+half,a,s),posB(bendR+half,b,s),posB(bendR-half,b,s),metal,[0,sign,0]);
+  }
  }
- // Seven smooth U-shaped relief notches, as on the OEM photo.
- const lo=uc-edgeU+.04,hi=uc+edgeU-.04,r=1.22,notchDepth=1.35,P=[[lo,base],[hi,base],[hi,tip]];
+ const lo=uc-(edgeU-bendR),hi=uc+(edgeU-bendR),r=1.22,notchDepth=1.35,P=[[lo,base],[hi,base],[hi,tip]];
  const step=(hi-lo-8)/7;
  for(let j=0;j<7;j++){
   const x=hi-4-step*(j+.5);P.push([x+r,tip],[x+r,tip+.32]);
@@ -1368,7 +1391,7 @@ takeTight('tightbracket',()=>{
   P.push([x-r,tip+.32],[x-r,tip])
  }
  P.push([lo,tip]);
- frontPlate([P.filter((p,i)=>!i||dist2(p,P[i-1])>.025)],edgeV-.35,edgeV+1.25,p=>[p[0],p[2],p[1]],n=>[n[0],n[2],n[1]],frontDark,.16);
+ frontPlate([P.filter((p,i)=>!i||dist2(p,P[i-1])>.025)],edgeV-half,edgeV+half,p=>[p[0],p[2],p[1]],n=>[n[0],n[2],n[1]],metal,.12);
 });
 
 // Fixed casting's two lower ears, and its distinct mounting axle.
@@ -1467,7 +1490,7 @@ function mount(root,options={}){
  const validMode=m=>m==='selection'&&selectedSet.size?'selection':modelOptions.some(x=>x.id===m)?m:'assembly';
  let mode=validMode(options.selection),spread=0,zoom=1,activeView='iso',disposed=false,panMode=false;
  const tightPerspective=()=>mode==='tightener'||tightIds.includes(mode)||mode==='selection'&&[...selectedSet].every(id=>id==='tightener'||tightIds.includes(id));
- const castingPerspective=()=>{const link=mode==='tightlink',d=unit(link?[.17,.985,.85]:[-.70,-.68,tightPerspective()?.50:.23]);let r=unit(cross([0,0,1],d)),u=unit(cross(d,r));if(link){const old=r;r=u.map(x=>-x);u=old}return [r[0],u[0],d[0],r[1],u[1],d[1],r[2],u[2],d[2]]};
+ const castingPerspective=()=>{const link=mode==='tightlink',d=unit(link?[.17,.985,.85]:[-.70,-.68,tightPerspective()?.50:.23]);let r=unit(cross([0,0,1],d)),u=unit(cross(d,r));if(link){const old=r;r=u.map(x=>-x);u=old}if(mode==='tightbracket'){r=r.map(x=>-x);u=u.map(x=>-x)}return [r[0],u[0],d[0],r[1],u[1],d[1],r[2],u[2],d[2]]};
  const usesCasting=()=>mode==='casting'||mode==='tube'||mode==='frontsupport'||mode==='tightener'||tightIds.includes(mode)||mode==='selection'&&(selectedSet.has('casting')||selectedSet.has('tube')||selectedSet.has('frontsupport')||selectedSet.has('tightener')||tightIds.some(id=>selectedSet.has(id)));
  let orientation=usesCasting()?castingPerspective():matMul(axisRot([0,0,1],(mode==='assembly'||mode==='selection'||mode==='shaft')?PI/2:0),rotation(-.35,.83));
  let focus=null,renderFocus=[0,0,0],cameraBaseScale=.016;
