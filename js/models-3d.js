@@ -1349,19 +1349,24 @@ takeTight('tightlink',()=>tightLink(-1));takeTight('tightlink2',()=>tightLink(1)
 // transverse joggle, and round coaxial eyes. Seven shallow U-notches.
 // The bridge and cheeks are joined by actual cylindrical sheet bends.
 takeTight('tightbracket',()=>{
- const eyeU=28.9,edgeU=32.45,edgeV=tV-14.1,bendR=2.45,half=.80,
-  tip=tS+10.1,base=tS+21.6,join=edgeV+bendR,metal=[.69,.71,.73],ringR=8.55;
+ // The tube-end face is flush with the outer eye face. The roller
+ // bearings remain just inside both eyes, and the inner spacer
+ // continues through the links outside the bracket.
+ const half=.75,eyeU=tightTubeHalf-half,edgeU=32.65,edgeV=tV-15.95,bendR=2.4,
+  tip=tS+10.5,base=tS+20.25,join=edgeV+bendR,metal=[.69,.71,.73],ringR=8.55;
  for(const side of [-1,1]){
   const u=uc+side*eyeU,out=uc+side*edgeU;
   // Eye flat, rapid joggle, then a short planar cheek. The eye
   // position and hole are untouched, exactly on the idler's axis.
-  const profile=foldProfile([[-9.1,u],[8.65,u],[10.05,out],[23.5,out]],.45);
-  // Side view of the real stamped blank: circular eye and wide
-  // shallow curved shoulder joining the full width of the bridge.
+  const profile=foldProfile([[-9.1,u],[8.65,u],[9.75,out],[23.5,out]],.47);
+  // The original is a curved, nearly constant-width return, not
+  // a triangular gusset. A rounded elbow continues the vertical
+  // cheek, followed by a short, steep stamped offset to the eye.
   const raw=[];
-  const aa=-.04,bb=TAU-1.42;
-  for(let j=0;j<=64;j++){const a=aa+(bb-aa)*j/64;raw.push([ringR*Math.cos(a),ringR*Math.sin(a)])}
-  raw.push([3.0,-8.7],[5.2,-9.0],[8.7,-10.2],[10.1,join-tV],[21.6,join-tV],[21.0,-8.2],[19.0,-5.4],[15.7,-2.5],[11.4,-.65],[9.4,-.20]);
+  const aa=.32,bb=TAU-1.10;
+  for(let j=0;j<=80;j++){const a=aa+(bb-aa)*j/80;raw.push([ringR*Math.cos(a),ringR*Math.sin(a)])}
+  raw.push([5.6,-7.7],[7.1,-8.0],[8.5,-8.75],[9.55,-9.85],[10.2,-11.2],[10.5,-12.35],[10.5,join-tV],[20.25,join-tV],
+   [20.25,-11.5],[20.0,-9.2],[19.3,-7.2],[18.15,-5.4],[16.5,-3.82],[14.5,-2.4],[12.4,-.93],[10.45,.55],[9.15,1.65]);
   const outer=raw;
   const dense=[];
   for(let i=0;i<outer.length;i++){
@@ -1490,7 +1495,7 @@ function mount(root,options={}){
  const validMode=m=>m==='selection'&&selectedSet.size?'selection':modelOptions.some(x=>x.id===m)?m:'assembly';
  let mode=validMode(options.selection),spread=0,zoom=1,activeView='iso',disposed=false,panMode=false;
  const tightPerspective=()=>mode==='tightener'||tightIds.includes(mode)||mode==='selection'&&[...selectedSet].every(id=>id==='tightener'||tightIds.includes(id));
- const castingPerspective=()=>{const link=mode==='tightlink',d=unit(link?[.17,.985,.85]:[-.70,-.68,tightPerspective()?.50:.23]);let r=unit(cross([0,0,1],d)),u=unit(cross(d,r));if(link){const old=r;r=u.map(x=>-x);u=old}if(mode==='tightbracket'){r=r.map(x=>-x);u=u.map(x=>-x)}return [r[0],u[0],d[0],r[1],u[1],d[1],r[2],u[2],d[2]]};
+ const castingPerspective=()=>{const link=mode==='tightlink',d=unit(link?[.17,.985,.85]:mode==='tightbracket'?[-.882,.472,1.35]:[-.70,-.68,tightPerspective()?.50:.23]);let r=unit(cross([0,0,1],d)),u=unit(cross(d,r));if(link){const old=r;r=u.map(x=>-x);u=old}if(mode==='tightbracket'){const a=12*PI/180,R=r.map(x=>-x),U=u.map(x=>-x);r=R.map((x,i)=>x*Math.cos(a)+U[i]*Math.sin(a));u=U.map((x,i)=>x*Math.cos(a)-R[i]*Math.sin(a))}return [r[0],u[0],d[0],r[1],u[1],d[1],r[2],u[2],d[2]]};
  const usesCasting=()=>mode==='casting'||mode==='tube'||mode==='frontsupport'||mode==='tightener'||tightIds.includes(mode)||mode==='selection'&&(selectedSet.has('casting')||selectedSet.has('tube')||selectedSet.has('frontsupport')||selectedSet.has('tightener')||tightIds.some(id=>selectedSet.has(id)));
  let orientation=usesCasting()?castingPerspective():matMul(axisRot([0,0,1],(mode==='assembly'||mode==='selection'||mode==='shaft')?PI/2:0),rotation(-.35,.83));
  let focus=null,renderFocus=[0,0,0],cameraBaseScale=.016;
