@@ -1307,15 +1307,22 @@ function foldedTightPlate(contours,profile,A,N,origin,half,col=frontDark){
 }
 const tightLinkProfiles=[];
 function tightLink(side){
- const ringU=uc+side*30.8,pivotU=uc+side*26.1,
+ const ringU=uc+side*30.8,pivotU=ringU,
   D=[pS-tS,pV-tV],L=Math.hypot(...D),A=[D[0]/L,D[1]/L],N=[-A[1],A[0]],points=[];
  // Confirmed in the owner's close-up, the OEM image, Bowl-Easy and
  // Dynamic/Bowling Vision catalogue, plus the MWM 103 x 26 x 13 mm
  // reproduction. The circular eye is wider than the old model.
- // The first joggle is sharp and short; the remainder is a much
- // shallower two-plane bend, not the exaggerated corrugated shape.
+ // The side view explicitly follows the owner’s drawn five-section
+ // outline: coplanar ends and one raised hill.
  const bigR=26*gearScale/2,tipR=4.35,tipHole=2.55;
- const profile=foldProfile([[-bigR-1,ringU],[10.2,ringU],[12.8,ringU+side*3.25],[18.0,ringU+side*3.25],[36,ringU+side*.80],[L-7.4,pivotU],[L+tipR+1,pivotU]],.78);
+ // Owner's corrected side profile: both mounting eyes share one
+ // plane; a sharp rise, a short flat top, then a continuous smooth
+ // descent to the same baseline. Never dip below it or rise again.
+ const rise=7.65,topStart=11.65,topEnd=23.0,land=L-11.0;
+ const knots=[[-bigR-1,ringU],[9.35,ringU],[topStart,ringU+side*rise],[topEnd,ringU+side*rise]];
+ for(let k=1;k<9;k++){const t=k/9;knots.push([topEnd+(land-topEnd)*t,ringU+side*rise*Math.pow(1-t,1.20)])}
+ knots.push([land,ringU],[L+tipR+1,ringU]);
+ const profile=foldProfile(knots,.75);
  tightLinkProfiles.push({side,L,profile,ringU,pivotU,bigR,tipR,tipHole});
  const cuts=profile.map(p=>p[0]).filter(x=>x>9.0&&x<L-tipR);
  const width=w=>w<L-16?3.95-(w-9)*.012:3.55;
@@ -1365,11 +1372,11 @@ takeTight('tightbracket',()=>{
 // This is NOT duplicated in the circled 070-006-160 subassembly.
 for(const side of [-1,1]){
  const lug=roundContour([[pS-1,-8],[pS+12,-8],[pS+5,pV-6],[pS-5,pV-6],[pS-8,pV]],2);
- frontPlate([lug,castCircle(pS,pV,2.9,36)],side>0?8:-15,side>0?15:-8,p=>[p[1],p[0],p[2]],n=>[n[1],n[0],n[2]],frontCast,.5);
+ frontPlate([lug,castCircle(pS,pV,2.9,36)],side>0?8:-11.9,side>0?15:-5.0,p=>[p[1],p[0],p[2]],n=>[n[1],n[0],n[2]],frontCast,.5);
 }
-frontRing(pS,pV,uc-30.5,uc+30.5,tightBoltR,0,frontSteel,.2);
-frontRing(pS,pV,15,uc+25,4.85,2.85,frontRace,.4);frontRing(pS,pV,-8,8,4.85,2.85,frontSteel,.3);
-frontHex(pS,pV,uc-32,uc-28.5,4.15,frontSteel);frontHex(pS,pV,uc+28.5,uc+32,4.15,frontSteel);
+frontRing(pS,pV,uc-34.3,uc+34.3,tightBoltR,0,frontSteel,.2);
+frontRing(pS,pV,15,uc+29.8,4.85,2.85,frontRace,.4);frontRing(pS,pV,-5,8,4.85,2.85,frontSteel,.3);
+frontHex(pS,pV,uc-35.2,uc-31.8,4.15,frontSteel);frontHex(pS,pV,uc+31.8,uc+35.2,4.15,frontSteel);
 // Translate independent meshes into the same world frame as the front
 // casting, preserving their registered holes. The selected link alone
 // uses only one instance; full assembly uses the mirrored pair.
