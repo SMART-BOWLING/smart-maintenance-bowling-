@@ -388,8 +388,8 @@ annulus(driveSleeve,sleeveR-sleeveBevel,sleeveBore+sleeveBevel,sleeveLow,sleeveE
 annulus(driveSleeve,sleeveR-sleeveBevel,sleeveBore+sleeveBevel,sleeveHigh,sleeveEnd,true);
 /* 070-006-126 friction disc (catalog item 5 on XLi EDGE manual p. 6-3).
    A plain dark friction annulus, seated on the back of the clutch plate.
-   Photo gives approximately 0.78 inner/outer diameter; thickness estimated. */
-const frictionDisc=[],frictionR=47.9,frictionBore=37.5,frictionTop=-.02,frictionBottom=-2.35,frictionBevel=.13;
+   Photo gives approximately 0.78 inner/outer diameter; thickness 4 mm measured by the owner. */
+const frictionDisc=[],frictionR=47.9,frictionBore=37.5,frictionTop=-.02,frictionBottom=frictionTop-4*gearScale,frictionBevel=.13;
 const frictionColour=[.275,.285,.29],frictionEdge=[.22,.23,.24];
 cylinder(frictionDisc,frictionR-frictionBevel,frictionR,frictionBottom,frictionBottom+frictionBevel,frictionEdge);
 cylinder(frictionDisc,frictionR,frictionR,frictionBottom+frictionBevel,frictionTop-frictionBevel,frictionEdge);
@@ -399,6 +399,20 @@ cylinder(frictionDisc,frictionBore,frictionBore,frictionBottom+frictionBevel,fri
 cylinder(frictionDisc,frictionBore,frictionBore+frictionBevel,frictionTop-frictionBevel,frictionTop,frictionEdge,true);
 annulus(frictionDisc,frictionR-frictionBevel,frictionBore+frictionBevel,frictionTop,frictionColour,true);
 annulus(frictionDisc,frictionR-frictionBevel,frictionBore+frictionBevel,frictionBottom,frictionColour,false);
+/* 070-006-121: original flat clutch washer, black oxide.
+   Manufacturer lists 0.64 in ID x 1.06 in OD x 0.05 in thick.
+   First washer (item 8) is on rear of clutch plate. The second instance
+   belongs beyond the adjusting worm, and will be added with those parts. */
+const clutchWasher=[],washerR=1.06*25.4*gearScale/2,washerBore=.64*25.4*gearScale/2,washerTop=noseBottom-.02,washerBottom=washerTop-.05*25.4*gearScale,washerBevel=.07;
+const washerMetal=[.23,.245,.26],washerEdge=[.29,.30,.31];
+cylinder(clutchWasher,washerR-washerBevel,washerR,washerBottom,washerBottom+washerBevel,washerEdge);
+cylinder(clutchWasher,washerR,washerR,washerBottom+washerBevel,washerTop-washerBevel,washerMetal);
+cylinder(clutchWasher,washerR,washerR-washerBevel,washerTop-washerBevel,washerTop,washerEdge);
+cylinder(clutchWasher,washerBore+washerBevel,washerBore,washerBottom,washerBottom+washerBevel,washerEdge,true);
+cylinder(clutchWasher,washerBore,washerBore,washerBottom+washerBevel,washerTop-washerBevel,washerMetal,true);
+cylinder(clutchWasher,washerBore,washerBore+washerBevel,washerTop-washerBevel,washerTop,washerEdge,true);
+annulus(clutchWasher,washerR-washerBevel,washerBore+washerBevel,washerTop,washerMetal,true);
+annulus(clutchWasher,washerR-washerBevel,washerBore+washerBevel,washerBottom,washerMetal,false);
 const vertexShader=`attribute vec3 p;attribute vec3 n;attribute vec3 c;uniform mat3 rot;uniform vec3 offset;uniform float aspect,scale;varying vec3 normal,color;void main(){vec3 v=rot*(p+offset);normal=rot*n;color=c;gl_Position=vec4(v.x*scale/aspect,v.y*scale,-v.z/180.,1.);}`;
 const fragmentShader=`precision mediump float;varying vec3 normal,color;void main(){vec3 n=normalize(normal);vec3 l=normalize(vec3(-.55,.8,.8));vec3 l2=normalize(vec3(.7,.18,.7));vec3 l3=normalize(vec3(.1,.9,-.65));float d=max(dot(n,l),0.);float f=max(dot(n,l2),0.);float r=max(dot(n,l3),0.);vec3 h=normalize(l+vec3(0.,0.,1.));vec3 h2=normalize(l2+vec3(0.,0.,1.));float spec=.33*pow(max(dot(n,h),0.),28.)+.16*pow(max(dot(n,h2),0.),12.);float fres=pow(1.-max(n.z,0.),3.);vec3 outc=color*(.43+.52*d+.19*f+.14*r)+vec3(spec+.055*fres);gl_FragColor=vec4(clamp(outc,0.,1.),1.);}`;
 function rotation(yaw,pitch){const c=Math.cos(yaw),s=Math.sin(yaw),a=Math.cos(pitch),b=Math.sin(pitch);return [c,b*s,-a*s,0,a,b,s,-b*c,a*c]}
@@ -409,7 +423,8 @@ const modelOptions=[
  {id:'pinion',label:'070-006-686'},
  {id:'bushing',label:'070-006-679'},
  {id:'sleeve',label:'070-006-676'},
- {id:'friction',label:'070-006-126'}
+ {id:'friction',label:'070-006-126'},
+ {id:'washer',label:'070-006-121'}
 ];
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const icon=(body)=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+body+'</svg>';
@@ -461,7 +476,7 @@ function mount(root,options={}){
  gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);
  const p=gl.getAttribLocation(program,'p'),n=gl.getAttribLocation(program,'n'),c=gl.getAttribLocation(program,'c'),loc=k=>gl.getUniformLocation(program,k);
  const mesh=data=>{const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW);return {b,count:data.length/9}};
- const pm=[mesh(plate),mesh(bracket),mesh(screws)],gm=[mesh(pinionSteel),mesh(pinionBronze),mesh(driveSleeve),mesh(frictionDisc)],uniforms={rot:loc('rot'),aspect:loc('aspect'),scale:loc('scale'),offset:loc('offset')};
+ const pm=[mesh(plate),mesh(bracket),mesh(screws)],gm=[mesh(pinionSteel),mesh(pinionBronze),mesh(driveSleeve),mesh(frictionDisc),mesh(clutchWasher)],uniforms={rot:loc('rot'),aspect:loc('aspect'),scale:loc('scale'),offset:loc('offset')};
  let frame=0;
  function render(){
   if(disposed||!root.isConnected||frame)return;
@@ -470,16 +485,16 @@ function mount(root,options={}){
    // Matte background; draw the parts in a single shared coordinate system.
    gl.viewport(0,0,w,h);gl.clearColor(.953,.959,.966,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);
    gl.uniformMatrix3fv(uniforms.rot,false,new Float32Array(rotation(yaw,pitch)));
-   const isAssembly=mode==='assembly',pinionOnly=mode==='pinion',bushingOnly=mode==='bushing',sleeveOnly=mode==='sleeve',frictionOnly=mode==='friction',plateOnly=mode==='plate';
-   // Separate all five components simultaneously along their common axis.
+   const isAssembly=mode==='assembly',pinionOnly=mode==='pinion',bushingOnly=mode==='bushing',sleeveOnly=mode==='sleeve',frictionOnly=mode==='friction',washerOnly=mode==='washer',plateOnly=mode==='plate';
+   // Separate all six components simultaneously along their common axis.
    // At full spread their free visual gaps are approximately the same.
    const discGap=isAssembly?36*spread:0;
    const linerGap=(isAssembly||pinionOnly)?54*spread:0;
    const sleeveGap=isAssembly?56*spread:0;
-   const frictionGap=isAssembly?27*spread:0;
-   const discOffset=-discGap/2,steelOffset=discGap/2,bronzeOffset=steelOffset+linerGap,sleeveOffset=bronzeOffset+sleeveGap,frictionOffset=discOffset-frictionGap;
-   const center=plateOnly?5:isAssembly?(sleeveHigh+sleeveOffset+frictionBottom+frictionOffset)/2:frictionOnly?(frictionBottom+frictionTop)/2:sleeveOnly?(sleeveLow+sleeveHigh)/2:16.5+linerGap/2;
-   const base=(pinionOnly||bushingOnly||sleeveOnly)?.037:.016;
+   const washerGap=isAssembly?27*spread:0,frictionGap=isAssembly?54*spread:0;
+   const discOffset=-discGap/2,steelOffset=discGap/2,bronzeOffset=steelOffset+linerGap,sleeveOffset=bronzeOffset+sleeveGap,frictionOffset=discOffset-frictionGap,washerOffset=discOffset-washerGap;
+   const center=plateOnly?5:isAssembly?(sleeveHigh+sleeveOffset+frictionBottom+frictionOffset)/2:frictionOnly?(frictionBottom+frictionTop)/2:washerOnly?(washerBottom+washerTop)/2:sleeveOnly?(sleeveLow+sleeveHigh)/2:16.5+linerGap/2;
+   const base=washerOnly?.079:(pinionOnly||bushingOnly||sleeveOnly)?.037:.016;
    const fit=isAssembly?Math.min(1,100/(sleeveHigh-frictionBottom+discGap+linerGap+sleeveGap+frictionGap+12*spread)):pinionOnly?35/(35+linerGap):1;
    gl.uniform1f(uniforms.aspect,w/h);gl.uniform1f(uniforms.scale,base*fit*zoom*Math.min(1,w/h));
    const draw=(m,dy)=>{gl.uniform3f(uniforms.offset,0,dy-center,0);gl.bindBuffer(gl.ARRAY_BUFFER,m.b);for(const [a,i] of [[p,0],[n,12],[c,24]]){gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,3,gl.FLOAT,false,36,i)}gl.drawArrays(gl.TRIANGLES,0,m.count)};
@@ -488,6 +503,7 @@ function mount(root,options={}){
    if(isAssembly||pinionOnly||bushingOnly)draw(gm[1],bronzeOffset);
    if(isAssembly||sleeveOnly)draw(gm[2],sleeveOffset);
    if(isAssembly||frictionOnly)draw(gm[3],frictionOffset);
+   if(isAssembly||washerOnly)draw(gm[4],washerOffset);
   });
  }
  const points=new Map();let lastDist=0;
