@@ -259,7 +259,7 @@ for(const angle of centers){
 // in the punched disc, with the bronze bore visible from behind.
 const sourcePinion=(()=>{
 /* Approximate visual reconstruction. All dimensions in mm. */
-const PI=Math.PI,TAU=2*PI,Z=18,H=44.45,HOLE_Y=30.6,HOLE_R=1.55;
+const PI=Math.PI,TAU=2*PI,Z=16,H=44.45,HOLE_Y=30.6,HOLE_R=1.55;
 const STEEL=[.57,.59,.61],BRONZE=[.54,.34,.17],STEEL_HOLE=[.31,.33,.35],BRONZE_HOLE=[.39,.23,.10];
 const steel=[],bronze=[];
 const sub=(a,b)=>a.map((v,i)=>v-b[i]),dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],unit=v=>{let m=Math.hypot(...v);return m?v.map(x=>x/m):[0,1,0]};
@@ -303,9 +303,11 @@ function holeWalls(buf,rOuter,rInner,col){
 const R=13.8,BR=11.14,BORE=9.55;
 const toothProfile=[[-.5,15.4],[-.34,15.4],[-.285,15.65],[-.245,16.3],[-.2,17.55],[-.16,19.05],[.16,19.05],[.2,17.55],[.245,16.3],[.285,15.65],[.34,15.4]];
 const edge=[];
-for(let k=0;k<Z;k++)for(const [f,r] of toothProfile)edge.push({a:(k+f)*TAU/Z,r});
-function gearRing(y,inset){return edge.map(e=>pos(e.r-inset,e.a,y))}
-const gearLayers=[gearRing(1.35,.35),gearRing(1.95,0),gearRing(15.35,0),gearRing(15.95,.35)];
+for(let k=0;k<Z;k++)for(const [f,r] of toothProfile)edge.push({a:(k+f)*TAU/Z,r,k});
+// The timing tooth has a shallow cut at the end facing the keyed nose.
+// The other fifteen teeth retain the normal tooth profile.
+function gearRing(y,inset,cut=0){return edge.map(e=>pos(e.r-inset-(e.k===0?cut*Math.max(0,(e.r-17.55)/(19.05-17.55)):0),e.a,y))}
+const gearLayers=[gearRing(1.35,.35),gearRing(1.95,0),gearRing(13.9,0),gearRing(15.35,0,1.2),gearRing(15.95,.35,1.2)];
 for(let j=0;j<gearLayers.length-1;j++)for(let i=0;i<edge.length;i++){
  const n=(i+1)%edge.length,a=gearLayers[j][i],b=gearLayers[j][n],c=gearLayers[j+1][n],d=gearLayers[j+1][i];
  let nn=unit(cross(sub(b,a),sub(d,a)));if(dot(nn,[a[0],0,a[2]])<0)nn=nn.map(x=>-x);quad(steel,a,b,c,d,STEEL,nn)
@@ -313,7 +315,7 @@ for(let j=0;j<gearLayers.length-1;j++)for(let i=0;i<edge.length;i++){
 for(let i=0;i<edge.length;i++){
  const n=(i+1)%edge.length,a=edge[i].a,b=n?edge[n].a:edge[0].a+TAU;
  quad(steel,pos(BR,a,1.35),gearLayers[0][i],gearLayers[0][n],pos(BR,b,1.35),STEEL,[0,-1,0]);
- quad(steel,pos(R,a,15.95),gearLayers[3][i],gearLayers[3][n],pos(R,b,15.95),STEEL,[0,1,0]);
+ quad(steel,pos(R,a,15.95),gearLayers.at(-1)[i],gearLayers.at(-1)[n],pos(R,b,15.95),STEEL,[0,1,0]);
 }
 cylWithHoles(steel,R,15.95,42.40,STEEL,false);holeWalls(steel,R,BR,STEEL_HOLE);
 // The final keyed nose is formed separately in the assembly coordinate
@@ -504,10 +506,25 @@ const wormA0=screwStart,wormA1=wormA0+screwTravel,wormPitch=screwPitch;
 const wormFlangeY=(a,r=wormR)=>wormBottom+.9+wormFlangeT+wormPitch*(a-wormA0)/(wormA1-wormA0);
 // The Dynamic catalogue's side photo shows two long parallel flats
 // and rounded ends, not a circular bore with four arbitrary notches.
-const wormFlat=4.72,wormFlatAngle=0;
-const wormHoleAt=a=>Math.min(wormBore,wormFlat/Math.max(Math.abs(Math.cos(a-wormFlatAngle)),1e-10));
+const wormFlat=4.72,wormFlatAngle=0,wormRelief=.56;
+const wormReliefAngle=Math.atan2(wormRelief,wormFlat);
+const wormIsRelief=a=>Math.abs(Math.tan(a-wormFlatAngle))<wormRelief/wormFlat;
+const wormHoleAt=a=>{
+ const ph=a-wormFlatAngle,c=Math.abs(Math.cos(ph)),sn=Math.sin(ph),base=Math.min(wormBore,wormFlat/Math.max(c,1e-10));
+ // The original training animation shows an axial rounded relief in
+ // the middle of each flat. It is a small recess, not a third flat.
+ if(wormIsRelief(a))return Math.min(wormBore,wormFlat*c+Math.sqrt(Math.max(0,wormRelief**2-wormFlat**2*sn**2)));
+ return base;
+};
+function wormHoleNormal(a,mid){
+ if(wormIsRelief(mid)){
+  const side=Math.cos(mid-wormFlatAngle)>0?1:-1,r=wormHoleAt(a);
+  return unit([side*wormFlat*Math.cos(wormFlatAngle)-r*Math.cos(a),0,side*wormFlat*Math.sin(wormFlatAngle)-r*Math.sin(a)]);
+ }
+ return Math.abs(Math.cos(mid-wormFlatAngle))>wormFlat/wormBore?rad(wormFlatAngle,Math.cos(mid-wormFlatAngle)>0?-1:1):rad(a,-1);
+}
 const whAngles=[...Array.from({length:257},(_,i)=>i*TAU/256)];
-for(const a of [wormFlatAngle,wormFlatAngle+PI])for(const b of [-1,1])whAngles.push((a+b*Math.acos(wormFlat/wormBore)+TAU)%TAU);
+for(const a of [wormFlatAngle,wormFlatAngle+PI])for(const b of [-1,1]){whAngles.push((a+b*Math.acos(wormFlat/wormBore)+TAU)%TAU);whAngles.push((a+b*wormReliefAngle+TAU)%TAU);}
 whAngles.sort((a,b)=>a-b);
 const whA=whAngles.filter((a,i,v)=>!i||a-v[i-1]>1e-8);
 // Continuous hollow molded hub with a double-D inner bore.
@@ -516,7 +533,7 @@ cylinder(worm,wormHub,wormHub,wormBottom+.23,wormTop-.23,wormColour);
 cylinder(worm,wormHub,wormHub-.23,wormTop-.23,wormTop,wormEdge);
 for(let j=0;j<whA.length-1;j++){
  const a=whA[j],b=whA[j+1],ra=wormHoleAt(a),rb=wormHoleAt(b);
- const mid=(a+b)/2,flat=Math.abs(Math.cos(mid-wormFlatAngle))>wormFlat/wormBore,flatN=rad(wormFlatAngle,Math.cos(mid-wormFlatAngle)>0?-1:1),na=flat?flatN:rad(a,-1),nb=flat?flatN:rad(b,-1);
+ const mid=(a+b)/2,na=wormHoleNormal(a,mid),nb=wormHoleNormal(b,mid);
  quad(worm,pos(ra,a,wormBottom),pos(rb,b,wormBottom),pos(rb,b,wormTop),pos(ra,a,wormTop),wormEdge,na,nb,nb,na);
  for(const y of [wormTop,wormBottom])quad(worm,pos(ra,a,y),pos(wormHub-.23,a,y),pos(wormHub-.23,b,y),pos(rb,b,y),wormFace,[0,y===wormTop?1:-1,0])
 }
