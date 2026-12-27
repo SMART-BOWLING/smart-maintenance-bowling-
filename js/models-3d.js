@@ -1273,44 +1273,88 @@ takeTight('tightnut',()=>{
  for(let i=0;i<N;i++){const t=i/N,T=(i+1)/N,y=tnStart+.22+t*(tnEnd-tnStart-.45),Y=tnStart+.22+T*(tnEnd-tnStart-.45),a=(y-tnStart)/tightPitch*TAU,A=(Y-tnStart)/tightPitch*TAU,p=(y,t,k)=>pos(k===1?root:ri,t,y+(k-1)*tightPitch*.32);for(let k=0;k<2;k++)quad(b,p(y,a,k),p(Y,A,k),p(Y,A,k+1),p(y,a,k+1),tbMetal)}
  tightAxial(b);
 });
-// Continuous thin stamped link 070-006-109, with a large circular
-// roller eye, a narrow shank and small pivot eye. The real link has a
-// dog-leg bend near the broad eye; both holes go through the steel.
+// A stamped link is a folded sheet, not a flat extruded silhouette.
+// The OEM drawing 070-006-160 shows the three changes of plane on
+// each arm. Photo 070-006-109 also shows the raised circular eye
+// and two distinct crease lines along the web. Retain both bore centers
+// and reproduce the stepped transverse profile with small bend radii.
+function foldProfile(knots,r=1.1){
+ const out=[knots[0]];
+ for(let i=1;i<knots.length-1;i++){
+  const P=knots[i],A=knots[i-1],B=knots[i+1],d=Math.min(r,(P[0]-A[0])*.38,(B[0]-P[0])*.38),
+   a=[P[0]-d,P[1]-(P[1]-A[1])*d/(P[0]-A[0])],
+   b=[P[0]+d,P[1]+(B[1]-P[1])*d/(B[0]-P[0])];
+  for(let j=0;j<=5;j++){const t=j/5,v=1-t;out.push([v*v*a[0]+2*t*v*P[0]+t*t*b[0],v*v*a[1]+2*t*v*P[1]+t*t*b[1]])}
+ }
+ out.push(knots[knots.length-1]);return out;
+}
+function foldAt(profile,w){
+ let i=0;while(i<profile.length-2&&w>profile[i+1][0])i++;
+ const [a,b]=[profile[i],profile[i+1]],d=(b[1]-a[1])/(b[0]-a[0]);
+ return [a[1]+d*(w-a[0]),d];
+}
+function foldedTightPlate(contours,profile,A,N,origin,half,col=frontDark){
+ const at=frontLocal.length;
+ frontPlate(contours,-half,half,p=>p,n=>n,col,.16);
+ const b=frontLocal.splice(at);
+ for(let i=0;i<b.length;i+=9){
+  const w=b[i],z=b[i+2],[u,d]=foldAt(profile,w),den=Math.hypot(1,d),th=b[i+1],W=w-th*d/den;
+  const p=[u+th/den,origin[0]+A[0]*W+N[0]*z,origin[1]+A[1]*W+N[1]*z],
+   nw=b[i+3],ny=b[i+4],nz=b[i+5],n=unit([ny,A[0]*(nw-d*ny)+N[0]*nz,A[1]*(nw-d*ny)+N[1]*nz]);
+  b[i]=p[0];b[i+1]=p[1];b[i+2]=p[2];b[i+3]=n[0];b[i+4]=n[1];b[i+5]=n[2];
+ }
+ for(const x of b)frontLocal.push(x);
+}
+const tightLinkProfiles=[];
 function tightLink(side){
  const ringU=uc+side*30.8,pivotU=uc+side*26.1,
-  D=[pS-tS,pV-tV],L=Math.hypot(...D),A=[D[0]/L,D[1]/L],N=[-A[1],A[0]],map2=(q)=>[tS+q[0]*A[0]+q[1]*N[0],tV+q[0]*A[1]+q[1]*N[1]],
-  points=[];
- // Build the large circular eye and small tip as a single outline.
- for(let j=0;j<=44;j++){const a=.48+(TAU-.96)*j/44;points.push([8.1*Math.cos(a),8.1*Math.sin(a)])}
- points.push([13.5,-3.75],[22,-3.65],[L-6,-3.65]);
- for(let j=0;j<=28;j++){const a=-PI/2+PI*j/28;points.push([L+4.6*Math.cos(a),4.6*Math.sin(a)])}
- points.push([L-6,3.65],[22,3.65],[13.5,3.75]);
- const outline=points.map(map2),holes=[castCircle(tS,tV,tightSpacerR+.13,48),castCircle(pS,pV,2.9,40)];
- // The plate lies in one plane at the roller eye, jogs inward into
- // the narrow arm then returns parallel at the other eye.
- const off=(s,v)=>{const k=(s-tS)*A[0]+(v-tV)*A[1];return ringU+(pivotU-ringU)*Math.max(0,Math.min(1,(k-10)/11))};
- const old=frontLocal.length;
- frontPlate([outline,...holes],-.92,.92,p=>[p[1]+off(p[0],p[2]),p[0],p[2]],n=>[n[1],n[0],n[2]],frontDark,.17);
- // Large eye's circular stamped shoulder.
- frontRing(tS,tV,ringU-.96,ringU+.96,7.55,tightSpacerR+.13,frontDark,.12);
+  D=[pS-tS,pV-tV],L=Math.hypot(...D),A=[D[0]/L,D[1]/L],N=[-A[1],A[0]],points=[];
+ // Large eye stays square to the roller axis. A short joggle moves
+ // outward; the short flat shoulder and the angled main leg follow,
+ // then the small eye finishes in its own parallel plane.
+ const profile=foldProfile([[-9,ringU],[8.1,ringU],[10.2,ringU+side*1.6],[14.8,ringU+side*7.3],[23.5,ringU+side*7.3],[27,ringU+side*6.2],[L-13,pivotU],[L+5,pivotU]],1.25);
+ tightLinkProfiles.push({side,L,profile,ringU,pivotU});
+ const cuts=profile.map(p=>p[0]).filter(x=>x>8.0&&x<L-4.6);
+ const width=w=>w<L-13?3.85-(w-8)*.009:3.55;
+ // Whole blank has one large and one small real through-hole.
+ for(let j=0;j<=48;j++){const a=.49+(TAU-.98)*j/48;points.push([8.1*Math.cos(a),8.1*Math.sin(a)])}
+ points.push([8,-3.85],...cuts.map(x=>[x,-width(x)]),[L-4.6,-3.55]);
+ for(let j=0;j<=32;j++){const a=-PI/2+PI*j/32;points.push([L+4.6*Math.cos(a),4.6*Math.sin(a)])}
+ points.push([L-4.6,3.55],...cuts.slice().reverse().map(x=>[x,width(x)]),[8,3.85]);
+ const contour=points.filter((p,i)=>!i||dist2(p,points[i-1])>.025);
+ foldedTightPlate([contour,castCircle(0,0,tightSpacerR+.13,64),castCircle(L,0,2.9,48)],profile,A,N,[tS,tV],.86);
+ // Shallow embossed ring seen on the original pressed steel eye.
+ frontRing(tS,tV,ringU-.91,ringU+.91,6.35,tightSpacerR+.13,frontDark,.13);
 }
 takeTight('tightlink',()=>tightLink(-1));takeTight('tightlink2',()=>tightLink(1));
-// 070-006-106: one stamped tracking bracket. Both large mounting
-// eyes encircle the bronze-lined tube. Bent sides join the full-width
-// straight scraper strip, whose inside edge has shallow rounded notches.
+// Stamped tracking bracket 070-006-106. Its cheeks curve around the
+// end of the nylon roller and joggle outward at the connection to the
+// seven-notched scraper edge. The eyes remain coaxial with the tube.
 takeTight('tightbracket',()=>{
- const eyeU=28.9,edgeS=tS+20,edgeV=tV-14.7;
+ const eyeU=28.9,edgeU=31.0,edgeV=tV-14.1,tip=tS+10.1,base=tS+21.6;
  for(const side of [-1,1]){
-  const u=uc+side*eyeU;
-  const outer=roundContour([[tS-8,tV-3],[tS-8,tV+4],[tS-4,tV+8],[tS+3,tV+8],[tS+8,tV+4],[tS+9,tV-2],[tS+15,tV-6],[tS+24,tV-7],[tS+24,tV-14.7],[tS+16,tV-14.7],[tS+10,tV-10],[tS+3,tV-8],[tS-4,tV-8]],1.55);
-  frontPlate([outer,castCircle(tS,tV,tightTubeR+.13,64)],u-.8,u+.8,p=>[p[1],p[0],p[2]],n=>[n[1],n[0],n[2]],frontDark,.16)
+  const u=uc+side*eyeU,out=uc+side*edgeU;
+  const profile=foldProfile([[-9,u],[6.2,u],[10.5,u],[13.9,out],[24,out]],.9);
+  // The curved shoulder is tangent to the eye, and the outer curved
+  // wing reaches the rounded end of the scraper instead of a square tab.
+  const outer=roundContour([[-8,-3],[-8,3.3],[-4.4,7.5],[2,8.3],[6.3,5.5],[8.7,1.5],[11,-.7],[14,-3],[17.6,-6.3],[19.9,-10],[21.6,-14.1],[18.2,-14.1],[12.6,-14.1],[10.1,-14.1],[8.1,-10.4],[5.4,-8.0],[1.0,-8.2],[-4,-7]],1.1);
+  // Add detailed vertices at every fold to both edges, ensuring the
+  // planar triangulation retains the sheet's three-dimensional bend.
+  const dense=[];for(let i=0;i<outer.length;i++){const a=outer[i],b=outer[(i+1)%outer.length];dense.push(a);const xs=profile.map(p=>p[0]).filter(x=>x>Math.min(a[0],b[0])+.01&&x<Math.max(a[0],b[0])-.01).sort((x,y)=>a[0]<b[0]?x-y:y-x);for(const x of xs)dense.push([x,a[1]+(b[1]-a[1])*(x-a[0])/(b[0]-a[0])])}
+  foldedTightPlate([dense,castCircle(0,0,tightTubeR+.13,64)],profile,[1,0],[0,1],[tS,tV],.8);
  }
- // U-shaped lip folds across the end tabs with a serrated belt edge.
- const lo=uc-eyeU+.05,hi=uc+eyeU-.05,base= tS+24.1,tip=tS+14.2,P=[[lo,base],[hi,base],[hi,tip]];
- const count=11,step=(hi-lo)/count;
- for(let j=0;j<count;j++){const x=hi-j*step;P.push([x-.7,tip],[x-1.2,tip+1.4],[x-step+1.2,tip+1.4],[x-step+.7,tip],[x-step,tip])}
- frontPlate([P.filter((p,i)=>!i||dist2(p,P[i-1])>.025)],edgeV-.3,edgeV+1.3,p=>[p[0],p[2],p[1]],n=>[n[0],n[2],n[1]],frontDark,.16);
+ // Seven smooth U-shaped relief notches, as on the OEM photo.
+ const lo=uc-edgeU+.04,hi=uc+edgeU-.04,r=1.22,notchDepth=1.35,P=[[lo,base],[hi,base],[hi,tip]];
+ const step=(hi-lo-8)/7;
+ for(let j=0;j<7;j++){
+  const x=hi-4-step*(j+.5);P.push([x+r,tip],[x+r,tip+.32]);
+  for(let k=0;k<=10;k++){const a=k*PI/10;P.push([x+r*Math.cos(a),tip+.32+notchDepth*Math.sin(a)])}
+  P.push([x-r,tip+.32],[x-r,tip])
+ }
+ P.push([lo,tip]);
+ frontPlate([P.filter((p,i)=>!i||dist2(p,P[i-1])>.025)],edgeV-.35,edgeV+1.25,p=>[p[0],p[2],p[1]],n=>[n[0],n[2],n[1]],frontDark,.16);
 });
+
 // Fixed casting's two lower ears, and its distinct mounting axle.
 // This is NOT duplicated in the circled 070-006-160 subassembly.
 for(const side of [-1,1]){
