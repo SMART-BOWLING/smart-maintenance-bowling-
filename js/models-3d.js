@@ -1497,7 +1497,7 @@ const postS=carriageEnd+26,postU=2.0;
 // hooks AND the coil; no kinked lines or stretched hook geometry.
 const trackingSpringTurns=20,trackingSpringWire=.87,trackingSpringRadius=6.70;
 const trackingSpringNotchU=uc-2*((2*(32.65-2.4)-8)/7);
-const trackingSpringA=trackingPose([trackingSpringNotchU,tS+10.5+.8,tV-15.95]);
+const trackingSpringA=trackingPose([trackingSpringNotchU,tS+10.5+.25,tV-15.95]);
 const trackingSpringB=[postU,postS+3.7,22.4];
 const trackingSpringDist=Math.hypot(...sub(trackingSpringB,trackingSpringA));
 const trackingSpringD=unit(sub(trackingSpringB,trackingSpringA)),trackingSpringE=unit(cross(trackingSpringD,[0,0,1])),trackingSpringN=unit(cross(trackingSpringE,trackingSpringD));
@@ -1505,17 +1505,35 @@ const trackingHookR=trackingSpringRadius,trackingHookLead=3.8;
 const trackingFreeDist=2*(trackingHookR+trackingHookLead)+(trackingSpringTurns+.25)*(2*trackingSpringWire+.025);
 function trackingSpringGeometry(relax=0){
  const pts=[],out=[],col=[.34,.36,.38],r=trackingSpringRadius,hr=trackingHookR,lead=trackingHookLead,
-  L=trackingSpringDist+(trackingFreeDist-trackingSpringDist)*relax,begin=hr+lead,end=L-hr-lead,phi=TAU*(trackingSpringTurns+.25);
+  L=trackingSpringDist+(trackingFreeDist-trackingSpringDist)*relax,
+  begin=hr+lead+1.8*(1-relax),end=L-hr-lead,phi=TAU*(trackingSpringTurns+.25);
  const P=(x,y,z)=>trackingSpringA.map((v,k)=>v+trackingSpringD[k]*x+trackingSpringE[k]*y+trackingSpringN[k]*z);
- // Left hook is an open C, with its rounded end seated in the
- // notched lip. Its radius and wire diameter never change.
- for(let k=0;k<=44;k++){const a=PI*1.08*(1-k/44);pts.push(P(hr-hr*Math.sin(a),0,-hr*Math.cos(a)))}
- for(let k=1;k<=8;k++){const t=k/8;pts.push(P(hr+lead*t,0,-r))}
- // Body elongation is entirely a change in pitch, not diameter.
- const N=Math.ceil((trackingSpringTurns+.25)*32);
- for(let k=1;k<=N;k++){const t=k/N,a=phi*t;pts.push(P(begin+(end-begin)*t,r*Math.sin(a),-r*Math.cos(a)))}
- // Opposite end's C hook is quarter-turned relative to the first.
- for(let k=1;k<=8;k++){const t=k/8;pts.push(P(end+lead*t,r,0))}
+ const add=(a,b,m)=>a.map((v,i)=>v+b[i]*m);
+ // The installation manual, section 2.2, explicitly says to hook
+ // the spring into one tracking notch. Tilt the first open C in
+ // the notch's plane, NOT the spring axis plane. In the installed
+ // state the hook crosses the sheet only ONCE, at the open cutout;
+ // its free end rests above the sheet, never through solid metal.
+ const baseAngle=Math.atan2(trackingSpringD[2],trackingSpringD[1]),
+  hookAngle=(trackingAngle-25*PI/180)*(1-relax)+baseAngle*relax,
+  H=[0,Math.cos(hookAngle),Math.sin(hookAngle)],K=[0,-Math.sin(hookAngle),Math.cos(hookAngle)],
+  hook=(x,z)=>add(add(trackingSpringA,H,x),K,z);
+ const hookEndAngle=PI*(1.025+.055*relax);
+ for(let k=0;k<=44;k++){const a=hookEndAngle*(1-k/44);pts.push(hook(hr-hr*Math.sin(a),-hr*Math.cos(a)))}
+ // A short, rounded transition follows the first turn without
+ // moving the notch contact or distorting the C-hook.
+ const C0=P(begin,0,3.1*(1-relax)),C1=P(end,0,0),D=unit(sub(C1,C0)),
+  E=unit(cross(D,[0,0,1])),N=unit(cross(E,D)),
+  coil=(t,a)=>C0.map((v,k)=>v+(C1[k]-v)*t+E[k]*r*Math.sin(a)-N[k]*r*Math.cos(a));
+ const A=pts[pts.length-1],B=add(A,H,2.2),F=coil(0,0),G=add(add(F,E,-1.9),D,-.4);
+ for(let k=1;k<=16;k++){const t=k/16,v=1-t;pts.push(A.map((x,i)=>v*v*v*x+3*v*v*t*B[i]+3*v*t*t*G[i]+t*t*t*F[i]))}
+ const steps=Math.ceil((trackingSpringTurns+.25)*32);
+ for(let k=1;k<=steps;k++){const t=k/steps;pts.push(coil(t,phi*t))}
+ // The opposite C-hook is turnable around the cast-on spring tab.
+ // Its curved portion encloses the tab, rather than penetrating
+ // the metal. The lead blends tangentially into the last turn.
+ const J=pts[pts.length-1],Q=P(L-hr,r,0),R=add(J,N,1.4),T=add(Q,trackingSpringD,-1.4);
+ for(let k=1;k<=16;k++){const t=k/16,v=1-t;pts.push(J.map((x,i)=>v*v*v*x+3*v*v*t*R[i]+3*v*t*t*T[i]+t*t*t*Q[i]))}
  for(let k=1;k<=44;k++){const a=PI*1.08*k/44;pts.push(P(L-hr+hr*Math.sin(a),hr*Math.cos(a),0))}
  springWireTube(out,pts,trackingSpringWire,col);
  frontMapMesh(out,carriageMap,carriageNormal);
