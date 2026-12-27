@@ -843,7 +843,7 @@ const mainCasting=[],castCol=[.67,.69,.70],castEdge=[.59,.61,.62],castMach=[.78,
 // OD provides a local scale near .55 px/model unit. The front view at
 // 2:32 and exposed shaft at 6:00/7:10 place both lower bearing housings
 // toward the clutch side (not the opposite side).
-const castNear=63,castFar=177,castCam=[100,-60],castArm=[178,-155],castCamNear=63,castCamFar=121;
+const castNear=63,castFar=143,castCam=[100,-60],castArm=[178,-155],castCamNear=63,castCamFar=121;
 function castCircle(x,z,r,N=48){return Array.from({length:N},(_,i)=>[x+r*Math.cos(i*TAU/N),z+r*Math.sin(i*TAU/N)])}
 function castRoundSeam(P,r,z){
  P=P.filter((p,i)=>!i||dist2(p,P[i-1])>.045);
@@ -953,7 +953,13 @@ const pivotY=(castNear+castFar)/2;
 // The diagonal reinforcement starts on the CLUTCH-side fork (video 7:00).
 // The lower web meets the central pivot below the U, then the cam boss.
 castBeam([6,-73],castCam,pivotY,(castCamNear+castCamFar)/2,27,27,62,60,9,10,5,0,14.7);
-castBeam([13,-10],castCam,castNear,(castCamNear+castCamFar)/2,23,31,12,62,8,11,4.4,0,14.7);
+// The upper rib stays flush to the clutch-side fork until it has
+// passed the rim of the newly added drive pulley; only then widens
+// toward the lower bearing. This leaves the pulley clearance seen
+// in the front view at 2:32.
+const upperRibK=[13+(castCam[0]-13)*.64,-10+(castCam[1]+10)*.64];
+castBeam([13,-10],upperRibK,castNear,castNear+1,23,28,12,16,8,8,4.4);
+castBeam(upperRibK,castCam,castNear+1,(castCamNear+castCamFar)/2,28,31,16,62,8,11,4.4,0,14.7);
 // Cam bearing seats share the axis but sit closer together than the pulley
 // forks, exactly as shown by the two spacer/bearing stacks in drawing 6-12.
 function castBearingHousing(x,z,lo,hi){
@@ -1016,6 +1022,67 @@ castTube(-31,pivotY+2,-112,-104,4.9,3.15,castSteel,'z',.23);
 // casting in the existing shaft coordinate system accordingly.
 for(let i=0;i<mainCasting.length;i+=9){mainCasting[i]=-mainCasting[i];mainCasting[i+3]=-mainCasting[i+3]}
 
+// 070-006-666: rear distributor belt-drive pulley. The exact AMF product
+// photo and another face-on photo show four radial ribs, a recessed web,
+// black molded body and a metal-lined hub. Video 2:32 confirms the width
+// relative to the fork opening, including the crown at the belt surface.
+const beltPulley=[],pulleyMid=(castNear+castFar)/2,pulleyR=54.7,pulleyWidth=57,
+ pulleyLo=pulleyMid-pulleyWidth/2,pulleyHi=pulleyMid+pulleyWidth/2,
+ pulleyInner=51.6,pulleyBore=shaftR+.11,pulleyHubRo=11.0,pulleyHubLo=castNear+8.05,pulleyHubHi=castFar-8.05,
+ pulleyPlastic=[.145,.15,.158],pulleyInside=[.125,.13,.138],pulleyEdge=[.19,.195,.20],pulleyMetal=[.49,.51,.53];
+// Crown is shallow and continuous, with a very fine molding line at center.
+const pulleyProfile=[[pulleyLo,pulleyR-1.20],[pulleyLo+.55,pulleyR-.62],
+ [pulleyMid-17,pulleyR-.26],[pulleyMid-.30,pulleyR],[pulleyMid,pulleyR+.06],
+ [pulleyMid+.30,pulleyR],[pulleyMid+17,pulleyR-.26],[pulleyHi-.55,pulleyR-.62],[pulleyHi,pulleyR-1.20]];
+for(let j=0;j<pulleyProfile.length-1;j++){const [y,r]=pulleyProfile[j],[Y,R]=pulleyProfile[j+1];cylinder(beltPulley,r,R,y,Y,pulleyPlastic)}
+cylinder(beltPulley,pulleyInner,pulleyInner,pulleyLo,pulleyHi,pulleyInside,true);
+for(const y of [pulleyLo,pulleyHi])annulus(beltPulley,pulleyR-1.2,pulleyInner,y,pulleyEdge,y===pulleyHi);
+// Solid recessed center web leaves deep, ribbed recesses on either face.
+const pulleyWebT=3.4,webLo=pulleyMid-pulleyWebT/2,webHi=pulleyMid+pulleyWebT/2;
+annulus(beltPulley,pulleyInner,pulleyHubRo,webLo,pulleyInside,false);
+annulus(beltPulley,pulleyInner,pulleyHubRo,webHi,pulleyInside,true);
+// Hub with a real radial fixing hole aligned to the existing shaft cross-hole.
+// The central web is offset axially from that hole; four ribs are clocked
+// diagonally so the independent fixing screw can enter the bore.
+function pulleyDrilledTube(ro,ri,lo,hi,col,h=96,hr=1.72){
+ for(const r of [ro,ri]){
+  const inner=r===ri,sg=inner?-1:1,da=Math.asin(hr/r);
+  cylinder(beltPulley,r,r,lo,h-hr,col,inner);cylinder(beltPulley,r,r,h+hr,hi,col,inner);
+  cylinder(beltPulley,r,r,h-hr,h+hr,col,inner,da,PI-da);cylinder(beltPulley,r,r,h-hr,h+hr,col,inner,PI+da,TAU-da);
+  for(const a0 of [0,PI]){
+   const point=t=>{const u=Math.cos(t),v=Math.sin(t),q=1/Math.max(Math.abs(u),Math.abs(v)),a=a0+Math.asin(hr*u/r),b=a0+Math.asin(hr*u*q/r);return {i:pos(r,a,h+hr*v),o:pos(r,b,h+hr*v*q),ni:rad(a,sg),no:rad(b,sg)}};
+   for(let j=0;j<48;j++){const a=point(j*TAU/48),b=point((j+1)*TAU/48);quad(beltPulley,a.i,a.o,b.o,b.i,col,a.ni,a.no,b.no,b.ni)}
+  }
+ }
+ for(const sign of [-1,1])for(let j=0;j<48;j++){
+  const a=j*TAU/48,b=(j+1)*TAU/48,p=(r,t)=>{const z=hr*Math.cos(t);return [sign*Math.sqrt(r*r-z*z),h+hr*Math.sin(t),z]};
+  quad(beltPulley,p(ro,a),p(ri,a),p(ri,b),p(ro,b),col);
+ }
+ for(const y of [lo,hi])annulus(beltPulley,ro,ri,y,col,y===hi);
+}
+const pulleySleeveR=8.2;
+pulleyDrilledTube(pulleyHubRo,pulleySleeveR,pulleyHubLo+2.8,pulleyHubHi-2.8,pulleyPlastic);
+pulleyDrilledTube(pulleySleeveR,pulleyBore,pulleyHubLo,pulleyHubHi,pulleyMetal);
+// Thin stepped ring on both ends of the integral hub.
+for(const side of [-1,1]){
+ const end=side<0?pulleyHubLo:pulleyHubHi,inside=end-side*2.8;
+ const a=Math.min(end,inside),b=Math.max(end,inside);
+ cylinder(beltPulley,side<0?pulleySleeveR:9.0,side<0?9.0:pulleySleeveR,a,b,pulleyMetal);
+ annulus(beltPulley,9.0,pulleySleeveR,inside,pulleyMetal,side>0);
+}
+// Four rectangular molded radial reinforcing fins per recessed face.
+// This is the four-spoke cross seen in the independent AMF Turkey photo,
+// not a spoked wheel with through openings or a six-spoke substitute.
+function pulleyRib(angle,side){
+ const y0=side<0?webLo:webHi,yTop=side<0?pulleyLo+1.5:pulleyHi-1.5;
+ const local=(r,t,y)=>[r*Math.cos(angle)-t*Math.sin(angle),y,r*Math.sin(angle)+t*Math.cos(angle)];
+ const A=[local(pulleyHubRo-.2,-1.35,y0),local(pulleyInner+.12,-1.06,y0),local(pulleyInner+.12,1.06,y0),local(pulleyHubRo-.2,1.35,y0)];
+ const B=[local(pulleyHubRo-.2,-1.0,yTop+side*-2.0),local(pulleyInner+.12,-.75,yTop),local(pulleyInner+.12,.75,yTop),local(pulleyHubRo-.2,1.0,yTop+side*-2.0)];
+ for(let j=0;j<4;j++){let k=(j+1)%4;quad(beltPulley,A[j],A[k],B[k],B[j],pulleyPlastic)}
+ quad(beltPulley,B[0],B[1],B[2],B[3],pulleyEdge,[0,side,0]);
+}
+for(let i=0;i<4;i++)for(const side of [-1,1])pulleyRib(PI/4+i*PI/2,side);
+
 const vertexShader=`attribute vec3 p;attribute vec3 n;attribute vec3 c;uniform mat3 rot;uniform vec3 offset;uniform float aspect,scale,partAngle;varying vec3 normal,color;void main(){float cs=cos(partAngle),sn=sin(partAngle);vec3 pp=vec3(p.x*cs-p.z*sn,p.y,p.x*sn+p.z*cs);vec3 nn=vec3(n.x*cs-n.z*sn,n.y,n.x*sn+n.z*cs);vec3 v=rot*(pp+offset);normal=rot*nn;color=c;gl_Position=vec4(v.x*scale/aspect,v.y*scale,-v.z/420.,1.);}`;
 const fragmentShader=`precision mediump float;varying vec3 normal,color;void main(){vec3 n=normalize(normal);vec3 l=normalize(vec3(-.55,.8,.8));vec3 l2=normalize(vec3(.7,.18,.7));vec3 l3=normalize(vec3(.1,.9,-.65));float d=max(dot(n,l),0.);float f=max(dot(n,l2),0.);float r=max(dot(n,l3),0.);vec3 h=normalize(l+vec3(0.,0.,1.));vec3 h2=normalize(l2+vec3(0.,0.,1.));float spec=.33*pow(max(dot(n,h),0.),28.)+.16*pow(max(dot(n,h2),0.),12.);float fres=pow(1.-max(n.z,0.),3.);vec3 outc=color*(.43+.52*d+.19*f+.14*r)+vec3(spec+.055*fres);gl_FragColor=vec4(clamp(outc,0.,1.),1.);}`;
 function rotation(yaw,pitch){const c=Math.cos(yaw),s=Math.sin(yaw),a=Math.cos(pitch),b=Math.sin(pitch);return [c,b*s,-a*s,0,a,b,s,-b*c,a*c]}
@@ -1061,7 +1128,8 @@ const modelOptions=[
  {id:'thrust',label:'088-005-119'},
  {id:'shaft',label:'070-006-841'},
  {id:'hitch',label:'088-000-184'},
- {id:'casting',label:'070-007-138'}
+ {id:'casting',label:'070-007-138'},
+ {id:'pulley',label:'070-006-666'}
 ];
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const icon=(body)=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+body+'</svg>';
@@ -1154,7 +1222,7 @@ function mount(root,options={}){
  }
  const mesh=data=>{const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW);return {b,count:data.length/9,bounds:meshBounds(data)}};
  const pm=[mesh(plate),mesh(bracket),mesh(screws)],gm=[mesh(pinionSteel),mesh(pinionBronze),mesh(driveSleeve),mesh(frictionDisc),mesh(clutchWasher),mesh(drivePlate),mesh(worm)],uniforms={rot:loc('rot'),aspect:loc('aspect'),scale:loc('scale'),offset:loc('offset'),partAngle:loc('partAngle')};
- const springBuffer=mesh([]),nutBuffer=mesh(nut),thrustBuffer=mesh(thrustWasher),shaftBuffer=mesh(mainShaft),hitchBuffer=mesh(hitchPin),castingBuffer=mesh(mainCasting);let springCache='',springInfo;
+ const springBuffer=mesh([]),nutBuffer=mesh(nut),thrustBuffer=mesh(thrustWasher),shaftBuffer=mesh(mainShaft),hitchBuffer=mesh(hitchPin),castingBuffer=mesh(mainCasting),pulleyBuffer=mesh(beltPulley);let springCache='',springInfo;
  function updateSpring(relaxed,lift,detach){
   const key=relaxed.toFixed(3)+':'+lift.toFixed(3)+':'+detach.toFixed(3);if(key===springCache)return;
   springInfo=springGeometry(relaxed,lift,detach);springCache=key;
@@ -1177,7 +1245,7 @@ function mount(root,options={}){
    // Matte background; draw the parts in a single shared coordinate system.
    gl.viewport(0,0,w,h);gl.clearColor(.953,.959,.966,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);
    gl.uniformMatrix3fv(uniforms.rot,false,new Float32Array(orientation));
-   const isGroup=mode==='selection',isAssembly=mode==='assembly'||isGroup,show=id=>!isGroup||selectedSet.has(id),pinionOnly=mode==='pinion',bushingOnly=mode==='bushing',sleeveOnly=mode==='sleeve',frictionOnly=mode==='friction',washerOnly=mode==='washer',drivePlateOnly=mode==='driveplate',wormOnly=mode==='worm',plateOnly=mode==='plate',springOnly=mode==='spring',nutOnly=mode==='nut',thrustOnly=mode==='thrust',shaftOnly=mode==='shaft',hitchOnly=mode==='hitch',castingOnly=mode==='casting',hasCasting=isGroup&&show('casting');
+   const isGroup=mode==='selection',isAssembly=mode==='assembly'||isGroup,show=id=>!isGroup||selectedSet.has(id),pinionOnly=mode==='pinion',bushingOnly=mode==='bushing',sleeveOnly=mode==='sleeve',frictionOnly=mode==='friction',washerOnly=mode==='washer',drivePlateOnly=mode==='driveplate',wormOnly=mode==='worm',plateOnly=mode==='plate',springOnly=mode==='spring',nutOnly=mode==='nut',thrustOnly=mode==='thrust',shaftOnly=mode==='shaft',hitchOnly=mode==='hitch',castingOnly=mode==='casting',hasCasting=isGroup&&show('casting'),pulleyOnly=mode==='pulley',hasPulley=isGroup&&show('pulley');
    const springPose=isGroup?groupMotion(spread):fullClutchMotion(isAssembly?spread:1),coreSpread=isAssembly?springPose.core:spread;
    if(isAssembly||springOnly)updateSpring(isAssembly?springPose.relaxed:1,isAssembly?springPose.lift:0,isAssembly?springPose.detach:1);
    // After the spring is released, separate the other components simultaneously along their common axis.
@@ -1200,7 +1268,7 @@ function mount(root,options={}){
    const base=hitchOnly?.032:shaftOnly?.0068:(nutOnly||thrustOnly)?.077:springOnly?.023:washerOnly?.079:wormOnly?.052:(pinionOnly||bushingOnly||sleeveOnly)?.037:.016;
    const fit=isAssembly?Math.min(1,100/(100+Math.max(Math.abs(springInfo.slide)*1.1,Math.max(0,springPose.hitchX-50)*.85)),100/(Math.max(shaftEnd,thrustHigh+thrustOffset,sleeveHigh+sleeveOffset)-Math.min(shaftTip,springBottom,nutBottom+nutOffset,hitchBottom,assemblyBottom+discOffset-washer2Gap)+12*coreSpread)):pinionOnly?35/(35+linerGap):1;
    const items=[];
-   const queue=(m,dy,angle=0,dx=0)=>items.push({m,dy,angle,dx});
+   const queue=(m,dy,angle=0,dx=0,dz=0)=>items.push({m,dy,angle,dx,dz});
    if((isAssembly||plateOnly)&&show('plate'))for(const m of pm)queue(m,discOffset);
    if((isAssembly||pinionOnly)&&show('pinion'))queue(gm[0],steelOffset);
    if((isAssembly||pinionOnly||bushingOnly)&&show('bushing'))queue(gm[1],bronzeOffset);
@@ -1213,24 +1281,30 @@ function mount(root,options={}){
    if((isAssembly||springOnly)&&show('spring'))queue(springBuffer,springOffset,isAssembly?PI:0);
    if((isAssembly||nutOnly)&&show('nut'))queue(nutBuffer,nutOffset,nutAngle);
    if((isAssembly||thrustOnly)&&show('thrust'))queue(thrustBuffer,thrustOffset);
-   if((isAssembly||shaftOnly)&&show('shaft'))queue(shaftBuffer,0);
-   if(castingOnly||hasCasting)queue(castingBuffer,hasCasting?195*coreSpread:0);
+   // The wheel cannot be lifted through the axle. In a selected
+   // assembly, withdraw the shaft to the far side before lifting it
+   // from the open U-yoke. No other part is silently added to a subset.
+   const shaftInGroup=hasPulley&&selectedSet.has('shaft'),shaftTravel=shaftInGroup?190*springCl(coreSpread/.76):0;
+   const wheelLift=hasPulley?125*springCl(shaftInGroup?(coreSpread-.76)/.24:coreSpread):0;
+   if((isAssembly||shaftOnly)&&show('shaft'))queue(shaftBuffer,shaftTravel);
+   if(castingOnly||hasCasting)queue(castingBuffer,hasCasting&&!hasPulley?195*coreSpread:0);
+   if(pulleyOnly||hasPulley)queue(pulleyBuffer,0,0,0,wheelLift);
    if((isAssembly||hitchOnly)&&show('hitch'))queue(hitchBuffer,hitchOffset,0,isAssembly?springPose.hitchX:0);
    let groupCenter=null,groupScale=0;
-   if((isGroup||castingOnly)&&items.length){
+   if((isGroup||castingOnly||pulleyOnly)&&items.length){
     const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
-    for(const {m,dy,angle,dx} of items){
+    for(const {m,dy,angle,dx,dz} of items){
      const a=Math.cos(angle),b=Math.sin(angle),B=m.bounds;
      for(const x of [B.lo[0],B.hi[0]])for(const z of [B.lo[2],B.hi[2]])for(const y of [B.lo[1],B.hi[1]]){
-      const v=[x*a-z*b+dx,y+dy,x*b+z*a];for(let j=0;j<3;j++){lo[j]=Math.min(lo[j],v[j]);hi[j]=Math.max(hi[j],v[j])}
+      const v=[x*a-z*b+dx,y+dy,x*b+z*a+dz];for(let j=0;j<3;j++){lo[j]=Math.min(lo[j],v[j]);hi[j]=Math.max(hi[j],v[j])}
      }
     }
     groupCenter=lo.map((v,i)=>(v+hi[i])/2);const span=Math.max(12,...hi.map((v,i)=>v-lo[i]));groupScale=1.58/span;
    }
-   cameraBaseScale=((isGroup||castingOnly)&&groupScale?groupScale:base*fit)*Math.min(1,w/h);renderFocus=focus||groupCenter||[0,center,0];
+   cameraBaseScale=((isGroup||castingOnly||pulleyOnly)&&groupScale?groupScale:base*fit)*Math.min(1,w/h);renderFocus=focus||groupCenter||[0,center,0];
    gl.uniform1f(uniforms.aspect,w/h);gl.uniform1f(uniforms.scale,cameraBaseScale*zoom);
-   for(const {m,dy,angle,dx} of items){
-    gl.uniform1f(uniforms.partAngle,angle);gl.uniform3f(uniforms.offset,dx-renderFocus[0],dy-renderFocus[1],-renderFocus[2]);gl.bindBuffer(gl.ARRAY_BUFFER,m.b);for(const [a,i] of [[p,0],[n,12],[c,24]]){gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,3,gl.FLOAT,false,36,i)}gl.drawArrays(gl.TRIANGLES,0,m.count);
+   for(const {m,dy,angle,dx,dz} of items){
+    gl.uniform1f(uniforms.partAngle,angle);gl.uniform3f(uniforms.offset,dx-renderFocus[0],dy-renderFocus[1],dz-renderFocus[2]);gl.bindBuffer(gl.ARRAY_BUFFER,m.b);for(const [a,i] of [[p,0],[n,12],[c,24]]){gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,3,gl.FLOAT,false,36,i)}gl.drawArrays(gl.TRIANGLES,0,m.count);
    }
   });
  }
@@ -1280,7 +1354,7 @@ function mount(root,options={}){
   render();
  });
  const observer='ResizeObserver'in window?new ResizeObserver(render):null;observer?.observe(cv);window.addEventListener('resize',render);render();
- return {selection:()=>mode,destroy(){if(disposed)return;disposed=true;if(frame)cancelAnimationFrame(frame);observer?.disconnect();window.removeEventListener('resize',render);for(const m of [...pm,...gm,springBuffer,nutBuffer,thrustBuffer,shaftBuffer,hitchBuffer,castingBuffer])gl.deleteBuffer(m.b);gl.deleteProgram(program);gl.deleteShader(vs);gl.deleteShader(fs);select.remove();root.replaceChildren()}};
+ return {selection:()=>mode,destroy(){if(disposed)return;disposed=true;if(frame)cancelAnimationFrame(frame);observer?.disconnect();window.removeEventListener('resize',render);for(const m of [...pm,...gm,springBuffer,nutBuffer,thrustBuffer,shaftBuffer,hitchBuffer,castingBuffer,pulleyBuffer])gl.deleteBuffer(m.b);gl.deleteProgram(program);gl.deleteShader(vs);gl.deleteShader(fs);select.remove();root.replaceChildren()}};
 }
 window.smbManual3d={mount};
 })();
