@@ -837,6 +837,32 @@ const vertexShader=`attribute vec3 p;attribute vec3 n;attribute vec3 c;uniform m
 const fragmentShader=`precision mediump float;varying vec3 normal,color;void main(){vec3 n=normalize(normal);vec3 l=normalize(vec3(-.55,.8,.8));vec3 l2=normalize(vec3(.7,.18,.7));vec3 l3=normalize(vec3(.1,.9,-.65));float d=max(dot(n,l),0.);float f=max(dot(n,l2),0.);float r=max(dot(n,l3),0.);vec3 h=normalize(l+vec3(0.,0.,1.));vec3 h2=normalize(l2+vec3(0.,0.,1.));float spec=.33*pow(max(dot(n,h),0.),28.)+.16*pow(max(dot(n,h2),0.),12.);float fres=pow(1.-max(n.z,0.),3.);vec3 outc=color*(.43+.52*d+.19*f+.14*r)+vec3(spec+.055*fres);gl_FragColor=vec4(clamp(outc,0.,1.),1.);}`;
 function rotation(yaw,pitch){const c=Math.cos(yaw),s=Math.sin(yaw),a=Math.cos(pitch),b=Math.sin(pitch);return [c,b*s,-a*s,0,a,b,s,-b*c,a*c]}
 
+// Column-major rotations: all three camera axes are free, not coupled
+// to the model's vertical shaft.
+function matMul(A,B){
+ const C=new Array(9).fill(0);
+ for(let col=0;col<3;col++)for(let row=0;row<3;row++)for(let k=0;k<3;k++)C[col*3+row]+=A[k*3+row]*B[col*3+k];
+ return C;
+}
+function axisRot(axis,angle){
+ const [x,y,z]=unit(axis),c=Math.cos(angle),s=Math.sin(angle),t=1-c;
+ return [t*x*x+c,t*x*y+s*z,t*x*z-s*y,t*x*y-s*z,t*y*y+c,t*y*z+s*x,t*x*z+s*y,t*y*z-s*x,t*z*z+c];
+}
+function ortho(M){
+ const x=unit(M.slice(0,3)),z=unit(cross(x,M.slice(3,6))),y=unit(cross(z,x));return [...x,...y,...z];
+}
+function viewToWorld(M,v){return [dot(M.slice(0,3),v),dot(M.slice(3,6),v),dot(M.slice(6,9),v)]}
+function arcballPoint(px,py,rect){
+ const radius=Math.max(24,Math.min(rect.width,rect.height)*.44);
+ const x=(px-rect.left-rect.width/2)/radius,y=-(py-rect.top-rect.height/2)/radius,r=x*x+y*y;
+ if(r<=1)return [x,y,Math.sqrt(Math.max(0,1-r))];
+ const d=Math.sqrt(r);return [x/d,y/d,0];
+}
+function arcballDelta(a,b){
+ const n=cross(a,b),m=Math.hypot(...n);
+ return m<1e-8?null:axisRot(n,Math.atan2(m,clamp(dot(a,b),-1,1)));
+}
+
 const modelOptions=[
  {id:'assembly',label:'Clutch'},
  {id:'plate',label:'088-000-192'},
@@ -867,12 +893,14 @@ const faceIcon=(face)=>{
 function mount(root,options={}){
  const create=(tag,cls,txt)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(txt!==undefined)el.textContent=txt;return el};
  const validMode=m=>modelOptions.some(x=>x.id===m)?m:'assembly';
- let mode=validMode(options.selection),spread=0,yaw=-.35,pitch=.83,zoom=1,activeView='iso',disposed=false;
+ let mode=validMode(options.selection),spread=0,zoom=1,activeView='iso',disposed=false,panMode=false;
+ let orientation=matMul(axisRot([0,0,1],(mode==='assembly'||mode==='shaft')?PI/2:0),rotation(-.35,.83));
+ let focus=null,renderFocus=[0,0,0],cameraBaseScale=.016;
  const shell=create('div','smb3d-shell'),select=create('select','smb3d-select');
  select.setAttribute('aria-label','Выбрать 3D-модель');
  for(const item of modelOptions){const o=create('option','',item.label);o.value=item.id;select.append(o)}
  select.value=mode;if(options.headerHost)options.headerHost.replaceChildren(select);else shell.append(select);
- const area=create('div','smb3d-area'),viewport=create('div','smb3d-viewport'),cv=create('canvas','smb3d-canvas');cv.setAttribute('aria-label','Интерактивная визуальная 3D-модель; размеры ориентировочные. Вращение мышью или пальцем, масштаб колесом или двумя пальцами.');cv.setAttribute('tabindex','0');
+ const area=create('div','smb3d-area'),viewport=create('div','smb3d-viewport'),cv=create('canvas','smb3d-canvas');cv.setAttribute('aria-label','Интерактивная визуальная 3D-модель; размеры ориентировочные. Вращение одним пальцем. Два пальца: перемещение, масштаб и поворот. ПК: правая кнопка — перемещение, колесо — масштаб.');cv.setAttribute('tabindex','0');
  const hint=create('div','smb3d-hint','');hint.hidden=true;
  viewport.append(cv,hint);
  const rail=create('div','smb3d-rail'),sliderBox=create('div','smb3d-slider-box');
@@ -883,17 +911,43 @@ function mount(root,options={}){
  function button(label,svg,fn){
   const b=create('button','smb-header-action eq-tone-zoom smb3d-button');b.type='button';b.title=label;b.setAttribute('aria-label',label);b.innerHTML=svg;b.addEventListener('click',fn);buttons.append(b);return b;
  }
+ const horizontal=()=>mode==='assembly'||mode==='shaft';
+ function preset(k){const [y,p]=presets[k];return matMul(axisRot([0,0,1],horizontal()?PI/2:0),rotation(y,p))}
  function refreshButtons(){for(const [k,b] of Object.entries(viewButtons))b.setAttribute('aria-pressed',String(activeView===k))}
- for(const k of ['iso','top','bottom','front','back','left','right']){
-  viewButtons[k]=button(labels[k],faceIcon(k),()=>{[yaw,pitch]=presets[k];activeView=k;refreshButtons();render()});
+ function chooseView(k){orientation=preset(k);activeView=k;refreshButtons();render()}
+ function changedView(){activeView='';refreshButtons()}
+ function rect(){const q=cv.getBoundingClientRect?.();return q&&q.width>0&&q.height>0?q:{left:0,top:0,width:Math.max(1,cv.clientWidth),height:Math.max(1,cv.clientHeight)}}
+ function exactFocus(){if(!focus)focus=[...renderFocus];return focus}
+ function addViewDelta(v){
+  const p=exactFocus(),d=viewToWorld(orientation,v);
+  focus=p.map((x,i)=>x+d[i]);
  }
- button('Увеличить',icon('<path d="M12 5v14M5 12h14"/>'),()=>{zoom=clamp(zoom*1.25,.45,3.2);render()});
- button('Уменьшить',icon('<path d="M5 12h14"/>'),()=>{zoom=clamp(zoom/1.25,.45,3.2);render()});
- button('Сбросить вид',icon('<path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/><circle cx="12" cy="12" r="3"/>'),()=>{[yaw,pitch]=presets.iso;zoom=1;activeView='iso';refreshButtons();render()});
+ function panBy(dx,dy){
+  const r=rect(),scale=Math.max(1e-7,cameraBaseScale*zoom);
+  addViewDelta([-2*dx/(r.height*scale),2*dy/(r.height*scale),0]);
+ }
+ function zoomTo(next,x,y){
+  const r=rect(),old=zoom;next=clamp(next,.4,12);if(next===old)return;
+  x=Number.isFinite(x)?x:r.left+r.width/2;y=Number.isFinite(y)?y:r.top+r.height/2;
+  const nx=2*(x-r.left-r.width/2)/r.height,ny=-2*(y-r.top-r.height/2)/r.height;
+  const delta=(1/old-1/next)/Math.max(1e-7,cameraBaseScale);
+  addViewDelta([nx*delta,ny*delta,0]);zoom=next;
+ }
+ function rollBy(a){orientation=ortho(matMul(axisRot([0,0,1],a),orientation));changedView()}
+ function setPanMode(v){
+  panMode=v;panButton.setAttribute('aria-pressed',String(v));panButton.title=v?'Режим перемещения: включён':'Перемещение модели';cv.style.cursor=v?'move':'grab';
+ }
+ viewButtons.iso=button(labels.iso,faceIcon('iso'),()=>chooseView('iso'));
+ const panButton=button('Перемещение модели',icon('<path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/>'),()=>setPanMode(!panMode));panButton.setAttribute('aria-pressed','false');
+ button('Повернуть на 90°',icon('<path d="M5 8a8 8 0 1 1-1 9M5 3v5h5"/><path d="m12 7 5 5-5 5-5-5Z"/>'),()=>{rollBy(PI/2);render()});
+ button('Увеличить',icon('<path d="M12 5v14M5 12h14"/>'),()=>{zoomTo(zoom*1.25);render()});
+ button('Уменьшить',icon('<path d="M5 12h14"/>'),()=>{zoomTo(zoom/1.25);render()});
+ button('Сбросить вид',icon('<path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/><circle cx="12" cy="12" r="3"/>'),()=>{orientation=preset('iso');zoom=1;focus=null;activeView='iso';setPanMode(false);refreshButtons();render()});
+ for(const k of ['top','bottom','front','back','left','right'])viewButtons[k]=button(labels[k],faceIcon(k),()=>chooseView(k));
  rail.append(buttons,sliderBox);area.append(viewport,rail);shell.append(area);
  root.replaceChildren(shell);
  function updateMode(){slider.disabled=mode!=='assembly'&&mode!=='pinion';sliderBox.classList.toggle('is-disabled',slider.disabled);percent.textContent=slider.disabled?'—':Math.round(spread*100)+'%';slider.setAttribute('aria-valuetext',Math.round(spread*100)+'%')}
- select.addEventListener('change',()=>{mode=validMode(select.value);spread=0;slider.value='0';zoom=1;updateMode();options.onSelection?.(mode);render()});
+ select.addEventListener('change',()=>{mode=validMode(select.value);spread=0;slider.value='0';zoom=1;focus=null;orientation=preset('iso');activeView='iso';setPanMode(false);refreshButtons();updateMode();options.onSelection?.(mode);render()});
  slider.addEventListener('input',()=>{spread=clamp(Number(slider.value)/100,0,1);percent.textContent=Math.round(spread*100)+'%';slider.setAttribute('aria-valuetext',percent.textContent);render()});
  updateMode();refreshButtons();
  const gl=cv.getContext('webgl',{antialias:true,alpha:false});
@@ -917,7 +971,7 @@ function mount(root,options={}){
    if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}
    // Matte background; draw the parts in a single shared coordinate system.
    gl.viewport(0,0,w,h);gl.clearColor(.953,.959,.966,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);
-   gl.uniformMatrix3fv(uniforms.rot,false,new Float32Array(rotation(yaw,pitch)));
+   gl.uniformMatrix3fv(uniforms.rot,false,new Float32Array(orientation));
    const isAssembly=mode==='assembly',pinionOnly=mode==='pinion',bushingOnly=mode==='bushing',sleeveOnly=mode==='sleeve',frictionOnly=mode==='friction',washerOnly=mode==='washer',drivePlateOnly=mode==='driveplate',wormOnly=mode==='worm',plateOnly=mode==='plate',springOnly=mode==='spring',nutOnly=mode==='nut',thrustOnly=mode==='thrust',shaftOnly=mode==='shaft',hitchOnly=mode==='hitch';
    const springPose=fullClutchMotion(isAssembly?spread:1),coreSpread=isAssembly?springPose.core:spread;
    if(isAssembly||springOnly)updateSpring(isAssembly?springPose.relaxed:1,isAssembly?springPose.lift:0,isAssembly?springPose.detach:1);
@@ -940,8 +994,9 @@ function mount(root,options={}){
    const center=hitchOnly?hitchY:shaftOnly?(shaftTip+shaftEnd)/2:nutOnly?(nutTop+nutBottom)/2:thrustOnly?(thrustHigh+thrustLow)/2:springOnly?(springInfo.clipY+springInfo.hookY)/2:plateOnly?5:isAssembly?(Math.max(shaftEnd,thrustHigh+thrustOffset,sleeveHigh+sleeveOffset)+Math.min(shaftTip,springBottom,nutBottom+nutOffset,hitchBottom,assemblyBottom+discOffset-washer2Gap))/2:wormOnly?(wormTop+wormBottom)/2:drivePlateOnly?(dpBottom+dpTop)/2:frictionOnly?(frictionBottom+frictionTop)/2:washerOnly?(washerBottom+washerTop)/2:sleeveOnly?(sleeveLow+sleeveHigh)/2:16.5+linerGap/2;
    const base=hitchOnly?.032:shaftOnly?.0068:(nutOnly||thrustOnly)?.077:springOnly?.023:washerOnly?.079:wormOnly?.052:(pinionOnly||bushingOnly||sleeveOnly)?.037:.016;
    const fit=isAssembly?Math.min(1,100/(100+Math.max(Math.abs(springInfo.slide)*1.1,Math.max(0,springPose.hitchX-50)*.85)),100/(Math.max(shaftEnd,thrustHigh+thrustOffset,sleeveHigh+sleeveOffset)-Math.min(shaftTip,springBottom,nutBottom+nutOffset,hitchBottom,assemblyBottom+discOffset-washer2Gap)+12*coreSpread)):pinionOnly?35/(35+linerGap):1;
-   gl.uniform1f(uniforms.aspect,w/h);gl.uniform1f(uniforms.scale,base*fit*zoom*Math.min(1,w/h));
-   const draw=(m,dy,angle=0,dx=0)=>{gl.uniform1f(uniforms.partAngle,angle);gl.uniform3f(uniforms.offset,dx,dy-center,0);gl.bindBuffer(gl.ARRAY_BUFFER,m.b);for(const [a,i] of [[p,0],[n,12],[c,24]]){gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,3,gl.FLOAT,false,36,i)}gl.drawArrays(gl.TRIANGLES,0,m.count)};
+   cameraBaseScale=base*fit*Math.min(1,w/h);renderFocus=focus||[0,center,0];
+   gl.uniform1f(uniforms.aspect,w/h);gl.uniform1f(uniforms.scale,cameraBaseScale*zoom);
+   const draw=(m,dy,angle=0,dx=0)=>{gl.uniform1f(uniforms.partAngle,angle);gl.uniform3f(uniforms.offset,dx-renderFocus[0],dy-renderFocus[1],-renderFocus[2]);gl.bindBuffer(gl.ARRAY_BUFFER,m.b);for(const [a,i] of [[p,0],[n,12],[c,24]]){gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,3,gl.FLOAT,false,36,i)}gl.drawArrays(gl.TRIANGLES,0,m.count)};
    if(isAssembly||plateOnly)for(const m of pm)draw(m,discOffset);
    if(isAssembly||pinionOnly)draw(gm[0],steelOffset);
    if(isAssembly||pinionOnly||bushingOnly)draw(gm[1],bronzeOffset);
@@ -958,14 +1013,51 @@ function mount(root,options={}){
    if(isAssembly||hitchOnly)draw(hitchBuffer,hitchOffset,0,isAssembly?springPose.hitchX:0);
   });
  }
- const points=new Map();let lastDist=0;
- const distance=()=>{const [a,b]=points.values();return Math.hypot(a.x-b.x,a.y-b.y)};
- cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);points.set(e.pointerId,{x:e.clientX,y:e.clientY});if(points.size===2)lastDist=distance()});
- cv.addEventListener('pointermove',e=>{const old=points.get(e.pointerId);if(!old)return;points.set(e.pointerId,{x:e.clientX,y:e.clientY});if(points.size===1){yaw+=(e.clientX-old.x)*.012;pitch+=(e.clientY-old.y)*.012;activeView='';refreshButtons()}else if(points.size===2){const d=distance();if(lastDist>0)zoom=clamp(zoom*d/lastDist,.45,3.2);lastDist=d}render()});
- function end(e){points.delete(e.pointerId);lastDist=points.size===2?distance():0}
+ const points=new Map();
+ const gesture=()=>{
+  const [a,b]=points.values();if(!a||!b)return null;
+  return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.hypot(a.x-b.x,a.y-b.y),angle:Math.atan2(-(b.y-a.y),b.x-a.x)};
+ };
+ let previousGesture=null,lastTap=null;
+ cv.addEventListener('pointerdown',e=>{
+  if(points.size>=2)return;cv.setPointerCapture(e.pointerId);
+  points.set(e.pointerId,{x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,button:e.button,type:e.pointerType,time:Date.now(),multi:points.size>0});
+  if(points.size===2){for(const p of points.values())p.multi=true;previousGesture=gesture();lastTap=null}
+ });
+ cv.addEventListener('pointermove',e=>{
+  const p=points.get(e.pointerId);if(!p)return;const old={x:p.x,y:p.y};p.x=e.clientX;p.y=e.clientY;
+  if(points.size===1){
+   const dx=p.x-old.x,dy=p.y-old.y;
+   if(panMode||p.button===1||p.button===2||e.shiftKey)panBy(dx,dy);
+   else{const r=rect(),d=arcballDelta(arcballPoint(old.x,old.y,r),arcballPoint(p.x,p.y,r));if(d){orientation=ortho(matMul(d,orientation));changedView()}}
+  }else if(points.size===2){
+   const g=gesture(),oldG=previousGesture;
+   if(oldG&&g){panBy(g.x-oldG.x,g.y-oldG.y);if(g.d>10&&oldG.d>10){let a=g.angle-oldG.angle;a=Math.atan2(Math.sin(a),Math.cos(a));if(Math.abs(a)>.001)rollBy(a);zoomTo(zoom*g.d/oldG.d,g.x,g.y)}}
+   previousGesture=g;
+  }
+  render();
+ });
+ function focusAt(x,y){
+  const r=rect();panBy(r.left+r.width/2-x,r.top+r.height/2-y);render();
+ }
+ function end(e){
+  const p=points.get(e.pointerId);points.delete(e.pointerId);previousGesture=points.size===2?gesture():null;
+  if(e.type==='pointerup'&&p?.type==='touch'&&!p.multi&&Math.hypot(p.x-p.sx,p.y-p.sy)<7&&Date.now()-p.time<270){
+   if(lastTap&&Date.now()-lastTap.time<320&&Math.hypot(p.x-lastTap.x,p.y-lastTap.y)<26){focusAt(p.x,p.y);lastTap=null}
+   else lastTap={x:p.x,y:p.y,time:Date.now()};
+  }
+ }
  for(const name of ['pointerup','pointercancel','lostpointercapture'])cv.addEventListener(name,end);
- cv.addEventListener('wheel',e=>{e.preventDefault();zoom=clamp(zoom*Math.exp(-e.deltaY*.0015),.45,3.2);render()},{passive:false});
- cv.addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','+','-','='].includes(e.key))return;e.preventDefault();if(e.key==='ArrowLeft')yaw-=.12;if(e.key==='ArrowRight')yaw+=.12;if(e.key==='ArrowUp')pitch+=.12;if(e.key==='ArrowDown')pitch-=.12;if(e.key==='+'||e.key==='=')zoom=clamp(zoom*1.15,.45,3.2);if(e.key==='-')zoom=clamp(zoom/1.15,.45,3.2);activeView='';refreshButtons();render()});
+ cv.addEventListener('contextmenu',e=>e.preventDefault());
+ cv.addEventListener('dblclick',e=>{e.preventDefault();focusAt(e.clientX,e.clientY)});
+ cv.addEventListener('wheel',e=>{e.preventDefault();zoomTo(zoom*Math.exp(-e.deltaY*.0015),e.clientX,e.clientY);render()},{passive:false});
+ cv.addEventListener('keydown',e=>{
+  const k=e.key;if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','+','-','=','q','e','Q','E'].includes(k))return;e.preventDefault();
+  if(k==='+'||k==='=')zoomTo(zoom*1.15);else if(k==='-')zoomTo(zoom/1.15);else if(k.toLowerCase()==='q'||k.toLowerCase()==='e')rollBy(k.toLowerCase()==='q'?.13:-.13);
+  else if(e.shiftKey||panMode)panBy(k==='ArrowLeft'?-32:k==='ArrowRight'?32:0,k==='ArrowUp'?-32:k==='ArrowDown'?32:0);
+  else{const axis=k==='ArrowLeft'||k==='ArrowRight'?[0,1,0]:[1,0,0],a=(k==='ArrowLeft'||k==='ArrowDown')?-.12:.12;orientation=ortho(matMul(axisRot(axis,a),orientation));changedView()}
+  render();
+ });
  const observer='ResizeObserver'in window?new ResizeObserver(render):null;observer?.observe(cv);window.addEventListener('resize',render);render();
  return {selection:()=>mode,destroy(){if(disposed)return;disposed=true;if(frame)cancelAnimationFrame(frame);observer?.disconnect();window.removeEventListener('resize',render);for(const m of [...pm,...gm,springBuffer,nutBuffer,thrustBuffer,shaftBuffer,hitchBuffer])gl.deleteBuffer(m.b);gl.deleteProgram(program);gl.deleteShader(vs);gl.deleteShader(fs);select.remove();root.replaceChildren()}};
 }
