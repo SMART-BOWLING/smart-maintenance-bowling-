@@ -610,8 +610,8 @@ function springMotion(spread){
  const detach=springCl((spread-.13)/.05);
  // Lift the key completely past the OUT end of the shaft before it
  // unwinds or moves sideways. It cannot pass through the spindle tip.
- const liftDistance=Math.max(0,springHookY-(springH-2*springWire)-shaftTip+2.0);
- const lift=liftDistance*springCl(spread/.035)*(1-detach);
+ const liftDistance=Math.max(0,springHookY-(springH-2*springWire)-shaftTip+4.5);
+ const lift=liftDistance*springCl(spread/.035)*(1-springCl((detach-.72)/.28));
  const nutQ=springCl((spread-springReleaseEnd)/.14);
  const core=springCl((spread-.32)/.68);
  const extract=springCl(detach/.72),clear=springCl((detach-.72)/.28);
@@ -639,29 +639,41 @@ function springHookYAt(x){
  const eased=t*t*(3-2*t);
  return springHookY+(springBridgeY-springHookY)*eased;
 }
+// Keyframes of a rigid hook withdrawal through the two oblong holes.
+// Translation and tilt are interpolated; the physical bent wire is unchanged.
+const hookRigidPath=[[0,0,0],[-2,0,0],[-4,0,10],[-5,0,10],[-6,0,15],[-16,0,15],[-17,-.5,15],[-18,-.5,15],[-19,-1,15],[-20,-1,15],[-21,-1.5,15],[-22,-2,15],[-22,-2.6,15],[-22,-3.0,5]];
+const hookRigidDist=hookRigidPath.slice(1).map((p,i)=>Math.hypot(p[0]-hookRigidPath[i][0],p[1]-hookRigidPath[i][1],(p[2]-hookRigidPath[i][2])*.20));
+const hookRigidTotal=hookRigidDist.reduce((sum,d)=>sum+d,0);
+function hookRigidMotion(detach){
+ const extract=springCl(detach/.72),clear=springCl((detach-.72)/.28);
+ let dist=extract*hookRigidTotal,idx=0;
+ while(idx<hookRigidDist.length-1&&dist>hookRigidDist[idx]){dist-=hookRigidDist[idx];idx++}
+ const t=springCl(dist/hookRigidDist[idx]),a=hookRigidPath[idx],b=hookRigidPath[idx+1];
+ const hold=springCl((clear-.45)/.55);
+ const v=a.map((x,k)=>(x+(b[k]-x)*t)*(1-hold));
+ return {dx:v[0],dy:v[1],theta:v[2]*PI/180,clear};
+}
 function springGeometry(relaxed=1,lift=0,detach=1){
- // Release changes the relative turn count and coil diameter, while
- // the straight hook keeps the same anchor point in both plate slots.
- const turns=5.75-.75*relaxed,R=springFreeR*5/turns;
+ // Stretch the helix axially rather than lengthening or deforming its hook.
+ // The first coil has constant radius and the bent terminal is moved rigidly.
+ const turns=5.75-.75*relaxed,R=springFreeR;
  const ax=-Math.sqrt(Math.max(0,R*R-springHookZ*springHookZ)),a0=Math.atan2(springHookZ,ax);
  const a1=a0+turns*TAU,hy=springHookY,travel=springH-2*springWire;
- const extract=springCl(detach/.72),clear=springCl((detach-.72)/.28);
- const slide=-38.8*extract*(1-clear);
- const tip=18.3+slide,anchor=ax+slide,coilLift=24*springCl(extract/.60)*(1-clear);
+ const pose=hookRigidMotion(detach),co=Math.cos(pose.theta),si=Math.sin(pose.theta);
+ const rigid=(x,y)=>[pose.dx+x*co-(y-hy)*si,hy+pose.dy+x*si+(y-hy)*co,springHookZ];
+ const anchor=rigid(ax,hy),slide=anchor[0]-ax,liftBase=anchor[1]-hy,tip=rigid(18.3,springHookYAt(18.3))[0];
  const pts=[],out=[];
  const add=(p)=>{if(!pts.length||Math.hypot(...sub(p,pts.at(-1)))>1e-7)pts.push(p)};
- // Thread the bent end through the fixed guide, then retract its tip
- // along the same path. Only when fully clear may the complete spring
- // lift out and recenter; the bent free shape remains visible.
- const hookTrace=[],nHook=Math.max(16,Math.ceil((tip-anchor)/.4));
+ const hookTrace=[],nHook=106;
  for(let i=0;i<=nHook;i++){
-  const x=tip+(anchor-tip)*i/nHook;
-  const fixed=springHookYAt(x),free=springHookYAt(x-slide),raise=coilLift*springCl((-x-14)/8),y=fixed+(free-fixed)*clear-raise;
-  const q=[x,y,springHookZ];hookTrace.push(q);add(q);
+  const x=18.3+(ax-18.3)*i/nHook;
+  const q=rigid(x,springHookYAt(x));hookTrace.push(q);add(q);
  }
  const N=540;
- for(let i=0;i<=N;i++){const t=i/N,a=a0+turns*TAU*t;add(pos(R,a,hy-coilLift-(travel+lift)*t,slide,0))}
- const clipY=hy-coilLift-travel-lift,ca=Math.cos(a1),sa=Math.sin(a1),h=springKeyHalf;
+ // The base follows the terminal, while the remaining turns elongate
+ // smoothly along the shaft. The hook never becomes a hanging tail.
+ for(let i=0;i<=N;i++){const t=i/N,a=a0+turns*TAU*t;add(pos(R,a,hy+liftBase-(travel+lift)*t,slide,0))}
+ const clipY=hy+liftBase-travel-lift,ca=Math.cos(a1),sa=Math.sin(a1),h=springKeyHalf;
  const local=(x,z,y=clipY)=>[slide+x*ca-z*sa,y,x*sa+z*ca];
  // Tangential exit and two 90-degree bends through the rolled key edges.
  // Smooth the first elbow and bend around the key corner.
@@ -705,7 +717,7 @@ const nutPitch=25.4/18*gearScale,nutAF=15/16*25.4*gearScale,nutH=.34*25.4*gearSc
 const nutTop=assemblyBottom-.025,nutBottom=nutTop-nutH,nutR=nutAF/Math.sqrt(3);
 const shaftThreadLow=shaftTip+6.6,shaftThreadHigh=nutTop+.28;
 const shaftFlatTop=sleeveHigh+2.1;
-const loadedR=springFreeR*5/5.75,loadedA=Math.atan2(springHookZ,-Math.sqrt(loadedR*loadedR-springHookZ*springHookZ));
+const loadedR=springFreeR,loadedA=Math.atan2(springHookZ,-Math.sqrt(loadedR*loadedR-springHookZ*springHookZ));
 const nutInitialAngle=loadedA+5.75*TAU+PI;
 const nutTravel=nutTop-shaftThreadLow+.12;
 function threadRadius(y,a){
@@ -818,7 +830,7 @@ function fullClutchMotion(spread){
  const pull=springCl(spread/hitchReleaseEnd);
  const local=springCl((spread-hitchReleaseEnd)/(1-hitchReleaseEnd));
  const pose=springMotion(local);
- return {...pose,hitchPull:pull,hitchX:36.5*pull,hitchYoffset:-14*springCl(local/.045)-465*pose.core,local};
+ return {...pose,hitchPull:pull,hitchX:36.5*pull+51*springCl(local/.055),hitchYoffset:-18*springCl(local/.045)-465*pose.core,local};
 }
 
 const vertexShader=`attribute vec3 p;attribute vec3 n;attribute vec3 c;uniform mat3 rot;uniform vec3 offset;uniform float aspect,scale,partAngle;varying vec3 normal,color;void main(){float cs=cos(partAngle),sn=sin(partAngle);vec3 pp=vec3(p.x*cs-p.z*sn,p.y,p.x*sn+p.z*cs);vec3 nn=vec3(n.x*cs-n.z*sn,n.y,n.x*sn+n.z*cs);vec3 v=rot*(pp+offset);normal=rot*nn;color=c;gl_Position=vec4(v.x*scale/aspect,v.y*scale,-v.z/420.,1.);}`;
@@ -923,10 +935,11 @@ function mount(root,options={}){
    const nutOffset=isAssembly?pull-nutTravel*springPose.nutQ-162*coreSpread:0;
    const nutAngle=isAssembly?nutInitialAngle+TAU*nutTravel/nutPitch*springPose.nutQ:0;
    const springBottom=isAssembly?springInfo.clipY-springKeyT+springOffset:0;
-   const hitchBottom=isAssembly?hitchY+springPose.hitchYoffset-hitchR:0;
+   const hitchOffset=isAssembly?Math.min(springPose.hitchYoffset,(springBottom-19-hitchY)*springCl(springPose.local/.035)):0;
+   const hitchBottom=isAssembly?hitchY+hitchOffset-hitchR:0;
    const center=hitchOnly?hitchY:shaftOnly?(shaftTip+shaftEnd)/2:nutOnly?(nutTop+nutBottom)/2:thrustOnly?(thrustHigh+thrustLow)/2:springOnly?(springInfo.clipY+springInfo.hookY)/2:plateOnly?5:isAssembly?(Math.max(shaftEnd,thrustHigh+thrustOffset,sleeveHigh+sleeveOffset)+Math.min(shaftTip,springBottom,nutBottom+nutOffset,hitchBottom,assemblyBottom+discOffset-washer2Gap))/2:wormOnly?(wormTop+wormBottom)/2:drivePlateOnly?(dpBottom+dpTop)/2:frictionOnly?(frictionBottom+frictionTop)/2:washerOnly?(washerBottom+washerTop)/2:sleeveOnly?(sleeveLow+sleeveHigh)/2:16.5+linerGap/2;
    const base=hitchOnly?.032:shaftOnly?.0068:(nutOnly||thrustOnly)?.077:springOnly?.023:washerOnly?.079:wormOnly?.052:(pinionOnly||bushingOnly||sleeveOnly)?.037:.016;
-   const fit=isAssembly?Math.min(1,100/(100+Math.abs(springInfo.slide)*1.1),100/(Math.max(shaftEnd,thrustHigh+thrustOffset,sleeveHigh+sleeveOffset)-Math.min(shaftTip,springBottom,nutBottom+nutOffset,hitchBottom,assemblyBottom+discOffset-washer2Gap)+12*coreSpread)):pinionOnly?35/(35+linerGap):1;
+   const fit=isAssembly?Math.min(1,100/(100+Math.max(Math.abs(springInfo.slide)*1.1,Math.max(0,springPose.hitchX-50)*.85)),100/(Math.max(shaftEnd,thrustHigh+thrustOffset,sleeveHigh+sleeveOffset)-Math.min(shaftTip,springBottom,nutBottom+nutOffset,hitchBottom,assemblyBottom+discOffset-washer2Gap)+12*coreSpread)):pinionOnly?35/(35+linerGap):1;
    gl.uniform1f(uniforms.aspect,w/h);gl.uniform1f(uniforms.scale,base*fit*zoom*Math.min(1,w/h));
    const draw=(m,dy,angle=0,dx=0)=>{gl.uniform1f(uniforms.partAngle,angle);gl.uniform3f(uniforms.offset,dx,dy-center,0);gl.bindBuffer(gl.ARRAY_BUFFER,m.b);for(const [a,i] of [[p,0],[n,12],[c,24]]){gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,3,gl.FLOAT,false,36,i)}gl.drawArrays(gl.TRIANGLES,0,m.count)};
    if(isAssembly||plateOnly)for(const m of pm)draw(m,discOffset);
@@ -942,7 +955,7 @@ function mount(root,options={}){
    if(isAssembly||nutOnly)draw(nutBuffer,nutOffset,nutAngle);
    if(isAssembly||thrustOnly)draw(thrustBuffer,thrustOffset);
    if(isAssembly||shaftOnly)draw(shaftBuffer,0);
-   if(isAssembly||hitchOnly)draw(hitchBuffer,isAssembly?springPose.hitchYoffset:0,0,isAssembly?springPose.hitchX:0);
+   if(isAssembly||hitchOnly)draw(hitchBuffer,hitchOffset,0,isAssembly?springPose.hitchX:0);
   });
  }
  const points=new Map();let lastDist=0;
