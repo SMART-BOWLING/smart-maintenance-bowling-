@@ -254,7 +254,7 @@ body.embedded.embedded-desktop-nav .topbar #menuButton{display:none!important}bo
 .smb3d-catalog-card{position:relative;min-width:0;border:1px solid var(--line,#e3e5e8);border-radius:10px;background:var(--surface,#fff);overflow:hidden}
 .smb3d-catalog-card.chosen{background:var(--design-soft,#e1ebe4);border-color:var(--design-accent,#527c68)}
 .smb3d-catalog-open{background:transparent;border:0;padding:7px;display:flex;flex-direction:column;align-items:stretch;gap:5px;min-width:0;width:100%;text-align:center}
-.smb3d-preview{display:block;width:100%;aspect-ratio:1;background-size:400% 500%;background-repeat:no-repeat;background-color:#f1f3f5;border-radius:7px}
+.smb3d-preview{display:block;width:100%;aspect-ratio:1;background-size:400% 700%;background-repeat:no-repeat;background-color:#f1f3f5;border-radius:7px}
 .smb3d-part-number{font-size:13px;font-weight:600;white-space:nowrap;padding:6px 0;line-height:1.2}
 .smb3d-card-check{position:absolute;top:11px;right:11px;width:25px;height:25px;margin:0;accent-color:var(--design-accent,#527c68);cursor:pointer;z-index:1}
 .smb3d-part-dialog{width:min(460px,calc(100% - 26px));max-width:none;max-height:calc(100dvh - 26px);margin:auto;border:1px solid var(--line,#e3e5e8);padding:14px;border-radius:14px;background:var(--surface,#fff);color:var(--text,#30343b);overflow:auto;box-shadow:0 12px 40px #0002}
@@ -485,7 +485,7 @@ function pdfAvailable(m){return !!m?.pdf_object_path||!!safeUrl(m?.pdf_url)}
 function encodeManualPath(path){return String(path).split('/').map(encodeURIComponent).join('/')}
 async function manualFileUrl(path){await token();const r=await request('/storage/v1/object/sign/'+MANUAL_BUCKET+'/'+encodeManualPath(path),{method:'POST',body:JSON.stringify({expiresIn:180})});let signed=r?.signedURL||r?.signedUrl;if(!signed)throw Error('Файл недоступен');const result=signed.startsWith('/object/')?BASE+'/storage/v1'+signed:signed.startsWith('/')?BASE+signed:signed;if(new URL(result).origin!==BASE)throw Error('Некорректный адрес файла');return result}
 async function manualPdfOpen(m,newTab=true){const ext=safeUrl(m.pdf_url);if(!m.pdf_object_path){if(ext){if(newTab)window.open(ext,'_blank','noopener');else window.top.location.assign(ext)}return}let tab=null;if(newTab){try{tab=window.open('about:blank','_blank');if(tab)tab.opener=null}catch{}}try{const u=await manualFileUrl(m.pdf_object_path);if(tab)tab.location.href=u;else window.top.location.assign(u)}catch(e){tab?.close();alert(e.message||'Не удалось открыть PDF')}}
-let model3dActive=false,model3dStage='folders',model3dSelection='assembly',model3dChecked=new Set(),model3dViewParts=[],model3dScroll=0,model3dDialog=null,model3dInstance=null,model3dPromise=null,model3dEpoch=0;
+let model3dActive=false,model3dStage='folders',model3dSelection='assembly',model3dChecked=new Set(),model3dViewParts=[],model3dScroll=0,model3dTightScroll=0,model3dViewerFrom='distributor',model3dDialog=null,model3dInstance=null,model3dPromise=null,model3dEpoch=0;
 const model3dCatalog=[
  {id:'assembly',code:'090-006-266',name:'Clutch',preview:0},
  {id:'plate',code:'088-000-192',name:'Clutch Plate Assembly',preview:1},
@@ -504,50 +504,60 @@ const model3dCatalog=[
  {id:'casting',code:'070-007-138',name:'Main Casting Assembly',preview:14},
  {id:'pulley',code:'070-006-666',name:'Distributor Belt Drive Pulley',preview:15},
  {id:'tube',code:'070-006-120',name:'Carriage Support Tube',preview:16},
- {id:'frontsupport',code:'070-006-838',name:'Front Support Assembly',preview:17}
+ {id:'frontsupport',code:'070-006-838',name:'Front Support Assembly',preview:17},
+ {id:'tightener',code:'070-006-160',name:'Belt Tightener Assembly',preview:18,folder:'tightener',assembly:true},
+ {id:'tighttube',code:'070-006-105',name:'Tube Assembly',preview:19,folder:'tightener'},
+ {id:'tightspacer',code:'070-006-108',name:'Spacer, Roller Assembly',preview:20,folder:'tightener'},
+ {id:'tightbolt',code:'809-849-605',name:'Hex Screw, 1/4-20 × 3¾',preview:21,folder:'tightener'},
+ {id:'tightnut',code:'844-049-002',name:'Stover Lock Nut, 1/4-20',preview:22,folder:'tightener'},
+ {id:'tightroller',code:'070-006-011',name:'Pulley Assembly',preview:23,folder:'tightener'},
+ {id:'tightbracket',code:'070-006-106',name:'Tracking Bracket',preview:24,folder:'tightener'},
+ {id:'tightlink',code:'070-006-109',name:'Link',preview:25,folder:'tightener'}
 ];
-const model3dParts=model3dCatalog.filter(p=>p.id!=='assembly'),model3dById=id=>model3dCatalog.find(p=>p.id===id);
+const model3dParts=model3dCatalog.filter(p=>p.id!=='assembly'&&!p.folder),model3dTightParts=model3dCatalog.filter(p=>p.folder==='tightener'&&!p.assembly),model3dById=id=>model3dCatalog.find(p=>p.id===id),model3dVisible=()=>model3dStage==='tightener'?model3dTightParts:model3dParts;
+function model3dListScroll(stage){return stage==='tightener'?model3dTightScroll:stage==='distributor'?model3dScroll:0}
 const model3dSvg=(path)=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+path+'</svg>';
 const model3dCube=model3dSvg('<path d="m12 3 9 5v8l-9 5-9-5V8Zm0 10 9-5M12 13 3 8m9 5v8"/>');
 const model3dFolder=model3dSvg('<path d="M3 6a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v11H3z"/>');
 function canModel3d(){return !!session&&!!$('center').value&&canManual('read')}
 function closeModel3dCard(){const d=model3dDialog;if(!d)return;model3dDialog=null;if(d.open)d.close();d.remove()}
 function unloadModel3d(){model3dEpoch++;model3dInstance?.destroy?.();model3dInstance=null;$('content')?.querySelector('.smb3d-root')?.remove();closeModel3dCard();delete $('content').dataset.model3dStage}
-function clearModel3d(){unloadModel3d();model3dActive=false;model3dStage='folders';model3dSelection='assembly';model3dChecked.clear();model3dViewParts=[];model3dScroll=0;$('model3dPicker')?.remove()}
+function clearModel3d(){unloadModel3d();model3dActive=false;model3dStage='folders';model3dSelection='assembly';model3dChecked.clear();model3dViewParts=[];model3dScroll=0;model3dTightScroll=0;model3dViewerFrom='distributor';$('model3dPicker')?.remove()}
 function loadModel3d(){
  if(window.smbManual3d)return Promise.resolve(window.smbManual3d);
- if(!model3dPromise)model3dPromise=new Promise((resolve,reject)=>{const tag=document.createElement('script');tag.src='../js/models-3d.js?v=20261227-manual-3d-front-corrected';tag.onload=()=>window.smbManual3d?resolve(window.smbManual3d):reject(Error('Модуль недоступен'));tag.onerror=()=>{tag.remove();reject(Error('Не удалось открыть 3D-модели'))};document.head.append(tag)}).catch(e=>{model3dPromise=null;throw e});
+ if(!model3dPromise)model3dPromise=new Promise((resolve,reject)=>{const tag=document.createElement('script');tag.src='../js/models-3d.js?v=20261227-manual-3d-tightener';tag.onload=()=>window.smbManual3d?resolve(window.smbManual3d):reject(Error('Модуль недоступен'));tag.onerror=()=>{tag.remove();reject(Error('Не удалось открыть 3D-модели'))};document.head.append(tag)}).catch(e=>{model3dPromise=null;throw e});
  return model3dPromise;
 }
 function openModel3d(state=null){
  if(!canModel3d()||settingsActive||orderSchemeOrigin)return false;
  generation++;rememberedMarker=null;selected=null;activeScheme=null;schemes=[];parts=[];searchFocus=null;closeSearch();busy(false);clearModel3d();model3dActive=true;
- if(typeof state==='string'&&model3dById(state)){model3dStage='viewer';model3dSelection=state}
+ if(typeof state==='string'&&model3dById(state)){model3dStage='viewer';model3dSelection=state;model3dViewerFrom=model3dById(state)?.folder==='tightener'?'tightener':'distributor'}
  else if(state&&typeof state==='object'){
-  model3dStage=['folders','distributor','viewer'].includes(state.stage)?state.stage:'folders';
+  model3dStage=['folders','distributor','tightener','viewer'].includes(state.stage)?state.stage:'folders';
   model3dChecked=new Set((Array.isArray(state.checked)?state.checked:[]).filter(id=>id!=='assembly'&&model3dById(id)));
   model3dViewParts=(Array.isArray(state.viewParts)?state.viewParts:[]).filter(id=>id!=='assembly'&&model3dById(id));
   model3dSelection=state.selection==='selection'&&model3dViewParts.length>1?'selection':model3dById(state.selection)?state.selection:'assembly';
-  model3dScroll=Math.max(0,Number(state.listScroll)||0);
+  model3dScroll=Math.max(0,Number(state.listScroll)||0);model3dTightScroll=Math.max(0,Number(state.tightScroll)||0);model3dViewerFrom=state.viewerFrom==='tightener'||model3dById(model3dSelection)?.folder==='tightener'?'tightener':'distributor';
  }
- render();$('workspace').scrollTop=model3dStage==='distributor'?model3dScroll:0;return true;
+ render();$('workspace').scrollTop=model3dListScroll(model3dStage);return true;
 }
 function model3dNavigate(stage){
  if(!model3dActive||!canModel3d())return;
  if(model3dStage==='distributor')model3dScroll=$('workspace').scrollTop;
- unloadModel3d();model3dStage=stage;render();$('workspace').scrollTop=stage==='distributor'?model3dScroll:0;
+ if(model3dStage==='tightener')model3dTightScroll=$('workspace').scrollTop;
+ unloadModel3d();model3dStage=stage;render();$('workspace').scrollTop=model3dListScroll(stage);
 }
-function model3dBack(){if(model3dStage==='viewer')model3dNavigate('distributor');else if(model3dStage==='distributor')model3dNavigate('folders');else back()}
+function model3dBack(){if(model3dStage==='viewer')model3dNavigate(model3dViewerFrom);else if(model3dStage==='tightener')model3dNavigate('distributor');else if(model3dStage==='distributor')model3dNavigate('folders');else back()}
 function model3dOpenViewer(id,selectedIds=[]){
  if(!model3dActive||!canModel3d())return;
  const ids=[...new Set(selectedIds.filter(x=>x!=='assembly'&&model3dById(x)))];
  if(id==='selection'){if(!ids.length)return;if(ids.length===1)id=ids[0]}
  else if(!model3dById(id))return;
- model3dSelection=id;model3dViewParts=id==='selection'?ids:[];model3dNavigate('viewer');
+ model3dViewerFrom=model3dStage==='tightener'?'tightener':'distributor';model3dSelection=id;model3dViewParts=id==='selection'?ids:[];model3dNavigate('viewer');
 }
 function model3dLabel(){return model3dSelection==='selection'?'Выбрано '+model3dViewParts.length:model3dSelection==='assembly'?'Clutch':model3dById(model3dSelection)?.code||'3D'}
 function model3dPreview(p){
- const v=node('span','smb3d-preview');v.style.backgroundImage='url(../assets/models3d-preview.webp?v=20261227-manual-3d-front-corrected)';v.style.backgroundPosition=(p.preview%4*100/3)+'% '+(Math.floor(p.preview/4)*100/4)+'%';v.setAttribute('aria-hidden','true');return v;
+ const v=node('span','smb3d-preview');v.style.backgroundImage='url(../assets/models3d-preview.webp?v=20261227-manual-3d-tightener)';v.style.backgroundPosition=(p.preview%4*100/3)+'% '+(Math.floor(p.preview/4)*100/6)+'%';v.setAttribute('aria-hidden','true');return v;
 }
 function model3dIconButton(label,svg,fn){
  const b=node('button','smb-header-action eq-tone-settings smb3d-catalog-icon');b.type='button';b.title=label;b.setAttribute('aria-label',label);b.innerHTML=svg;b.onclick=fn;return b;
@@ -566,24 +576,30 @@ function model3dOpenCard(p){
  if(p.id!=='assembly'){
   const live=()=>model3dDialog===d&&d.isConnected;
   const display=(url,onFail)=>{if(!live()||!url)return onFail?.();const img=node('img');img.alt=p.code;img.decoding='async';img.referrerPolicy='strict-origin-when-cross-origin';img.onload=()=>{if(live())photo.replaceChildren(img)};img.onerror=()=>{if(live())onFail?.()};img.src=url};
-  const official=()=>{if(!live()||p.id==='shaft')return;const code=p.code.replace(/-/g,'');const base='https://eshop.qubicaamf.com/wcsstore/QUBCatalogAssetStore/catalog/thumbnails/WCS-';display(base+code+'.jpg',()=>{if(p.id==='washer')display(base+code+'BG.jpg');else if(p.id==='casting')display(base+'070006136.jpg')})};
+  const official=()=>{if(!live()||p.id==='shaft')return;const code=p.code.replace(/-/g,'');const base='https://eshop.qubicaamf.com/wcsstore/QUBCatalogAssetStore/catalog/thumbnails/WCS-';display(base+code+'.jpg',()=>{if(p.id==='washer'||p.id==='tightbolt'||p.id==='tightnut')display(base+code+'BG.jpg');else if(p.id==='casting')display(base+'070006136.jpg')})};
   findPartPhoto(p.code).then(url=>{if(live()){if(url)display(url,official);else official()}}).catch(official);
  }
 }
 function renderModel3dCatalog(content){
  const shell=node('div','smb3d-catalog-shell');content.className='model3d-catalog';content.replaceChildren(shell);
  if(model3dStage==='folders'){
-  const folder=node('button','smb3d-folder');folder.type='button';folder.innerHTML='<span class="smb3d-folder-icon">'+model3dFolder+'</span><span class="smb3d-folder-label"><strong>DISTRIBUTOR</strong><small>'+model3dParts.length+' деталей</small></span>'+model3dSvg('<path d="m9 6 6 6-6 6"/>');folder.onclick=()=>model3dNavigate('distributor');shell.append(folder);return;
+  const folder=node('button','smb3d-folder');folder.type='button';folder.innerHTML='<span class="smb3d-folder-icon">'+model3dFolder+'</span><span class="smb3d-folder-label"><strong>DISTRIBUTOR</strong><small>'+(model3dParts.length+model3dTightParts.length)+' деталей</small></span>'+model3dSvg('<path d="m9 6 6 6-6 6"/>');folder.onclick=()=>model3dNavigate('distributor');shell.append(folder);return;
  }
+ if(model3dStage==='distributor'){
+  const folder=node('button','smb3d-folder');folder.type='button';folder.innerHTML='<span class="smb3d-folder-icon">'+model3dFolder+'</span><span class="smb3d-folder-label"><strong>070-006-160</strong><small>'+model3dTightParts.length+' деталей</small></span>'+model3dSvg('<path d="m9 6 6 6-6 6"/>');folder.onclick=()=>model3dNavigate('tightener');shell.append(folder);
+ }else{
+  const assembled=node('button','smb3d-folder');assembled.type='button';assembled.innerHTML='<span class="smb3d-folder-icon">'+model3dCube+'</span><span class="smb3d-folder-label"><strong>070-006-160</strong><small>В сборе</small></span>'+model3dSvg('<path d="m9 6 6 6-6 6"/>');assembled.onclick=()=>model3dOpenViewer('tightener');shell.append(assembled);
+ }
+ const visible=model3dVisible(),checkedHere=()=>visible.filter(p=>model3dChecked.has(p.id)).map(p=>p.id);
  const bar=node('div','smb3d-catalog-bar'),all=node('button','smb3d-select-all'),count=node('span','smb3d-selection-count'),go=node('button','smb3d-primary smb3d-selected-go');all.type=go.type='button';
  const grid=node('div','smb3d-parts-grid'),checks=new Map();
  function refresh(){
-  const n=model3dChecked.size;all.textContent=n===model3dParts.length?'Снять все':'Выбрать все';count.textContent=n?('Выбрано '+n+' из '+model3dParts.length):('Детали · '+model3dParts.length);go.innerHTML=model3dCube+'<span>3D'+(n?' ('+n+')':'')+'</span>';go.disabled=!n;
+  const n=checkedHere().length;all.textContent=n===visible.length?'Снять все':'Выбрать все';count.textContent=n?('Выбрано '+n+' из '+visible.length):('Детали · '+visible.length);go.innerHTML=model3dCube+'<span>3D'+(n?' ('+n+')':'')+'</span>';go.disabled=!n;
   for(const [id,{check,card}] of checks){check.checked=model3dChecked.has(id);card.classList.toggle('chosen',check.checked)}
  }
- all.onclick=()=>{if(model3dChecked.size===model3dParts.length)model3dChecked.clear();else for(const p of model3dParts)model3dChecked.add(p.id);refresh()};
- go.onclick=()=>model3dOpenViewer('selection',Array.from(model3dChecked));bar.append(all,count,go);shell.append(bar,grid);
- for(const p of model3dParts){
+ all.onclick=()=>{if(checkedHere().length===visible.length)for(const p of visible)model3dChecked.delete(p.id);else for(const p of visible)model3dChecked.add(p.id);refresh()};
+ go.onclick=()=>model3dOpenViewer('selection',checkedHere());bar.append(all,count,go);shell.append(bar,grid);
+ for(const p of visible){
   const card=node('article','smb3d-catalog-card'),open=node('button','smb3d-catalog-open'),check=node('input','smb3d-card-check');open.type='button';open.title=p.code;open.setAttribute('aria-label','Карточка '+p.code);open.append(model3dPreview(p),node('span','smb3d-part-number',p.code));open.onclick=()=>model3dOpenCard(p);
   check.type='checkbox';check.setAttribute('aria-label','Выбрать '+p.code);check.onchange=()=>{if(check.checked)model3dChecked.add(p.id);else model3dChecked.delete(p.id);refresh()};
   card.append(open,check);grid.append(card);checks.set(p.id,{check,card});
@@ -600,7 +616,7 @@ function renderModel3d(){
  loadModel3d().then(mod=>{if(!model3dActive||model3dStage!=='viewer'||ticket!==model3dEpoch||!root.isConnected||!canModel3d())return;model3dInstance=mod.mount(root,{hideSelector:true,selection:model3dSelection,selectedParts:model3dViewParts})}).catch(e=>{if(model3dActive&&ticket===model3dEpoch&&root.isConnected)root.replaceChildren(node('div','message',e.message||'3D-модель недоступна'))});
 }
 function manualActionIcon(kind,label,fn){const tone=kind==='add'?'add':kind==='trash'?'delete':'settings',icons={model3d:'<path d="m12 3 9 5v8l-9 5-9-5V8Zm0 10 9-5M12 13 3 8m9 5v8"/>',video:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/>',library:'<rect x="3" y="3" width="18" height="17" rx="2"/><circle cx="8" cy="8" r="1.5"/><path d="m21 15-5-5L5 21"/>',add:'<path d="M12 5v14M5 12h14"/>',edit:'<path d="m14 5 5 5M4 20l4-1L20 7a2.8 2.8 0 0 0-4-4L4 15z"/>',trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 10v7M14 10v7"/>',close:'<path d="m6 6 12 12M18 6 6 18"/>'};const b=node('button','smb-header-action eq-tone-'+tone+' manual-crud-icon');b.type='button';b.title=label;b.setAttribute('aria-label',label);b.innerHTML='<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">'+icons[kind]+'</svg>';b.onclick=e=>{e.stopPropagation();fn()};return b}
-function updateManualActions(){const target=$('manualActions');if(!target)return;target.replaceChildren();target.hidden=true;if(settingsActive||!session||!$('center').value)return;if(model3dActive){target.append(manualActionIcon('close',model3dStage==='viewer'?'Вернуться к деталям':model3dStage==='distributor'?'Вернуться к папкам':'Вернуться к мануалам',model3dBack));target.hidden=false;return;}if(orderSchemeOrigin){if(copyableManualUrl(selected)){target.append(manualLinkButton(selected));target.hidden=false}return;}if(copyableManualUrl(selected))target.append(manualLinkButton(selected));const add=(kind,label,fn)=>target.append(manualActionIcon(kind,label,fn));if(!selected){if(canManual('create'))add('add','Новый мануал',()=>openManualEditor('manual',null));if(canPartsLibrary())add('library','Библиотека запчастей',()=>parent.siteOpenPartsFromManuals?.());if(canVideoManuals())add('video','Видеомануалы',()=>parent.siteOpenManualGroupPage?.('videos'));if(canModel3d())add('model3d','3D-модели',()=>openModel3d())}else if(!activeScheme){if(canManual('create'))add('add','Добавить схему',()=>openManualEditor('scheme',null));if(canManual('edit')||canManual('delete'))add('edit','Управление мануалом',()=>openManualEditor('manual',selected))}else if(canManual('edit')||canManual('delete'))add('edit','Управление схемой',()=>openManualEditor('scheme',activeScheme));target.hidden=!target.children.length}
+function updateManualActions(){const target=$('manualActions');if(!target)return;target.replaceChildren();target.hidden=true;if(settingsActive||!session||!$('center').value)return;if(model3dActive){target.append(manualActionIcon('close',model3dStage==='viewer'?'Вернуться к деталям':model3dStage==='tightener'?'Вернуться в DISTRIBUTOR':model3dStage==='distributor'?'Вернуться к папкам':'Вернуться к мануалам',model3dBack));target.hidden=false;return;}if(orderSchemeOrigin){if(copyableManualUrl(selected)){target.append(manualLinkButton(selected));target.hidden=false}return;}if(copyableManualUrl(selected))target.append(manualLinkButton(selected));const add=(kind,label,fn)=>target.append(manualActionIcon(kind,label,fn));if(!selected){if(canManual('create'))add('add','Новый мануал',()=>openManualEditor('manual',null));if(canPartsLibrary())add('library','Библиотека запчастей',()=>parent.siteOpenPartsFromManuals?.());if(canVideoManuals())add('video','Видеомануалы',()=>parent.siteOpenManualGroupPage?.('videos'));if(canModel3d())add('model3d','3D-модели',()=>openModel3d())}else if(!activeScheme){if(canManual('create'))add('add','Добавить схему',()=>openManualEditor('scheme',null));if(canManual('edit')||canManual('delete'))add('edit','Управление мануалом',()=>openManualEditor('manual',selected))}else if(canManual('edit')||canManual('delete'))add('edit','Управление схемой',()=>openManualEditor('scheme',activeScheme));target.hidden=!target.children.length}
 function manualUploadMime(file,kind){const types={'application/pdf':'pdf','image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/gif':'gif'};let mime=file.type;if(!types[mime])mime=({pdf:'application/pdf',jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',gif:'image/gif'})[file.name.split('.').pop().toLowerCase()];const ext=types[mime];if(!ext||(kind==='manual'?ext!=='pdf':ext==='pdf'))throw Error(kind==='manual'?'Выберите PDF-файл.':'Выберите JPG, PNG, WebP или GIF.');if(!file.size||file.size>50*1024*1024)throw Error('Размер файла должен быть меньше 50 МБ.');return {mime,ext}}
 async function uploadManualFile(file,kind){const {mime,ext}=manualUploadMime(file,kind);await token();const user=await request('/auth/v1/user',{method:'GET'});if(!user?.id)throw Error('Войдите повторно');const path=user.id+'/'+crypto.randomUUID()+'.'+ext;const res=await fetch(BASE+'/storage/v1/object/'+MANUAL_BUCKET+'/'+encodeManualPath(path),{method:'POST',headers:{...headers(),'Content-Type':mime,'x-upsert':'false','cache-control':'private, max-age=0'},body:file});if(!res.ok){const err=await res.json().catch(()=>null);throw Error(err?.message||err?.error||'Не удалось загрузить файл')}return path}
 async function cleanupManualFiles(paths){for(const path of unique((paths||[]).filter(Boolean))){try{await token();await request('/storage/v1/object/'+MANUAL_BUCKET,{method:'DELETE',body:JSON.stringify({prefixes:[path]})})}catch{}}}
@@ -647,7 +663,7 @@ drawer.addEventListener('click',e=>{const r=drawer.getBoundingClientRect();if(e.
 
 function cancelPartSearch(){clearTimeout(partSearchTimer);partSearchTimer=null;partSearchEpoch++;document.body.classList.remove('search-loading')}
 function closeSearch(){cancelPartSearch();$('searchPop').hidden=true;$('searchToggle').setAttribute('aria-expanded','false');$('search').value='';}
-function updateNav(){updateManualActions();const bar=$('crumbs');bar.replaceChildren();bar.classList.toggle('order-manual-origin',!!orderSchemeOrigin);bar.classList.toggle('model3d-crumbs',model3dActive);$('searchWrap').hidden=settingsActive||!session||!!activeScheme||!!orderSchemeOrigin||model3dActive;const add=(label,action)=>{if(bar.children.length)bar.append(node('span','sep','›'));const el=node(action?'button':'span',action?'':'current',label);if(action)el.onclick=action;else el.setAttribute('aria-current','page');bar.append(el)};if(settingsActive){add('Настройки');return}if(orderSchemeOrigin){if(orderSchemeOrigin.source==='parts')add('Мануалы',()=>{parent.siteClearManualLibraryOrigin?.();clearOrderManualContext()});const fromStock=orderSchemeOrigin.source==='stock'||orderSchemeOrigin.source==='store';if(fromStock&&orderSchemeOrigin.fromOrder)add('Заказ запчастей',()=>returnToSchemeOrder('order'));add(orderSchemeOrigin.source==='parts'?'Библиотека запчастей':orderSchemeOrigin.source==='stock'?'Запчасти':orderSchemeOrigin.source==='store'?'Магазин':'Заказ запчастей',()=>returnToSchemeOrder('list'));add(orderSchemeOrigin.partNumber,()=>returnToSchemeOrder('detail'));if(activeScheme){add('Схемы',showOrderSchemeMatches);add(activeScheme.name||activeScheme.scheme_id)}else add('Схемы');return}if(model3dActive){add('Мануалы',back);add('3D-модели',model3dStage!=='folders'?()=>model3dNavigate('folders'):null);if(model3dStage!=='folders')add('DISTRIBUTOR',model3dStage==='viewer'?()=>model3dNavigate('distributor'):null);if(model3dStage==='viewer')add(model3dLabel());bar.scrollLeft=bar.scrollWidth;return}add('Мануалы',selected?back:null);if(selected){add(selected.name||selected.manual_id,activeScheme?backToSchemes:null);if(activeScheme)add(activeScheme.name||activeScheme.scheme_id);}}
+function updateNav(){updateManualActions();const bar=$('crumbs');bar.replaceChildren();bar.classList.toggle('order-manual-origin',!!orderSchemeOrigin);bar.classList.toggle('model3d-crumbs',model3dActive);$('searchWrap').hidden=settingsActive||!session||!!activeScheme||!!orderSchemeOrigin||model3dActive;const add=(label,action)=>{if(bar.children.length)bar.append(node('span','sep','›'));const el=node(action?'button':'span',action?'':'current',label);if(action)el.onclick=action;else el.setAttribute('aria-current','page');bar.append(el)};if(settingsActive){add('Настройки');return}if(orderSchemeOrigin){if(orderSchemeOrigin.source==='parts')add('Мануалы',()=>{parent.siteClearManualLibraryOrigin?.();clearOrderManualContext()});const fromStock=orderSchemeOrigin.source==='stock'||orderSchemeOrigin.source==='store';if(fromStock&&orderSchemeOrigin.fromOrder)add('Заказ запчастей',()=>returnToSchemeOrder('order'));add(orderSchemeOrigin.source==='parts'?'Библиотека запчастей':orderSchemeOrigin.source==='stock'?'Запчасти':orderSchemeOrigin.source==='store'?'Магазин':'Заказ запчастей',()=>returnToSchemeOrder('list'));add(orderSchemeOrigin.partNumber,()=>returnToSchemeOrder('detail'));if(activeScheme){add('Схемы',showOrderSchemeMatches);add(activeScheme.name||activeScheme.scheme_id)}else add('Схемы');return}if(model3dActive){add('Мануалы',back);add('3D-модели',model3dStage!=='folders'?()=>model3dNavigate('folders'):null);if(model3dStage!=='folders')add('DISTRIBUTOR',model3dStage!=='distributor'?()=>model3dNavigate('distributor'):null);if(model3dStage==='tightener'||model3dStage==='viewer'&&model3dViewerFrom==='tightener')add('070-006-160',model3dStage==='viewer'?()=>model3dNavigate('tightener'):null);if(model3dStage==='viewer')add(model3dSelection==='tightener'?'В сборе':model3dLabel());bar.scrollLeft=bar.scrollWidth;return}add('Мануалы',selected?back:null);if(selected){add(selected.name||selected.manual_id,activeScheme?backToSchemes:null);if(activeScheme)add(activeScheme.name||activeScheme.scheme_id);}}
 $('searchToggle').onclick=()=>{if(!$('searchPop').hidden){closeSearch();render();return}$('searchPop').hidden=false;$('searchToggle').setAttribute('aria-expanded','true');$('search').placeholder='Номер запчасти';$('search').setAttribute('aria-label','Поиск по номеру запчасти');$('search').focus()};$('searchClose').onclick=()=>{closeSearch();render();$('searchToggle').focus()};$('search').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();queuePartSearch(true)}};document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('searchPop').hidden){closeSearch();render();$('searchToggle').focus()}});
 document.addEventListener('click',e=>{if($('searchPop').hidden||$('searchWrap').contains(e.target))return;setTimeout(()=>{if(!$('searchPop').hidden){closeSearch();render()}},0)},true);
 
@@ -889,7 +905,7 @@ if(window.parent!==window){
  const clubPicker=node('select');clubPicker.id='embeddedCenter';clubPicker.hidden=true;clubPicker.setAttribute('aria-label','Боулинг-центр');
  let identity=null,loadingShared=false,lastClub=null,restoringPage=false;
  window.smbManualPageMemory={
-  capturePage(){if(!identity||loadingShared||restoringPage||!session)return null;return {model3d:model3dActive?{stage:model3dStage,selection:model3dSelection,checked:[...model3dChecked],viewParts:model3dViewParts,listScroll:model3dStage==='distributor'?$('workspace').scrollTop:model3dScroll}:null,manual:selected?String(selected.manual_id):null,scheme:activeScheme?String(activeScheme.scheme_id):null,marker:activeScheme?rememberedMarker:null,origin:orderSchemeOrigin?{source:orderSchemeOrigin.source||'orders',orderId:orderSchemeOrigin.orderId||null,partId:orderSchemeOrigin.partId||null,partNumber:String(orderSchemeOrigin.partNumber||'').slice(0,100)}:null,scroll:$('workspace').scrollTop}},
+  capturePage(){if(!identity||loadingShared||restoringPage||!session)return null;return {model3d:model3dActive?{stage:model3dStage,selection:model3dSelection,checked:[...model3dChecked],viewParts:model3dViewParts,listScroll:model3dStage==='distributor'?$('workspace').scrollTop:model3dScroll,tightScroll:model3dStage==='tightener'?$('workspace').scrollTop:model3dTightScroll,viewerFrom:model3dViewerFrom}:null,manual:selected?String(selected.manual_id):null,scheme:activeScheme?String(activeScheme.scheme_id):null,marker:activeScheme?rememberedMarker:null,origin:orderSchemeOrigin?{source:orderSchemeOrigin.source||'orders',orderId:orderSchemeOrigin.orderId||null,partId:orderSchemeOrigin.partId||null,partNumber:String(orderSchemeOrigin.partNumber||'').slice(0,100)}:null,scroll:$('workspace').scrollTop}},
   restorePage(x){const a=parent.siteAccount?.();if(!identity||loadingShared||restoringPage||!session||identity!==a?.login||lastClub!==a.active)return false;if(x.model3d&&canModel3d())return openModel3d(x.model3d);const club=$('center').value,m=manuals.find(r=>String(r.manual_id)===String(x.manual)&&r.bowling_center===club);const origin=x.origin?parent.siteRestoreManualOrigin?.(x.origin):null;if(!m&&!origin){$('workspace').scrollTop=Math.max(0,Number(x.scroll)||0);return true}restoringPage=true;(async()=>{try{
   const valid=()=>parent.location.hash==='#manuals'&&identity===a.login&&lastClub===a.active;
   if(origin){await openOrderSchemeTarget(origin);if(!valid())return;const hit=orderSchemeMatches.find(r=>String(r.scheme.scheme_id)===String(x.scheme));if(hit&&String(activeScheme?.scheme_id)!==String(x.scheme))await openPartSearchResult(hit,origin.partNumber)}
