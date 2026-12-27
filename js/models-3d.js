@@ -1117,19 +1117,20 @@ for(let i=0;i<carriageTube.length;i+=9){carriageTube[i]=-carriageTube[i];carriag
 // drawings 6-11/6-13, the 070-006-688 casting photo and the side view
 // in the distributor training video. The central receiver and two pin
 // bores share the previous tube's axis and transverse pin positions.
-const frontSupport=[],frontLocal=[],frontBase=carriageEnd-43,frontTip=carriageEnd+34,
+const frontSupport=[],frontLocal=[],frontBase=carriageEnd-43,frontTip=carriageEnd+86,
  frontCast=[.68,.70,.71],frontEdge=[.59,.61,.63],frontSteel=[.49,.52,.54],frontRace=[.78,.79,.80],frontSeal=[.21,.23,.25];
 // Open sleeve of the cast bracket, with real holes matching the tube.
 // carriageDrilled already maps the local coordinates into the main frame.
-carriageDrilled(frontSupport,15.7,carriageR+.12,frontBase,frontTip,carriageTubeHoles.slice(2),carriageHoleR+.10,frontCast,frontRace);
+carriageDrilled(frontSupport,14.5,carriageR+.12,frontBase,frontTip,carriageTubeHoles.slice(2),carriageHoleR+.10,frontCast,frontRace);
 function frontMapMesh(buf,fn,normal){for(let i=0;i<buf.length;i+=9){const p=fn(buf.slice(i,i+3)),n=normal(buf.slice(i+3,i+6));for(let j=0;j<3;j++){buf[i+j]=p[j];buf[i+3+j]=n[j]}}}
-function frontPlate(contours,lo,hi,map,normal,col=frontCast,bev=.65){
- const B=contours.map((p,i)=>insetContour(p,i?-bev:bev)),b=[];
+function frontPlate(contours,lo,hi,map,normal,col=frontCast,bev=.65,seam=null){
+ const isSeam=p=>seam!==null&&Math.abs(p[1]-seam)<1e-8;
+ const B=contours.map((p,i)=>insetContour(p,i?-bev:bev).map((q,k)=>i===0&&isSeam(p[k])?p[k]:q)),b=[];
  planarFace(b,B,lo,col,false);planarFace(b,B,hi,col,true);
  for(let h=0;h<contours.length;h++){
   const P=contours[h],sign=Math.sign(area(P))*(h?-1:1),layers=[[B[h],lo],[P,lo+bev],[P,hi-bev],[B[h],hi]];
   for(let k=0;k<3;k++){const [A,y]=layers[k],[D,Y]=layers[k+1];
-   for(let i=0;i<P.length;i++){const j=(i+1)%P.length,v=(p,t)=>[p[0],t,p[1]],a=v(A[i],y),c=v(A[j],y),d=v(D[j],Y),e=v(D[i],Y),n=unit(cross(sub(e,a),sub(c,a))).map(t=>t*sign);quad(b,a,c,d,e,col,n)}
+   for(let i=0;i<P.length;i++){const j=(i+1)%P.length,v=(p,t)=>[p[0],t,p[1]],a=v(A[i],y),c=v(A[j],y),d=v(D[j],Y),e=v(D[i],Y),n=unit(cross(sub(e,a),sub(c,a))).map(t=>t*sign);if(h===0&&isSeam(P[i])&&isSeam(P[j]))continue;quad(b,a,c,d,e,col,n)}
   }
  }
  frontMapMesh(b,map,normal);frontLocal.push(...b);
@@ -1143,58 +1144,119 @@ function frontRing(s,v,u0,u1,ro,ri,col=frontSteel,bevel=.35){
  frontAnnulus(b,ro-w,ri,u0,col,false);frontAnnulus(b,ro-w,ri,u1,col,true);
  frontMapMesh(b,p=>[p[1],s+p[0],v+p[2]],n=>[n[1],n[0],n[2]]);frontLocal.push(...b)
 }
-function frontRoller(s,v,side,rad=12.4){
- // Grooved concentric/eccentric guide bearing; V-grooved outer race,
- // machined inner race and recessed dark seal.
- const lo=side>0?32:-43,hi=side>0?43:-32,m=(lo+hi)/2,b=[];
- for(const [a,c,d,e] of [[rad-.5,rad,lo,lo+.5],[rad,rad,lo+.5,m-3],[rad,rad-2.3,m-3,m],[rad-2.3,rad,m,m+3],[rad,rad,m+3,hi-.5],[rad,rad-.5,hi-.5,hi]])frontCylinder(b,a,c,d,e,frontSteel);
- for(const y of [lo,hi])frontAnnulus(b,rad-.5,8.0,y,frontRace,y===hi);
+// 070-006-688 is deliberately asymmetric: precisely TWO upright
+// channels on one side and ONE on the opposite side (OEM photo,
+// exploded drawing 6-13 and training video 3:20–4:05). The sliding
+// carriage guide path is shallower than the inclined support tube.
+const frontNylon=[.88,.86,.76],frontDark=[.20,.22,.23],frontAxisOffset=17;
+function frontHex(s,v,u0,u1,r,col=frontSteel){
+ const b=[];for(let j=0;j<6;j++){const a=j*TAU/6,c=(j+1)*TAU/6,p=pos(r,a,u0),q=pos(r,c,u0),P=pos(r,a,u1),Q=pos(r,c,u1);quad(b,p,q,Q,P,col);tri(b,[0,u0,0],q,p,col,[0,-1,0]);tri(b,[0,u1,0],P,Q,col,[0,1,0])}
+ frontMapMesh(b,p=>[p[1],s+p[0],v+p[2]],n=>[n[1],n[0],n[2]]);frontLocal.push(...b)
+}
+function frontRoller(s,v,side,u,kind){
+ // Exact OEM photos: 070006117 and 070006118 have cream nylon
+ // grooved treads; 701849124 is a narrower plain steel bearing.
+ const nylon=kind!=='steel',rad=nylon?12.5:10.4,w=nylon?9.2:6.4,
+  lo=side>0?u-w:u,hi=side>0?u:u+w,m=(lo+hi)/2,b=[],col=nylon?frontNylon:frontSteel;
+ const prof=nylon?[[rad-.55,lo],[rad,lo+.6],[rad,lo+1.7],[rad-.9,m-1.6],[rad-1.1,m],[rad-.9,m+1.6],[rad,hi-1.7],[rad,hi-.6],[rad-.55,hi]]:[[rad-.35,lo],[rad,lo+.4],[rad,hi-.4],[rad-.35,hi]];
+ for(let j=0;j<prof.length-1;j++)frontCylinder(b,prof[j][0],prof[j+1][0],prof[j][1],prof[j+1][1],col);
+ for(const y of [lo,hi])frontAnnulus(b,prof[0][0],7.2,y,col,y===hi);
  frontMapMesh(b,p=>[p[1],s+p[0],v+p[2]],n=>[n[1],n[0],n[2]]);frontLocal.push(...b);
- frontRing(s,v,lo+.4,hi-.4,8,5.5,frontSeal,.1);frontRing(s,v,lo-.3,hi+.3,5.5,2.85,frontRace,.25);
- // Screw clamps the roller against the side of the cast mounting ear.
- const a=side>0?43:-53,c=side>0?53:-43;
- frontRing(s,v,a,c,2.8,0,frontSteel,.1);
- frontRing(s,v,side>0?51:-55,side>0?55:-51,5.0,0,frontSteel,.3)
+ frontRing(s,v,lo+.1,hi-.1,7.2,5.4,frontSeal,.1);
+ // Eccentric item 4: its offset hex clamp is visible on the face.
+ const cv=v+(kind==='eccentric'?.9:0);
+ frontRing(s,cv,lo-.55,hi+.55,5.6,2.85,frontRace,.28);
+ frontHex(s,cv,side>0?lo-2.4:hi-.35,side>0?lo-.35:hi+2.4,3.8,frontDark);
+ const x0=side>0?u:u-8,x1=side>0?u+8:u;
+ frontRing(s,cv,x0,x1,2.8,0,frontSteel,.2);
+ frontHex(s,cv,side>0?u+7.7:u-10.5,side>0?u+10.5:u-7.7,4.0,frontSteel)
 }
-const armStations=[{s:carriageEnd-19,h:57},{s:carriageEnd+23,h:65}];
-for(const {s,h} of armStations)for(const side of [-1,1]){
- // Continuous curved root of each arm, wide at the receiver and
- // tapered toward the upright flange. The root is kept clear of the
- // central bore and the longitudinal cross-pin holes.
- const wing=roundContour([[side*13,-8],[side*25,-10],[side*39,-6],[side*49,5],[side*52,21],[side*43,23],[side*36,9],[side*25,4],[side*13,5]],2.3);
- frontPlate([wing],s-5.8,s+5.8,p=>[p[0],p[1],p[2]],n=>n,frontCast,.8);
- const profile=roundContour([[s-12,6],[s-13,17],[s-10,h-13],[s-8,h],[s-2,h+6],[s+6,h+5],[s+10,h-1],[s+10,21],[s+11,8],[s+6,3]],2.1);
- const holes=[castCircle(s,h,3.2,48),castCircle(s,h-23,3.0,40)];
- const u0=side>0?43:-51,u1=side>0?51:-43;
- frontPlate([profile,...holes],u0,u1,p=>[p[1],p[0],p[2]],n=>[n[1],n[0],n[2]],frontCast,.7);
- // Stiffening ribs along the two long edges of the upright.
+const armStations=[
+ {s:carriageEnd-19,h:77,side:1,kind:'concentric',eye:true},
+ {s:carriageEnd+73,h:56,side:1,kind:'eccentric',eye:false},
+ {s:carriageEnd+22,h:66,side:-1,kind:'steel',eye:false}
+];
+for(const {s,h,side,kind,eye} of armStations){
+ // Cast shape is a continuous swept channel. Its root curls from the
+ // support sleeve into the straight mounting face; no separate square
+ // brackets or fourth arm as in the previous interpretation.
+ const U=side>0?53:39,inner=U-6.5,join=21;
+ const wing=castRoundSeam([[side*12.6,-8.0],[side*20,-10],[side*29,-9],[side*(U-9),-4],[side*(U-3),3],[side*U,12],[side*U,join],[side*inner,join],[side*inner,13],[side*(U-12),4],[side*27,-1],[side*19,1],[side*12.6,5]],2.7,join);
+ frontPlate([wing],s-5.8,s+5.8,p=>p,n=>n,frontCast,.8,join);
+ const profile=castRoundSeam([[s-5.8,join],[s-8,join+7],[s-9,h-10],[s-8,h],[s-5,h+5],[s,h+7],[s+5,h+5],[s+8,h],[s+9,h-10],[s+8,join+7],[s+5.8,join]],2.1,join);
+ const lower=h-26,holes=[castCircle(s,h,3.15,48),castCircle(s,lower,3.0,40)];
+ const u0=side>0?inner:-U,u1=side>0?U:-inner,face=side*inner;
+ frontPlate([profile,...holes],u0,u1,p=>[p[1],p[0],p[2]],n=>[n[1],n[0],n[2]],frontCast,.68,join);
+ // Channel flanges run the entire bent arm, leaving the recessed web
+ // and the two drilled circular holes clear, as in the casting photo.
  for(const t of [-1,1]){
-  const r=roundContour([[s+t*8-1.8,12],[s+t*8+1.8,12],[s+t*6+1.8,h-6],[s+t*6-1.8,h-6]],1.1);
-  frontPlate([r],side>0?50.5:-53.5,side>0?53.5:-50.5,p=>[p[1],p[0],p[2]],n=>[n[1],n[0],n[2]],frontCast,.4);
+  const r=roundContour([[s+t*6-1.5,join+1],[s+t*6+1.5,join+1],[s+t*7+1.5,h-6],[s+t*7-1.5,h-6]],1.0);
+  frontPlate([r],side>0?inner-2.1:-inner-.2,side>0?inner+.2:-inner+2.1,p=>[p[1],p[0],p[2]],n=>[n[1],n[0],n[2]],frontCast,.42);
+  // Continue the flange along the curved heel instead of stopping
+  // as a separate bar halfway up the casting.
+  const heel=roundContour([[side*15,4],[side*22,2],[side*(U-12),6],[side*(U-8),13],[side*(inner-1),join+1],[side*(inner+1),join+1],[side*(U-4),12],[side*(U-10),3],[side*22,-1],[side*15,1]],1.1);
+  frontPlate([heel],s+t*4.8-1.2,s+t*4.8+1.2,p=>p,n=>n,frontCast,.4);
  }
- frontRing(s,h,u0-.4,u1+.4,6.5,3.2,frontCast,.45);
- frontRoller(s,h-23,side);
+ frontRoller(s,lower,side,face,kind);
+ if(eye){
+  // The highest arm has the additional horizontal eye for the
+  // .313-in spyralign bearing, visible at the end of the drawing.
+  const b=[],r=6.4,ri=3.15;
+  frontCylinder(b,r,r,s-7.5,s+7.5,frontCast);frontCylinder(b,ri,ri,s-7.5,s+7.5,frontRace,true);
+  frontAnnulus(b,r,ri,s-7.5,frontCast,false);frontAnnulus(b,r,ri,s+7.5,frontCast,true);
+  frontMapMesh(b,p=>[side*(U+1)+p[0],p[1],h+4+p[2]],n=>n);frontLocal.push(...b);
+ }
 }
-// The third (lower) bearing/adjustable guide on the rear mounting side.
-// Its small stamped links connect the belt-tightener roller to the casting.
-const tS=carriageEnd-45,tV=31;
+// Video 9:45–9:55 clearly shows the inclined tracking links pivoting
+// BELOW the support sleeve, with their white tensioner roller on the
+// rear (main-casting) side. These are not four guide wheels.
+const tS=carriageEnd-57,tV=38,pS=carriageEnd-43,pV=-19,
+ rollerHalf=23.6,uc=frontAxisOffset;
 for(const side of [-1,1]){
- const a=side>0?33:-39,b=side>0?39:-33;
- const link=roundContour([[carriageEnd-18,10],[carriageEnd-14,18],[tS+5,tV+6],[tS-4,tV+7],[tS-8,tV],[tS-3,tV-6],[carriageEnd-25,6]],1.8);
- frontPlate([link,castCircle(tS,tV,2.8,36),castCircle(carriageEnd-19,12,2.8,36)],a,b,p=>[p[1],p[0],p[2]],n=>[n[1],n[0],n[2]],frontSteel,.4);
- frontRing(carriageEnd-19,12,a-.5,b+.5,5.8,2.8,frontRace,.3);
+ const a=uc+side*26.1-1.25,b=uc+side*26.1+1.25;
+ // triangular integral cast lugs under the sleeve; pivot on the shaft.
+ const lug=roundContour([[pS-1,-8],[pS+12,-8],[pS+5,pV-6],[pS-5,pV-6],[pS-8,pV]],2);
+ frontPlate([lug,castCircle(pS,pV,2.9,36)],side>0?8:-15,side>0?15:-8,p=>[p[1],p[0],p[2]],n=>[n[1],n[0],n[2]],frontCast,.5);
+ const link=roundContour([[pS-5,pV-4],[pS+4,pV-4],[pS+4,pV+8],[tS+5,tV-2],[tS+5,tV+5],[tS-4,tV+6],[tS-7,tV],[tS-5,tV-8],[pS-5,pV+8]],2.0);
+ frontPlate([link,castCircle(tS,tV,3,48),castCircle(pS,pV,2.9,40)],a,b,p=>[p[1],p[0],p[2]],n=>[n[1],n[0],n[2]],frontDark,.36);
+ frontRing(pS,pV,a-1,b+1,5.0,2.8,frontSteel,.35);
+ frontHex(pS,pV,a-2,b+2,4.1,frontSteel);
  frontRing(tS,tV,a-.7,b+.7,6.5,2.8,frontRace,.25);
 }
-// Full-width idler pulley with bearing hubs at both ends, on the
-// two stamped tensioner links (components 7–17 in drawing 6-13).
-frontRing(tS,tV,-33,33,13.1,5.5,[.32,.34,.36],1.0);
-frontRing(tS,tV,-34,-30,10.7,5.5,frontRace,.3);
-frontRing(tS,tV,30,34,10.7,5.5,frontRace,.3);
-frontRing(tS,tV,-40,40,5.5,2.85,frontSteel,.3);
-// Spring-post/clamp feature on the central casting.
-const postS=carriageEnd+3;
+// The long 1/4-inch mounting screw and tube/spacer assemblies
+// span the two cast eyes. They carry both black links on one axis.
+frontRing(pS,pV,uc-30.5,uc+30.5,2.8,0,frontSteel,.2);
+
+frontRing(pS,pV,15,uc+25,4.85,2.85,frontRace,.4);
+frontRing(pS,pV,-8,8,4.85,2.85,frontSteel,.3);
+frontHex(pS,pV,uc-32,uc-28.5,4.15,frontSteel);
+frontHex(pS,pV,uc+28.5,uc+32,4.15,frontSteel);
+// 070-006-011 is a smooth white nylon idler with steel bearing races.
+frontRing(tS,tV,uc-rollerHalf,uc+rollerHalf,13.3,5.2,frontNylon,1.1);
+for(const side of [-1,1]){
+ const l=uc+side*rollerHalf-1.3,r=l+2.6;
+ frontRing(tS,tV,l,r,9.8,7.2,frontRace,.3);
+ frontRing(tS,tV,l+.25,r-.25,7.2,5.2,frontSeal,.12);
+ frontRing(tS,tV,l-.25,r+.25,5.2,2.85,frontRace,.2);
+}
+frontRing(tS,tV,uc-34,uc+34,2.8,0,frontSteel,.3);
+frontHex(tS,tV,uc-34,uc-30.5,4.2,frontSteel);frontHex(tS,tV,uc+30.5,uc+34,4.2,frontSteel);
+// Long black tracking bracket with toothed lip, loops at the idler ends.
+for(const side of [-1,1]){
+ const a=uc+side*26-1.0,b=a+2;
+ const outline=roundContour([[tS-7,tV-3],[tS-5,tV+7],[tS+3,tV+8],[tS+10,tV+3],[tS+17,tV-6],[tS+14,tV-13],[tS+9,tV-13]],1.0);
+ frontPlate([outline,castCircle(tS,tV,3.5,40)],a,b,p=>[p[1],p[0],p[2]],n=>[n[1],n[0],n[2]],frontDark,.3);
+}
 {
- const b=[];frontCylinder(b,4.8,4.8,15,24,frontCast);frontCylinder(b,3,3,24,29,frontSteel);frontAnnulus(b,4.8,0,24,frontCast,true);frontAnnulus(b,3,0,29,frontSteel,true);
+ const P=[[uc-25,tS+13],[uc+25,tS+13],[uc+25,tS+19]];
+ for(let j=0;j<10;j++){const x=uc+25-j*5;P.push([x-1.2,tS+19],[x-1.8,tS+17],[x-3.2,tS+17],[x-3.8,tS+19],[x-5,tS+19])}
+ frontPlate([P.filter((p,i)=>!i||dist2(p,P[i-1])>.02)],tV-13.5,tV-11.5,p=>[p[0],p[2],p[1]],n=>[n[0],n[2],n[1]],frontDark,.25);
+}
+// Pivot stud on the central sleeve, and the small lower lateral eye
+// visible in the OEM picture. The retaining pins remain independent.
+const postS=carriageEnd+20;
+{
+ const b=[];frontCylinder(b,4.5,4.5,14,20,frontCast);frontCylinder(b,2.6,2.6,20,24,frontSteel);frontAnnulus(b,4.5,0,20,frontCast,true);frontAnnulus(b,2.6,0,24,frontSteel,true);
  frontMapMesh(b,p=>[p[0],postS+p[2],p[1]],n=>[n[0],n[2],n[1]]);frontLocal.push(...b);
 }
 frontMapMesh(frontLocal,carriageMap,carriageNormal);for(const v of frontLocal)frontSupport.push(v);
