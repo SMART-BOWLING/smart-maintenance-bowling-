@@ -608,13 +608,16 @@ function springMotion(spread){
  // The chord stays anchored until the spring has relaxed.
  const relaxed=springCl((spread-.035)/.095);
  const detach=springCl((spread-.13)/.05);
- const lift=5.1*springCl(spread/.035)*(1-detach);
+ // Lift the key completely past the OUT end of the shaft before it
+ // unwinds or moves sideways. It cannot pass through the spindle tip.
+ const liftDistance=Math.max(0,springHookY-(springH-2*springWire)-shaftTip+2.0);
+ const lift=liftDistance*springCl(spread/.035)*(1-detach);
  const nutQ=springCl((spread-springReleaseEnd)/.14);
  const core=springCl((spread-.32)/.68);
  const extract=springCl(detach/.72),clear=springCl((detach-.72)/.28);
  const slide=-38.8*extract*(1-clear);
  // No axial movement until the tip has exited BOTH slots.
- return {lift,relaxed,detach,core,extract,clear,slide,nutQ,offset:-6.5*clear-20*nutQ-180*core};
+ return {lift,relaxed,detach,core,extract,clear,slide,nutQ,offset:-24*clear-20*nutQ-180*core};
 }
 function springWireTube(buf,pts,r,col){
  const sides=12,rs=[];
@@ -644,7 +647,7 @@ function springGeometry(relaxed=1,lift=0,detach=1){
  const a1=a0+turns*TAU,hy=springHookY,travel=springH-2*springWire;
  const extract=springCl(detach/.72),clear=springCl((detach-.72)/.28);
  const slide=-38.8*extract*(1-clear);
- const tip=18.3+slide,anchor=ax+slide,coilLift=6.5*extract*(1-clear);
+ const tip=18.3+slide,anchor=ax+slide,coilLift=24*springCl(extract/.60)*(1-clear);
  const pts=[],out=[];
  const add=(p)=>{if(!pts.length||Math.hypot(...sub(p,pts.at(-1)))>1e-7)pts.push(p)};
  // Thread the bent end through the fixed guide, then retract its tip
@@ -765,7 +768,7 @@ function shaftHoleSection(y0,y1,hy,hr,r){
  }
 }
 const tipR=5.22;
-shaftHoleSection(shaftTip+.35,shaftThreadLow,shaftTip+3.1,1.27,tipR);
+shaftHoleSection(shaftTip+.35,shaftThreadLow,shaftTip+3.1,1.47,tipR);
 cylinder(mainShaft,tipR-.26,tipR,shaftTip,shaftTip+.35,shaftCol);
 annulus(mainShaft,tipR-.26,0,shaftTip,shaftCol,false);
 radialFace(mainShaft,shaftThreadLow,()=>tipR,a=>threadRadius(shaftThreadLow,a),shaftCut,144);
@@ -791,6 +794,33 @@ for(const a of [ringA,ringB])quad(mainShaft,pos(rearR-.38,a,ringLo),pos(rearR+1,
 const pinLen=.875*25.4*gearScale,pinR=.187*25.4*gearScale/2;
 springWireTube(mainShaft,[[-pinLen/2,shaftEnd-3.15,0],[pinLen/2,shaftEnd-3.15,0]],pinR,finishEdge);
 
+/* 088-000-184: zinc hitch spring pin, 5/32 x 2-11/16 in.
+   The straight leg goes through the cross-hole in the threaded-end tip;
+   the bent leg rides outside the shaft, as in the manufacturer's photo. */
+const hitchPin=[],hitchR=.148*25.4*gearScale/2,hitchY=shaftTip+3.1;
+const hitchPath=[],hitchCol=[.64,.67,.69];
+const hp=(x,z)=>[x,hitchY,z];
+const pushH=(x,z)=>{hitchPath.push(hp(x,z))};
+function hitchBezier(a,b,c,d,n=18){
+ for(let i=1;i<=n;i++){const t=i/n,u=1-t;pushH(u*u*u*a[0]+3*u*u*t*b[0]+3*u*t*t*c[0]+t*t*t*d[0],u*u*u*a[1]+3*u*u*t*b[1]+3*u*t*t*c[1]+t*t*t*d[1])}
+}
+pushH(-29,0);pushH(10.1,0);
+// Large rounded pull-loop at the head.
+hitchBezier([10.1,0],[16.2,0],[19.0,2.0],[19.0,5.9]);
+hitchBezier([19.0,5.9],[19.0,9.6],[14.6,11.8],[9.0,11.8]);
+hitchBezier([9,11.8],[5.1,11.8],[3.3,8.0],[-.1,7.0]);
+hitchBezier([-.1,7.0],[-3.0,6.7],[-5.4,8.5],[-9.0,8.3]);
+hitchBezier([-9.0,8.3],[-12.0,8.2],[-15.4,6.8],[-18.7,6.9]);
+hitchBezier([-18.7,6.9],[-21.0,7.0],[-23.5,8.9],[-26.0,9.2]);
+springWireTube(hitchPin,hitchPath,hitchR,hitchCol);
+const hitchReleaseEnd=.07;
+function fullClutchMotion(spread){
+ const pull=springCl(spread/hitchReleaseEnd);
+ const local=springCl((spread-hitchReleaseEnd)/(1-hitchReleaseEnd));
+ const pose=springMotion(local);
+ return {...pose,hitchPull:pull,hitchX:36.5*pull,hitchYoffset:-14*springCl(local/.045)-465*pose.core,local};
+}
+
 const vertexShader=`attribute vec3 p;attribute vec3 n;attribute vec3 c;uniform mat3 rot;uniform vec3 offset;uniform float aspect,scale,partAngle;varying vec3 normal,color;void main(){float cs=cos(partAngle),sn=sin(partAngle);vec3 pp=vec3(p.x*cs-p.z*sn,p.y,p.x*sn+p.z*cs);vec3 nn=vec3(n.x*cs-n.z*sn,n.y,n.x*sn+n.z*cs);vec3 v=rot*(pp+offset);normal=rot*nn;color=c;gl_Position=vec4(v.x*scale/aspect,v.y*scale,-v.z/420.,1.);}`;
 const fragmentShader=`precision mediump float;varying vec3 normal,color;void main(){vec3 n=normalize(normal);vec3 l=normalize(vec3(-.55,.8,.8));vec3 l2=normalize(vec3(.7,.18,.7));vec3 l3=normalize(vec3(.1,.9,-.65));float d=max(dot(n,l),0.);float f=max(dot(n,l2),0.);float r=max(dot(n,l3),0.);vec3 h=normalize(l+vec3(0.,0.,1.));vec3 h2=normalize(l2+vec3(0.,0.,1.));float spec=.33*pow(max(dot(n,h),0.),28.)+.16*pow(max(dot(n,h2),0.),12.);float fres=pow(1.-max(n.z,0.),3.);vec3 outc=color*(.43+.52*d+.19*f+.14*r)+vec3(spec+.055*fres);gl_FragColor=vec4(clamp(outc,0.,1.),1.);}`;
 function rotation(yaw,pitch){const c=Math.cos(yaw),s=Math.sin(yaw),a=Math.cos(pitch),b=Math.sin(pitch);return [c,b*s,-a*s,0,a,b,s,-b*c,a*c]}
@@ -808,7 +838,8 @@ const modelOptions=[
  {id:'spring',label:'070-006-128'},
  {id:'nut',label:'835-582-002'},
  {id:'thrust',label:'088-005-119'},
- {id:'shaft',label:'070-006-841'}
+ {id:'shaft',label:'070-006-841'},
+ {id:'hitch',label:'088-000-184'}
 ];
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const icon=(body)=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+body+'</svg>';
@@ -861,7 +892,7 @@ function mount(root,options={}){
  const p=gl.getAttribLocation(program,'p'),n=gl.getAttribLocation(program,'n'),c=gl.getAttribLocation(program,'c'),loc=k=>gl.getUniformLocation(program,k);
  const mesh=data=>{const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW);return {b,count:data.length/9}};
  const pm=[mesh(plate),mesh(bracket),mesh(screws)],gm=[mesh(pinionSteel),mesh(pinionBronze),mesh(driveSleeve),mesh(frictionDisc),mesh(clutchWasher),mesh(drivePlate),mesh(worm)],uniforms={rot:loc('rot'),aspect:loc('aspect'),scale:loc('scale'),offset:loc('offset'),partAngle:loc('partAngle')};
- const springBuffer=mesh([]),nutBuffer=mesh(nut),thrustBuffer=mesh(thrustWasher),shaftBuffer=mesh(mainShaft);let springCache='',springInfo;
+ const springBuffer=mesh([]),nutBuffer=mesh(nut),thrustBuffer=mesh(thrustWasher),shaftBuffer=mesh(mainShaft),hitchBuffer=mesh(hitchPin);let springCache='',springInfo;
  function updateSpring(relaxed,lift,detach){
   const key=relaxed.toFixed(3)+':'+lift.toFixed(3)+':'+detach.toFixed(3);if(key===springCache)return;
   springInfo=springGeometry(relaxed,lift,detach);springCache=key;
@@ -875,8 +906,8 @@ function mount(root,options={}){
    // Matte background; draw the parts in a single shared coordinate system.
    gl.viewport(0,0,w,h);gl.clearColor(.953,.959,.966,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);
    gl.uniformMatrix3fv(uniforms.rot,false,new Float32Array(rotation(yaw,pitch)));
-   const isAssembly=mode==='assembly',pinionOnly=mode==='pinion',bushingOnly=mode==='bushing',sleeveOnly=mode==='sleeve',frictionOnly=mode==='friction',washerOnly=mode==='washer',drivePlateOnly=mode==='driveplate',wormOnly=mode==='worm',plateOnly=mode==='plate',springOnly=mode==='spring',nutOnly=mode==='nut',thrustOnly=mode==='thrust',shaftOnly=mode==='shaft';
-   const springPose=springMotion(isAssembly?spread:1),coreSpread=isAssembly?springPose.core:spread;
+   const isAssembly=mode==='assembly',pinionOnly=mode==='pinion',bushingOnly=mode==='bushing',sleeveOnly=mode==='sleeve',frictionOnly=mode==='friction',washerOnly=mode==='washer',drivePlateOnly=mode==='driveplate',wormOnly=mode==='worm',plateOnly=mode==='plate',springOnly=mode==='spring',nutOnly=mode==='nut',thrustOnly=mode==='thrust',shaftOnly=mode==='shaft',hitchOnly=mode==='hitch';
+   const springPose=fullClutchMotion(isAssembly?spread:1),coreSpread=isAssembly?springPose.core:spread;
    if(isAssembly||springOnly)updateSpring(isAssembly?springPose.relaxed:1,isAssembly?springPose.lift:0,isAssembly?springPose.detach:1);
    // After the spring is released, separate the other components simultaneously along their common axis.
    // At full coreSpread their free visual gaps are approximately the same.
@@ -892,11 +923,12 @@ function mount(root,options={}){
    const nutOffset=isAssembly?pull-nutTravel*springPose.nutQ-162*coreSpread:0;
    const nutAngle=isAssembly?nutInitialAngle+TAU*nutTravel/nutPitch*springPose.nutQ:0;
    const springBottom=isAssembly?springInfo.clipY-springKeyT+springOffset:0;
-   const center=shaftOnly?(shaftTip+shaftEnd)/2:nutOnly?(nutTop+nutBottom)/2:thrustOnly?(thrustHigh+thrustLow)/2:springOnly?(springInfo.clipY+springInfo.hookY)/2:plateOnly?5:isAssembly?(Math.max(shaftEnd,thrustHigh+thrustOffset,sleeveHigh+sleeveOffset)+Math.min(shaftTip,springBottom,nutBottom+nutOffset,assemblyBottom+discOffset-washer2Gap))/2:wormOnly?(wormTop+wormBottom)/2:drivePlateOnly?(dpBottom+dpTop)/2:frictionOnly?(frictionBottom+frictionTop)/2:washerOnly?(washerBottom+washerTop)/2:sleeveOnly?(sleeveLow+sleeveHigh)/2:16.5+linerGap/2;
-   const base=shaftOnly?.0068:(nutOnly||thrustOnly)?.077:springOnly?.023:washerOnly?.079:wormOnly?.052:(pinionOnly||bushingOnly||sleeveOnly)?.037:.016;
-   const fit=isAssembly?Math.min(1,100/(100+Math.abs(springInfo.slide)*1.1),100/(Math.max(shaftEnd,thrustHigh+thrustOffset,sleeveHigh+sleeveOffset)-Math.min(shaftTip,springBottom,nutBottom+nutOffset,assemblyBottom+discOffset-washer2Gap)+12*coreSpread)):pinionOnly?35/(35+linerGap):1;
+   const hitchBottom=isAssembly?hitchY+springPose.hitchYoffset-hitchR:0;
+   const center=hitchOnly?hitchY:shaftOnly?(shaftTip+shaftEnd)/2:nutOnly?(nutTop+nutBottom)/2:thrustOnly?(thrustHigh+thrustLow)/2:springOnly?(springInfo.clipY+springInfo.hookY)/2:plateOnly?5:isAssembly?(Math.max(shaftEnd,thrustHigh+thrustOffset,sleeveHigh+sleeveOffset)+Math.min(shaftTip,springBottom,nutBottom+nutOffset,hitchBottom,assemblyBottom+discOffset-washer2Gap))/2:wormOnly?(wormTop+wormBottom)/2:drivePlateOnly?(dpBottom+dpTop)/2:frictionOnly?(frictionBottom+frictionTop)/2:washerOnly?(washerBottom+washerTop)/2:sleeveOnly?(sleeveLow+sleeveHigh)/2:16.5+linerGap/2;
+   const base=hitchOnly?.032:shaftOnly?.0068:(nutOnly||thrustOnly)?.077:springOnly?.023:washerOnly?.079:wormOnly?.052:(pinionOnly||bushingOnly||sleeveOnly)?.037:.016;
+   const fit=isAssembly?Math.min(1,100/(100+Math.abs(springInfo.slide)*1.1),100/(Math.max(shaftEnd,thrustHigh+thrustOffset,sleeveHigh+sleeveOffset)-Math.min(shaftTip,springBottom,nutBottom+nutOffset,hitchBottom,assemblyBottom+discOffset-washer2Gap)+12*coreSpread)):pinionOnly?35/(35+linerGap):1;
    gl.uniform1f(uniforms.aspect,w/h);gl.uniform1f(uniforms.scale,base*fit*zoom*Math.min(1,w/h));
-   const draw=(m,dy,angle=0)=>{gl.uniform1f(uniforms.partAngle,angle);gl.uniform3f(uniforms.offset,0,dy-center,0);gl.bindBuffer(gl.ARRAY_BUFFER,m.b);for(const [a,i] of [[p,0],[n,12],[c,24]]){gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,3,gl.FLOAT,false,36,i)}gl.drawArrays(gl.TRIANGLES,0,m.count)};
+   const draw=(m,dy,angle=0,dx=0)=>{gl.uniform1f(uniforms.partAngle,angle);gl.uniform3f(uniforms.offset,dx,dy-center,0);gl.bindBuffer(gl.ARRAY_BUFFER,m.b);for(const [a,i] of [[p,0],[n,12],[c,24]]){gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,3,gl.FLOAT,false,36,i)}gl.drawArrays(gl.TRIANGLES,0,m.count)};
    if(isAssembly||plateOnly)for(const m of pm)draw(m,discOffset);
    if(isAssembly||pinionOnly)draw(gm[0],steelOffset);
    if(isAssembly||pinionOnly||bushingOnly)draw(gm[1],bronzeOffset);
@@ -910,6 +942,7 @@ function mount(root,options={}){
    if(isAssembly||nutOnly)draw(nutBuffer,nutOffset,nutAngle);
    if(isAssembly||thrustOnly)draw(thrustBuffer,thrustOffset);
    if(isAssembly||shaftOnly)draw(shaftBuffer,0);
+   if(isAssembly||hitchOnly)draw(hitchBuffer,isAssembly?springPose.hitchYoffset:0,0,isAssembly?springPose.hitchX:0);
   });
  }
  const points=new Map();let lastDist=0;
@@ -921,7 +954,7 @@ function mount(root,options={}){
  cv.addEventListener('wheel',e=>{e.preventDefault();zoom=clamp(zoom*Math.exp(-e.deltaY*.0015),.45,3.2);render()},{passive:false});
  cv.addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','+','-','='].includes(e.key))return;e.preventDefault();if(e.key==='ArrowLeft')yaw-=.12;if(e.key==='ArrowRight')yaw+=.12;if(e.key==='ArrowUp')pitch+=.12;if(e.key==='ArrowDown')pitch-=.12;if(e.key==='+'||e.key==='=')zoom=clamp(zoom*1.15,.45,3.2);if(e.key==='-')zoom=clamp(zoom/1.15,.45,3.2);activeView='';refreshButtons();render()});
  const observer='ResizeObserver'in window?new ResizeObserver(render):null;observer?.observe(cv);window.addEventListener('resize',render);render();
- return {selection:()=>mode,destroy(){if(disposed)return;disposed=true;if(frame)cancelAnimationFrame(frame);observer?.disconnect();window.removeEventListener('resize',render);for(const m of [...pm,...gm,springBuffer,nutBuffer,thrustBuffer,shaftBuffer])gl.deleteBuffer(m.b);gl.deleteProgram(program);gl.deleteShader(vs);gl.deleteShader(fs);select.remove();root.replaceChildren()}};
+ return {selection:()=>mode,destroy(){if(disposed)return;disposed=true;if(frame)cancelAnimationFrame(frame);observer?.disconnect();window.removeEventListener('resize',render);for(const m of [...pm,...gm,springBuffer,nutBuffer,thrustBuffer,shaftBuffer,hitchBuffer])gl.deleteBuffer(m.b);gl.deleteProgram(program);gl.deleteShader(vs);gl.deleteShader(fs);select.remove();root.replaceChildren()}};
 }
 window.smbManual3d={mount};
 })();
