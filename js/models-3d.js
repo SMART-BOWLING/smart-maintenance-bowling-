@@ -418,10 +418,21 @@ annulus(clutchWasher,washerR-washerBevel,washerBore+washerBevel,washerBottom,was
    (away from the friction disc); unmeasured depth is a visual estimate. */
 const drivePlate=[],dpR=49.0,dpTop=frictionBottom-.02,dpThickness=1.45,dpDepth=6.6,dpFloor=26.0,dpRim=38.7;
 const dpMetal=[.37,.39,.40],dpEdge=[.27,.29,.30];
-const dpY=r=>{const u=Math.min(1,Math.max(0,(r-dpFloor)/(dpRim-dpFloor)));return dpTop-dpDepth*(1-u*u*(3-2*u))};
-const dpSlope=r=>{const u=(r-dpFloor)/(dpRim-dpFloor);return u<=0||u>=1?0:dpDepth*6*u*(1-u)/(dpRim-dpFloor)};
-const dpP=(r,a,top)=>pos(r,a,dpY(r)-(top?0:dpThickness));
-const dpN=(r,a,top)=>{const slope=dpSlope(r),sign=top?1:-1;return unit([-slope*Math.cos(a)*sign,sign,-slope*Math.sin(a)*sign])};
+// The slit is a real split in a shallow formed screw surface.
+// Preserve the flat outer friction rim. Near the bore the sheet follows the
+// worm's helical flange; one edge is lifted, and the rise tapers out at the slit tip.
+const screwPitch=5.15,screwGap=.36,screwStart=-PI/2+screwGap,screwTravel=TAU-2*screwGap;
+const dpBase=r=>{const u=Math.min(1,Math.max(0,(r-dpFloor)/(dpRim-dpFloor)));return dpTop-dpDepth*(1-u*u*(3-2*u))};
+const dpPhase=a=>((a+PI/2)%TAU+TAU)%TAU;
+const dpThreadRise=a=>screwPitch*(1-Math.min(1,Math.max(0,(dpPhase(a)-screwGap)/screwTravel)));
+const dpFade=r=>{const t=Math.min(1,Math.max(0,(r-14.2)/(25.35-14.2)));return 1-t*t*(3-2*t)};
+const dpY=(r,a)=>dpBase(r)+dpThreadRise(a)*dpFade(r);
+const dpP=(r,a,top)=>pos(r,a,dpY(r,a)-(top?0:dpThickness));
+const dpN=(r,a,top)=>{
+ const dr=.015,da=.0008,sg=top?1:-1,dyR=(dpY(r+dr,a)-dpY(r-dr,a))/(2*dr);
+ const dyA=dpFade(r)===0?0:(dpY(r,a+da)-dpY(r,a-da))/(2*da*Math.max(r,.1));
+ return unit([(-dyR*Math.cos(a)+dyA*Math.sin(a))*sg,sg,(-dyR*Math.sin(a)-dyA*Math.cos(a))*sg])
+};
 const dpKeyR=8.55,dpKeyHalf=2.05,dpKeyTip=25.4;
 const dpKeyStart=-PI/2+Math.asin(dpKeyHalf/dpKeyR),dpKeyEnd=3*PI/2-Math.asin(dpKeyHalf/dpKeyR);
 const dpKey=arc(dpKeyR,dpKeyStart,dpKeyEnd,100);
@@ -452,7 +463,7 @@ for(const P of dpHoles){
  const sign=Math.sign(area(P));
  for(let i=0;i<P.length;i++){
   const a=P[i],b=P[(i+1)%P.length],v=[b[0]-a[0],b[1]-a[1]],n=unit([-v[1]*sign,0,v[0]*sign]);
-  const A=dpY(Math.hypot(...a)),B=dpY(Math.hypot(...b));
+  const A=dpY(Math.hypot(...a),Math.atan2(a[1],a[0])),B=dpY(Math.hypot(...b),Math.atan2(b[1],b[0]));
   quad(drivePlate,[a[0],A,a[1]],[b[0],B,b[1]],[b[0],B-dpThickness,b[1]],[a[0],A-dpThickness,a[1]],dpEdge,n);
  }
 }
@@ -464,25 +475,24 @@ const dpBottom=dpTop-dpDepth-dpThickness;
    Long hub toward the gold plate; short OUT hub toward the spring. */
 const worm=[],wormR=1.5*25.4*gearScale/2,wormH=.75*25.4*gearScale,wormTop=washerBottom-.02,wormBottom=wormTop-wormH;
 const wormHub=8.08,wormBore=5.98,wormColour=[.185,.195,.205],wormEdge=[.15,.16,.17],wormFace=[.225,.235,.245];
-const wormA0=-PI/2+.36,wormA1=wormA0+TAU-.72,wormPitch=1.56,wormFlangeT=2.36;
-const wormFlangeY=a=>dpBottom-.04-wormPitch*(a-wormA0)/(wormA1-wormA0);
-const toothNotches=[0,PI/2,PI,3*PI/2],wormNotchHalf=.65;
-const wormHoleAt=a=>{
- let r=wormBore;
- for(const t of toothNotches){const d=Math.atan2(Math.sin(a-t),Math.cos(a-t));if(Math.abs(d)<Math.asin(wormNotchHalf/wormBore))r=Math.max(r,Math.min(6.65/Math.cos(d),wormNotchHalf/Math.max(Math.abs(Math.sin(d)),1e-10)))}
- return r;
-};
+const wormA0=screwStart,wormA1=wormA0+screwTravel,wormPitch=screwPitch,wormFlangeT=2.36;
+const wormFlangeY=a=>dpBottom-.04+wormPitch*(1-(a-wormA0)/(wormA1-wormA0));
+// The Dynamic catalogue's side photo shows two long parallel flats
+// and rounded ends, not a circular bore with four arbitrary notches.
+const wormFlat=4.72,wormFlatAngle=0;
+const wormHoleAt=a=>Math.min(wormBore,wormFlat/Math.max(Math.abs(Math.cos(a-wormFlatAngle)),1e-10));
 const whAngles=[...Array.from({length:257},(_,i)=>i*TAU/256)];
-for(const a of toothNotches)for(const b of [-1,1])for(const R of [wormBore,6.65])whAngles.push((a+b*Math.asin(wormNotchHalf/R)+TAU)%TAU);
+for(const a of [wormFlatAngle,wormFlatAngle+PI])for(const b of [-1,1])whAngles.push((a+b*Math.acos(wormFlat/wormBore)+TAU)%TAU);
 whAngles.sort((a,b)=>a-b);
 const whA=whAngles.filter((a,i,v)=>!i||a-v[i-1]>1e-8);
-// Continuous hollow molded hub with notch details on the inner bore.
+// Continuous hollow molded hub with a double-D inner bore.
 cylinder(worm,wormHub-.23,wormHub,wormBottom,wormBottom+.23,wormEdge);
 cylinder(worm,wormHub,wormHub,wormBottom+.23,wormTop-.23,wormColour);
 cylinder(worm,wormHub,wormHub-.23,wormTop-.23,wormTop,wormEdge);
 for(let j=0;j<whA.length-1;j++){
  const a=whA[j],b=whA[j+1],ra=wormHoleAt(a),rb=wormHoleAt(b);
- quad(worm,pos(ra,a,wormBottom),pos(rb,b,wormBottom),pos(rb,b,wormTop),pos(ra,a,wormTop),wormEdge,rad(a,-1),rad(b,-1),rad(b,-1),rad(a,-1));
+ const mid=(a+b)/2,flat=Math.abs(Math.cos(mid-wormFlatAngle))>wormFlat/wormBore,flatN=rad(wormFlatAngle,Math.cos(mid-wormFlatAngle)>0?-1:1),na=flat?flatN:rad(a,-1),nb=flat?flatN:rad(b,-1);
+ quad(worm,pos(ra,a,wormBottom),pos(rb,b,wormBottom),pos(rb,b,wormTop),pos(ra,a,wormTop),wormEdge,na,nb,nb,na);
  for(const y of [wormTop,wormBottom])quad(worm,pos(ra,a,y),pos(wormHub-.23,a,y),pos(wormHub-.23,b,y),pos(rb,b,y),wormFace,[0,y===wormTop?1:-1,0])
 }
 // A continuous C-shaped helicoid, not a solid circular flange.
