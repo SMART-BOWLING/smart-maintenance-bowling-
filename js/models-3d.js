@@ -378,9 +378,9 @@ const fragmentShader=`precision mediump float;varying vec3 normal,color;void mai
 function rotation(yaw,pitch){const c=Math.cos(yaw),s=Math.sin(yaw),a=Math.cos(pitch),b=Math.sin(pitch);return [c,b*s,-a*s,0,a,b,s,-b*c,a*c]}
 
 const modelOptions=[
- {id:'assembly',label:'Сборка · 088-000-192 + 070-006-686',name:'Муфта дистрибьютора'},
- {id:'plate',label:'088-000-192 · Тарелка',name:'Тарелка муфты'},
- {id:'pinion',label:'070-006-686 · Шестерня',name:'Шестерня в сборе'}
+ {id:'assembly',label:'Clutch Assembly'},
+ {id:'plate',label:'088-000-192'},
+ {id:'pinion',label:'070-006-686'}
 ];
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const icon=(body)=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+body+'</svg>';
@@ -397,10 +397,10 @@ function mount(root,options={}){
  const create=(tag,cls,txt)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(txt!==undefined)el.textContent=txt;return el};
  const validMode=m=>modelOptions.some(x=>x.id===m)?m:'assembly';
  let mode=validMode(options.selection),spread=0,yaw=-.35,pitch=.83,zoom=1,activeView='iso',disposed=false;
- const shell=create('div','smb3d-shell'),top=create('div','smb3d-top'),title=create('strong','smb3d-title',modelOptions.find(x=>x.id===mode).name),select=create('select','smb3d-select');
+ const shell=create('div','smb3d-shell'),select=create('select','smb3d-select');
  select.setAttribute('aria-label','Выбрать 3D-модель');
  for(const item of modelOptions){const o=create('option','',item.label);o.value=item.id;select.append(o)}
- select.value=mode;top.append(title,select);shell.append(top);
+ select.value=mode;if(options.headerHost)options.headerHost.replaceChildren(select);else shell.append(select);
  const area=create('div','smb3d-area'),viewport=create('div','smb3d-viewport'),cv=create('canvas','smb3d-canvas');cv.setAttribute('aria-label','Интерактивная 3D-модель');cv.setAttribute('tabindex','0');
  const hint=create('div','smb3d-hint','Вращение · мышь или палец     Масштаб · колесо или два пальца');
  viewport.append(cv,hint);
@@ -421,12 +421,12 @@ function mount(root,options={}){
  button('Сбросить вид',icon('<path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/><circle cx="12" cy="12" r="3"/>'),()=>{[yaw,pitch]=presets.iso;zoom=1;activeView='iso';refreshButtons();render()});
  rail.append(sliderBox,buttons);area.append(viewport,rail);shell.append(area);
  const note=create('div','smb3d-note','Визуальная модель по фото и схеме. Размеры и посадка ориентировочные.');shell.append(note);root.replaceChildren(shell);
- function updateMode(){slider.disabled=mode!=='assembly';sliderBox.classList.toggle('is-disabled',slider.disabled);title.textContent=modelOptions.find(x=>x.id===mode).name;percent.textContent=slider.disabled?'—':Math.round(spread*100)+'%';slider.setAttribute('aria-valuetext',Math.round(spread*100)+'%')}
+ function updateMode(){slider.disabled=mode!=='assembly';sliderBox.classList.toggle('is-disabled',slider.disabled);percent.textContent=slider.disabled?'—':Math.round(spread*100)+'%';slider.setAttribute('aria-valuetext',Math.round(spread*100)+'%')}
  select.addEventListener('change',()=>{mode=validMode(select.value);spread=0;slider.value='0';zoom=1;updateMode();options.onSelection?.(mode);render()});
  slider.addEventListener('input',()=>{spread=clamp(Number(slider.value)/100,0,1);percent.textContent=Math.round(spread*100)+'%';slider.setAttribute('aria-valuetext',percent.textContent);render()});
  updateMode();refreshButtons();
  const gl=cv.getContext('webgl',{antialias:true,alpha:false});
- if(!gl){hint.textContent='WebGL недоступен в этом браузере.';return {destroy(){root.replaceChildren()},selection:()=>mode}}
+ if(!gl){hint.textContent='WebGL недоступен в этом браузере.';return {destroy(){select.remove();root.replaceChildren()},selection:()=>mode}}
  function shader(kind,source){const s=gl.createShader(kind);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s}
  const vs=shader(gl.VERTEX_SHADER,vertexShader),fs=shader(gl.FRAGMENT_SHADER,fragmentShader),program=gl.createProgram();
  gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);
@@ -458,7 +458,7 @@ function mount(root,options={}){
  cv.addEventListener('wheel',e=>{e.preventDefault();zoom=clamp(zoom*Math.exp(-e.deltaY*.0015),.45,3.2);render()},{passive:false});
  cv.addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','+','-','='].includes(e.key))return;e.preventDefault();if(e.key==='ArrowLeft')yaw-=.12;if(e.key==='ArrowRight')yaw+=.12;if(e.key==='ArrowUp')pitch+=.12;if(e.key==='ArrowDown')pitch-=.12;if(e.key==='+'||e.key==='=')zoom=clamp(zoom*1.15,.45,3.2);if(e.key==='-')zoom=clamp(zoom/1.15,.45,3.2);activeView='';refreshButtons();render()});
  const observer='ResizeObserver'in window?new ResizeObserver(render):null;observer?.observe(cv);window.addEventListener('resize',render);render();
- return {selection:()=>mode,destroy(){if(disposed)return;disposed=true;if(frame)cancelAnimationFrame(frame);observer?.disconnect();window.removeEventListener('resize',render);for(const m of [...pm,...gm])gl.deleteBuffer(m.b);gl.deleteProgram(program);gl.deleteShader(vs);gl.deleteShader(fs);root.replaceChildren()}};
+ return {selection:()=>mode,destroy(){if(disposed)return;disposed=true;if(frame)cancelAnimationFrame(frame);observer?.disconnect();window.removeEventListener('resize',render);for(const m of [...pm,...gm])gl.deleteBuffer(m.b);gl.deleteProgram(program);gl.deleteShader(vs);gl.deleteShader(fs);select.remove();root.replaceChildren()}};
 }
 window.smbManual3d={mount};
 })();
