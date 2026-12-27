@@ -1158,14 +1158,29 @@ function frontHex(s,v,u0,u1,r,col=frontSteel){
  // steel threaded bearing on the opposite middle arm. The hex screws
  // enter from the OUTSIDE of the casting into the threaded hubs.
 const frontGuideRollers=[];
+ // Individual part meshes are captured at their actual mounting locations.
+ // The numbered front support assembly remains available as one object.
+ const frontPieces={frontcast:[],frontconcentric:[],fronteccentric:[],frontbearing:[],frontbolt:[],frontcup:[],postsleeve:[],lowerTube:[],lowerSpacer:[],lowerBolt:[],lowerNut:[]};
+ const frontPieceIds=['frontcast','frontconcentric','fronteccentric','frontbearing','frontbolt','frontcup','postsleeve'];
+ function takeFrontPiece(id,at){const b=frontLocal.splice(at);if(b.length)frontPieces[id].push(b)}
+
 function frontScrew(s,v,side,face,depth=16.0){
- const outer=face+side*6.5,lo=Math.min(outer,outer-side*depth),hi=Math.max(outer,outer-side*depth);
- frontRing(s,v,lo,hi,2.31,0,frontSteel,.12);
- const end=outer+side*2.8;
- frontHex(s,v,Math.min(outer,end),Math.max(outer,end),4.1,[.48,.50,.51]);
+ const at=frontLocal.length,outer=face+side*6.5,r=2.31,root=1.93,
+  pitch=25.4*gearScale/20,L=25.4*gearScale,th0=6.0,b=[];
+ // 809-849-165 is the real 1/4-20 × 1 inch hex-head screw.
+ // Keep the actual thread rather than a smooth cylinder when opened.
+ frontCylinder(b,r,r,0,th0,frontSteel);frontCylinder(b,root,root,th0,L-.35,frontSteel);
+ frontCylinder(b,root,1.68,L-.35,L,frontSteel);frontAnnulus(b,1.68,0,L,frontSteel,true);
+ const N=Math.ceil((L-th0-.35)/pitch*28);
+ const P=(t,j)=>{const y=th0+(L-th0-.35)*t,a=(y-th0)*TAU/pitch,rad=j===1?root+(r-root)*Math.min(1,(L-y)/.55,(y-th0+.25)/.55):root;return pos(rad,a,y+(j-1)*pitch*.32)};
+ for(let i=0;i<N;i++)for(let j=0;j<2;j++)quad(b,P(i/N,j),P((i+1)/N,j),P((i+1)/N,j+1),P(i/N,j+1),frontSteel);
+ frontMapMesh(b,p=>[outer-side*p[1],s+p[0],v+p[2]],n=>[-side*n[1],n[0],n[2]]);
+ for(const x of b)frontLocal.push(x);
+ const end=outer+side*2.8;frontHex(s,v,Math.min(outer,end),Math.max(outer,end),4.1,[.48,.50,.51]);
+ takeFrontPiece('frontbolt',at);
 }
 function frontRoller(s,v,side,u,kind){
- const nylon=kind!=='steel',rad=nylon?12.5:10.4,w=nylon?9.2:6.4,
+ const at=frontLocal.length,nylon=kind!=='steel',rad=nylon?12.5:10.4,w=nylon?9.2:6.4,
   gap=1.55,lo=side>0?u-gap-w:u+gap,hi=side>0?u-gap:u+gap+w,m=(lo+hi)/2,b=[],col=nylon?frontNylon:frontSteel;
  // The eccentric hub's axle and wheel centre are not the same axis.
  // A small displacement is visually faithful to the adjustable hub;
@@ -1188,6 +1203,7 @@ function frontRoller(s,v,side,u,kind){
  // The inner ring's raised cylindrical shoulder bears against
  // the mounting land. The nylon/steel outer race has free clearance.
  frontRing(s,cv,Math.min(u,u-side*gap),Math.max(u,u-side*gap),4.55,2.45,frontSteel,.16);
+ takeFrontPiece(kind==='concentric'?'frontconcentric':kind==='eccentric'?'fronteccentric':'frontbearing',at);
  frontScrew(s,cv,side,u,6.5+gap+w-.8);
  frontGuideRollers.push({s:rollerS,v:rollerV,u:m,kind,side,boltS:s,boltV:cv});
 }
@@ -1243,15 +1259,24 @@ for(const {s,h,side,kind,eye} of armStations){
  if(eye){
   // The highest arm has the additional horizontal eye for the
   // .313-in spyralign bearing, visible at the end of the drawing.
-  const b=[],r=6.4,ri=3.15;
+  const b=[],r=6.4,ri=4.18;
   frontCylinder(b,r,r,upperS-7.5,upperS+7.5,frontCast);frontCylinder(b,ri,ri,upperS-7.5,upperS+7.5,frontRace,true);
   frontAnnulus(b,r,ri,upperS-7.5,frontCast,false);frontAnnulus(b,r,ri,upperS+7.5,frontCast,true);
   frontMapMesh(b,p=>[side*(U+3.3)+p[0],p[1],h+9+p[2]],n=>n);frontLocal.push(...b);
-  const cup=[];const bore=.313*25.4*gearScale/2;
-  frontCylinder(cup,3.22,3.22,upperS-7.7,upperS+7.7,frontDark);
-  frontCylinder(cup,bore,bore,upperS-7.7,upperS+7.7,[.83,.83,.80],true);
-  for(const Y of [upperS-7.7,upperS+7.7])frontAnnulus(cup,3.22,bore,Y,frontDark,Y>upperS);
-  frontMapMesh(cup,p=>[side*(U+3.3)+p[0],p[1],h+9+p[2]],n=>n);frontLocal.push(...cup);
+  // 701-710-098 has a short black flanged, white-lined bearing,
+  // pressed in one end, not a long sleeve spanning the entire boss.
+  const cup=[],bore=.313*25.4*gearScale/2,L=upperS-7.5,H=L+5.7;
+  frontCylinder(cup,4.12,4.12,L,H,frontDark);
+  frontCylinder(cup,bore,bore,L-.75,H,[.83,.83,.80],true);
+  frontAnnulus(cup,4.12,bore,H,frontDark,true);
+  frontCylinder(cup,4.8,4.8,L-.75,L,frontDark);
+  frontAnnulus(cup,4.8,bore,L-.75,frontDark,false);
+  frontAnnulus(cup,4.8,4.12,L,frontDark,true);
+  for(let j=0;j<40;j++){
+   const a=j*TAU/40,B=a+.28*TAU/40;
+   quad(cup,pos(4.82,a,L-.65),pos(4.82,B,L-.65),pos(4.82,B,L-.1),pos(4.82,a,L-.1),frontEdge)
+  }
+  frontMapMesh(cup,p=>[side*(U+3.3)+p[0],p[1],h+9+p[2]],n=>n);frontPieces.frontcup.push(cup);
  }
 }
 // 070-006-160 Belt Tightener Assembly, exploded drawing 6-13.
@@ -1461,19 +1486,22 @@ for(const side of [-1,1]){
  const lug=roundContour([[pS-3,-6],[pS+21,-7],[pS+9,pV-3],[pS+4,pV-8.5],[pS-5,pV-8.5],[pS-9,pV-3],[pS-9,pV+4],[pS-4,pV+8]],1.4);
  frontPlate([lug,castCircle(pS,pV,tightTubeR+.16,64)],side>0?8:-11.9,side>0?15:-5.0,p=>[p[1],p[0],p[2]],n=>[n[1],n[0],n[2]],frontCast,.45);
 }
+let lowerAt=frontLocal.length;
 frontRing(pS,pV,uc-tightTubeHalf,uc+tightTubeHalf,tightTubeR,tightTubeR-1.15,[.26,.28,.30],.22);
 for(const side of [-1,1]){
  const end=uc+side*tightTubeHalf;
  frontRing(pS,pV,side<0?end:end-5,side<0?end+5:end,tightTubeR-1.15,tightSpacerR+.04,[.57,.37,.18],.16);
 }
-frontRing(pS,pV,uc-29.78,uc+29.78,tightSpacerR,tightBoltR+.08,frontSteel,.14);
+takeFrontPiece('lowerTube',lowerAt);lowerAt=frontLocal.length;
+frontRing(pS,pV,uc-29.78,uc+29.78,tightSpacerR,tightBoltR+.08,frontSteel,.14);takeFrontPiece('lowerSpacer',lowerAt);lowerAt=frontLocal.length;
 frontRing(pS,pV,uc-34.4,uc+37.6,tightBoltR,0,frontSteel,.15);
-frontHex(pS,pV,uc-34.8,uc-31.85,4.15,frontSteel);
+frontHex(pS,pV,uc-34.8,uc-31.85,4.15,frontSteel);takeFrontPiece('lowerBolt',lowerAt);lowerAt=frontLocal.length;
 // Spring post sleeve 070-006-111 on the lower link pivot, next
 // to the external retaining hardware (the return spring is separate).
 const sleeveProfile=[[4.6,uc+31.85],[4.6,uc+32.45],[3.95,uc+33.0],[3.95,uc+34.5],[4.6,uc+35.0],[4.6,uc+35.5]];
 for(let k=0;k<sleeveProfile.length-1;k++){const [r,a]=sleeveProfile[k],[R,b]=sleeveProfile[k+1];frontRing(pS,pV,a,b,Math.min(r,R),tightBoltR+.08,frontDark,.10)}
-frontHex(pS,pV,uc+35.5,uc+38.5,4.15,frontSteel);
+takeFrontPiece('postsleeve',lowerAt);lowerAt=frontLocal.length;
+frontHex(pS,pV,uc+35.5,uc+38.5,4.15,frontSteel);takeFrontPiece('lowerNut',lowerAt);
 // Translate independent meshes into the same world frame as the front
 // casting, preserving their registered holes. The selected link alone
 // uses only one instance; full assembly uses the mirrored pair.
@@ -1487,8 +1515,9 @@ const tightIds=['tighttube','tightspacer','tightbolt','tightnut','tightroller','
 // visible in the OEM picture. The retaining pins remain independent.
 const postS=carriageEnd+26,postU=2.0;
 {
- // OEM cast-on hook, open toward the tracking spring.
- const tab=roundContour([[postS-4,13.5],[postS+4,13.5],[postS+4,18.25],[postS+2.6,22.5],[postS-.35,23.0],[postS-2.7,21.8],[postS-.8,20.35],[postS-.4,18.9],[postS-3.5,17.0]],.6);
+ // The owner's close-up confirms the cast hook opens away from
+ // the spring body. Turn it 180 degrees about its vertical axis.
+ const tab=roundContour([[postS-4,13.5],[postS+4,13.5],[postS+4,18.25],[postS+2.6,22.5],[postS-.35,23.0],[postS-2.7,21.8],[postS-.8,20.35],[postS-.4,18.9],[postS-3.5,17.0]].map(p=>[2*postS-p[0],p[1]]),.6);
  frontPlate([tab],postU-1.45,postU+1.45,p=>[p[1],p[0],p[2]],n=>[n[1],n[0],n[2]],frontCast,.32);
 }
 // 000-026-031. The OEM photograph shows a compact extension
@@ -1543,6 +1572,12 @@ function trackingSpringGeometry(relax=0){
 const frontTensionSpring=trackingSpringGeometry(0),frontTensionFree=trackingSpringGeometry(1);
 frontMapMesh(frontLocal,carriageMap,carriageNormal);for(const v of frontLocal)frontSupport.push(v);
 for(let i=0;i<frontSupport.length;i+=9){frontSupport[i]=-frontSupport[i];frontSupport[i+3]=-frontSupport[i+3]}
+frontPieces.frontcast.push(frontSupport.slice());
+for(const [id,list] of Object.entries(frontPieces)){if(id==='frontcast')continue;for(const b of list){
+ frontMapMesh(b,carriageMap,carriageNormal);
+ for(let i=0;i<b.length;i+=9){b[i]=-b[i];b[i+3]=-b[i+3]}
+ for(const v of b)frontSupport.push(v);
+}}
 
 const vertexShader=`attribute vec3 p;attribute vec3 n;attribute vec3 c;uniform mat3 rot;uniform vec3 offset;uniform float aspect,scale,partAngle;varying vec3 normal,color;void main(){float cs=cos(partAngle),sn=sin(partAngle);vec3 pp=vec3(p.x*cs-p.z*sn,p.y,p.x*sn+p.z*cs);vec3 nn=vec3(n.x*cs-n.z*sn,n.y,n.x*sn+n.z*cs);vec3 v=rot*(pp+offset);normal=rot*nn;color=c;gl_Position=vec4(v.x*scale/aspect,v.y*scale,-v.z/1350.,1.);}`;
 const fragmentShader=`precision mediump float;varying vec3 normal,color;void main(){vec3 n=normalize(normal);vec3 l=normalize(vec3(-.55,.8,.8));vec3 l2=normalize(vec3(.7,.18,.7));vec3 l3=normalize(vec3(.1,.9,-.65));float d=max(dot(n,l),0.);float f=max(dot(n,l2),0.);float r=max(dot(n,l3),0.);vec3 h=normalize(l+vec3(0.,0.,1.));vec3 h2=normalize(l2+vec3(0.,0.,1.));float spec=.33*pow(max(dot(n,h),0.),28.)+.16*pow(max(dot(n,h2),0.),12.);float fres=pow(1.-max(n.z,0.),3.);vec3 outc=color*(.43+.52*d+.19*f+.14*r)+vec3(spec+.055*fres);gl_FragColor=vec4(clamp(outc,0.,1.),1.);}`;
@@ -1593,6 +1628,8 @@ const modelOptions=[
  {id:'pulley',label:'070-006-666'},
  {id:'tube',label:'070-006-120'},
  {id:'frontsupport',label:'070-006-838'}, {id:'trackspring',label:'000-026-031'},
+ {id:'frontcast',label:'070-006-688'},{id:'frontconcentric',label:'070-006-117'},{id:'fronteccentric',label:'070-006-118'},
+ {id:'frontbearing',label:'701-849-124'},{id:'frontbolt',label:'809-849-165'},{id:'frontcup',label:'701-710-098'},{id:'postsleeve',label:'070-006-111'},
  {id:'tightener',label:'070-006-160'}, {id:'tighttube',label:'070-006-105'}, {id:'tightspacer',label:'070-006-108'}, {id:'tightbolt',label:'809-849-605'}, {id:'tightnut',label:'844-049-002'}, {id:'tightroller',label:'070-006-011'}, {id:'tightbracket',label:'070-006-106'}, {id:'tightlink',label:'070-006-109'}
 ];
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
@@ -1616,7 +1653,7 @@ function mount(root,options={}){
  const turn=q=>[q[0]*trackingC+q[2]*trackingS,q[1],-q[0]*trackingS+q[2]*trackingC];
  const R=turn(r),U=turn(u),D=turn(d);return [R[0],U[0],D[0],R[1],U[1],D[1],R[2],U[2],D[2]]
  }return [r[0],u[0],d[0],r[1],u[1],d[1],r[2],u[2],d[2]]};
- const usesCasting=()=>mode==='casting'||mode==='tube'||mode==='frontsupport'||mode==='trackspring'||mode==='tightener'||tightIds.includes(mode)||mode==='selection'&&(selectedSet.has('casting')||selectedSet.has('tube')||selectedSet.has('frontsupport')||selectedSet.has('trackspring')||selectedSet.has('tightener')||tightIds.some(id=>selectedSet.has(id)));
+ const usesCasting=()=>mode==='casting'||mode==='tube'||mode==='frontsupport'||frontPieceIds.includes(mode)||mode==='trackspring'||mode==='tightener'||tightIds.includes(mode)||mode==='selection'&&(selectedSet.has('casting')||selectedSet.has('tube')||selectedSet.has('frontsupport')||frontPieceIds.some(id=>selectedSet.has(id))||selectedSet.has('trackspring')||selectedSet.has('tightener')||tightIds.some(id=>selectedSet.has(id)));
  let orientation=usesCasting()?castingPerspective():matMul(axisRot([0,0,1],(mode==='assembly'||mode==='selection'||mode==='shaft')?PI/2:0),rotation(-.35,.83));
  let focus=null,renderFocus=[0,0,0],cameraBaseScale=.016;
  const shell=create('div','smb3d-shell'),select=create('select','smb3d-select');
@@ -1690,7 +1727,7 @@ function mount(root,options={}){
  }
  const mesh=data=>{const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW);return {b,count:data.length/9,bounds:meshBounds(data)}};
  const pm=[mesh(plate),mesh(bracket),mesh(screws)],gm=[mesh(pinionSteel),mesh(pinionBronze),mesh(driveSleeve),mesh(frictionDisc),mesh(clutchWasher),mesh(drivePlate),mesh(worm)],uniforms={rot:loc('rot'),aspect:loc('aspect'),scale:loc('scale'),offset:loc('offset'),partAngle:loc('partAngle')};
- const springBuffer=mesh([]),nutBuffer=mesh(nut),thrustBuffer=mesh(thrustWasher),shaftBuffer=mesh(mainShaft),hitchBuffer=mesh(hitchPin),castingBuffer=mesh(mainCasting),pulleyBuffer=mesh(beltPulley),tubeBuffer=mesh(carriageTube),frontBuffer=mesh(frontSupport),frontTensionBuffer=mesh(frontTensionSpring),tightBuffers=Object.fromEntries(Object.entries(tightParts).map(([id,data])=>[id,mesh(data)]));let springCache='',springInfo,trackingCache=-1;
+ const springBuffer=mesh([]),nutBuffer=mesh(nut),thrustBuffer=mesh(thrustWasher),shaftBuffer=mesh(mainShaft),hitchBuffer=mesh(hitchPin),castingBuffer=mesh(mainCasting),pulleyBuffer=mesh(beltPulley),tubeBuffer=mesh(carriageTube),frontBuffer=mesh(frontSupport),frontTensionBuffer=mesh(frontTensionSpring),tightBuffers=Object.fromEntries(Object.entries(tightParts).map(([id,data])=>[id,mesh(data)]));const frontPieceBuffers=Object.fromEntries(Object.entries(frontPieces).map(([id,list])=>[id,list.map(mesh)]));let springCache='',springInfo,trackingCache=-1;
  function updateTrackingSpring(q){
   q=Math.max(0,Math.min(1,q));const key=Math.round(q*500);if(key===trackingCache)return;trackingCache=key;
   const x=key/500,a=frontTensionSpring,b=frontTensionFree,values=new Float32Array(a.length);
@@ -1719,7 +1756,7 @@ function mount(root,options={}){
    // Matte background; draw the parts in a single shared coordinate system.
    gl.viewport(0,0,w,h);gl.clearColor(.953,.959,.966,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);
    gl.uniformMatrix3fv(uniforms.rot,false,new Float32Array(orientation));
-   const isGroup=mode==='selection',isAssembly=mode==='assembly'||isGroup,show=id=>!isGroup||selectedSet.has(id),pinionOnly=mode==='pinion',bushingOnly=mode==='bushing',sleeveOnly=mode==='sleeve',frictionOnly=mode==='friction',washerOnly=mode==='washer',drivePlateOnly=mode==='driveplate',wormOnly=mode==='worm',plateOnly=mode==='plate',springOnly=mode==='spring',nutOnly=mode==='nut',thrustOnly=mode==='thrust',shaftOnly=mode==='shaft',hitchOnly=mode==='hitch',castingOnly=mode==='casting',hasCasting=isGroup&&show('casting'),pulleyOnly=mode==='pulley',hasPulley=isGroup&&show('pulley'),tubeOnly=mode==='tube',hasTube=isGroup&&show('tube'),frontOnly=mode==='frontsupport',hasFront=isGroup&&show('frontsupport'),trackingOnly=mode==='trackspring',hasTracking=isGroup&&show('trackspring'),tightOnly=mode==='tightener',tightPartOnly=tightIds.includes(mode),hasTight=isGroup&&show('tightener'),hasTightParts=isGroup&&tightIds.some(id=>show(id));
+   const isGroup=mode==='selection',isAssembly=mode==='assembly'||isGroup,show=id=>!isGroup||selectedSet.has(id),pinionOnly=mode==='pinion',bushingOnly=mode==='bushing',sleeveOnly=mode==='sleeve',frictionOnly=mode==='friction',washerOnly=mode==='washer',drivePlateOnly=mode==='driveplate',wormOnly=mode==='worm',plateOnly=mode==='plate',springOnly=mode==='spring',nutOnly=mode==='nut',thrustOnly=mode==='thrust',shaftOnly=mode==='shaft',hitchOnly=mode==='hitch',castingOnly=mode==='casting',hasCasting=isGroup&&show('casting'),pulleyOnly=mode==='pulley',hasPulley=isGroup&&show('pulley'),tubeOnly=mode==='tube',hasTube=isGroup&&show('tube'),frontOnly=mode==='frontsupport',hasFront=isGroup&&show('frontsupport'),frontPieceOnly=frontPieceIds.includes(mode),hasFrontCast=isGroup&&show('frontcast'),trackingOnly=mode==='trackspring',hasTracking=isGroup&&show('trackspring'),tightOnly=mode==='tightener',tightPartOnly=tightIds.includes(mode),hasTight=isGroup&&show('tightener'),hasTightParts=isGroup&&tightIds.some(id=>show(id));
    const springPose=isGroup?groupMotion(spread):fullClutchMotion(isAssembly?spread:1),coreSpread=isAssembly?springPose.core:spread;
    if(isAssembly||springOnly)updateSpring(isAssembly?springPose.relaxed:1,isAssembly?springPose.lift:0,isAssembly?springPose.detach:1);
    // After the spring is released, separate the other components simultaneously along their common axis.
@@ -1770,6 +1807,17 @@ function mount(root,options={}){
    // Remove the front support further along the same axis than the tube.
    const frontTravel=hasFront?(hasTube?tubeTravel+100*coreSpread:100*coreSpread):0;
    if(frontOnly||hasFront)queue(frontBuffer,0,0,-carriageCos*frontTravel,carriageSin*frontTravel);
+   // Individual parts retain their own mounting coordinates. A
+   // parent assembly suppresses any explicitly selected duplicates.
+   if(!(frontOnly||hasFront)){
+    for(const id of frontPieceIds){
+     if(mode!==id&&!(isGroup&&show(id)))continue;
+     const list=frontPieceBuffers[id],all=isGroup&&hasFrontCast;
+     const count=all?list.length:Math.min(1,list.length);
+     for(let j=0;j<count;j++){const slide=id==='frontcast'?0:coreSpread*(id==='frontbolt'?95:55)*(j%2?-1:1);queue(list[j],isGroup?slide:0)}
+    }
+    if(hasFrontCast)for(const [id,target] of [['lowerTube','tighttube'],['lowerSpacer','tightspacer'],['lowerBolt','tightbolt'],['lowerNut','tightnut']])if(show(target))for(const m of frontPieceBuffers[id])queue(m,0);
+   }
    if(frontOnly||hasFront||trackingOnly||hasTracking){
     // First lift free of the cast post, then relax the body pitch.
     // A selected spring alone always displays its unstrained shape.
@@ -1804,7 +1852,7 @@ function mount(root,options={}){
    }
    if((isAssembly||hitchOnly)&&show('hitch'))queue(hitchBuffer,hitchOffset,0,isAssembly?springPose.hitchX:0);
    let groupCenter=null,groupScale=0;
-   if((isGroup||castingOnly||pulleyOnly||tubeOnly||frontOnly||trackingOnly||tightOnly||tightPartOnly)&&items.length){
+   if((isGroup||castingOnly||pulleyOnly||tubeOnly||frontOnly||frontPieceOnly||trackingOnly||tightOnly||tightPartOnly)&&items.length){
     const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
     for(const {m,dy,angle,dx,dz} of items){
      const a=Math.cos(angle),b=Math.sin(angle),B=m.bounds;
@@ -1814,7 +1862,7 @@ function mount(root,options={}){
     }
     groupCenter=lo.map((v,i)=>(v+hi[i])/2);const span=Math.max(12,...hi.map((v,i)=>v-lo[i]));groupScale=1.58/span;
    }
-   cameraBaseScale=((isGroup||castingOnly||pulleyOnly||tubeOnly||frontOnly||trackingOnly||tightOnly||tightPartOnly)&&groupScale?groupScale:base*fit)*Math.min(1,w/h);renderFocus=focus||groupCenter||[0,center,0];
+   cameraBaseScale=((isGroup||castingOnly||pulleyOnly||tubeOnly||frontOnly||frontPieceOnly||trackingOnly||tightOnly||tightPartOnly)&&groupScale?groupScale:base*fit)*Math.min(1,w/h);renderFocus=focus||groupCenter||[0,center,0];
    gl.uniform1f(uniforms.aspect,w/h);gl.uniform1f(uniforms.scale,cameraBaseScale*zoom);
    for(const {m,dy,angle,dx,dz} of items){
     gl.uniform1f(uniforms.partAngle,angle);gl.uniform3f(uniforms.offset,dx-renderFocus[0],dy-renderFocus[1],dz-renderFocus[2]);gl.bindBuffer(gl.ARRAY_BUFFER,m.b);for(const [a,i] of [[p,0],[n,12],[c,24]]){gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,3,gl.FLOAT,false,36,i)}gl.drawArrays(gl.TRIANGLES,0,m.count);
@@ -1867,7 +1915,7 @@ function mount(root,options={}){
   render();
  });
  const observer='ResizeObserver'in window?new ResizeObserver(render):null;observer?.observe(cv);window.addEventListener('resize',render);render();
- return {selection:()=>mode,destroy(){if(disposed)return;disposed=true;if(frame)cancelAnimationFrame(frame);observer?.disconnect();window.removeEventListener('resize',render);for(const m of [...pm,...gm,springBuffer,nutBuffer,thrustBuffer,shaftBuffer,hitchBuffer,castingBuffer,pulleyBuffer,tubeBuffer,frontBuffer,frontTensionBuffer,...Object.values(tightBuffers)])gl.deleteBuffer(m.b);gl.deleteProgram(program);gl.deleteShader(vs);gl.deleteShader(fs);select.remove();root.replaceChildren()}};
+ return {selection:()=>mode,destroy(){if(disposed)return;disposed=true;if(frame)cancelAnimationFrame(frame);observer?.disconnect();window.removeEventListener('resize',render);for(const m of [...pm,...gm,springBuffer,nutBuffer,thrustBuffer,shaftBuffer,hitchBuffer,castingBuffer,pulleyBuffer,tubeBuffer,frontBuffer,frontTensionBuffer,...Object.values(tightBuffers),...Object.values(frontPieceBuffers).flat()])gl.deleteBuffer(m.b);gl.deleteProgram(program);gl.deleteShader(vs);gl.deleteShader(fs);select.remove();root.replaceChildren()}};
 }
 window.smbManual3d={mount};
 })();
