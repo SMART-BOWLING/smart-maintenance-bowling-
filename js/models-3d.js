@@ -380,7 +380,8 @@ function rotation(yaw,pitch){const c=Math.cos(yaw),s=Math.sin(yaw),a=Math.cos(pi
 const modelOptions=[
  {id:'assembly',label:'Clutch Assembly'},
  {id:'plate',label:'088-000-192'},
- {id:'pinion',label:'070-006-686'}
+ {id:'pinion',label:'070-006-686'},
+ {id:'bushing',label:'070-006-679'}
 ];
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const icon=(body)=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+body+'</svg>';
@@ -401,8 +402,8 @@ function mount(root,options={}){
  select.setAttribute('aria-label','Выбрать 3D-модель');
  for(const item of modelOptions){const o=create('option','',item.label);o.value=item.id;select.append(o)}
  select.value=mode;if(options.headerHost)options.headerHost.replaceChildren(select);else shell.append(select);
- const area=create('div','smb3d-area'),viewport=create('div','smb3d-viewport'),cv=create('canvas','smb3d-canvas');cv.setAttribute('aria-label','Интерактивная 3D-модель');cv.setAttribute('tabindex','0');
- const hint=create('div','smb3d-hint','Вращение · мышь или палец     Масштаб · колесо или два пальца');
+ const area=create('div','smb3d-area'),viewport=create('div','smb3d-viewport'),cv=create('canvas','smb3d-canvas');cv.setAttribute('aria-label','Интерактивная визуальная 3D-модель; размеры ориентировочные. Вращение мышью или пальцем, масштаб колесом или двумя пальцами.');cv.setAttribute('tabindex','0');
+ const hint=create('div','smb3d-hint','');hint.hidden=true;
  viewport.append(cv,hint);
  const rail=create('div','smb3d-rail'),sliderBox=create('div','smb3d-slider-box');
  const sliderGlyph=create('div','smb3d-slider-glyph');sliderGlyph.innerHTML=icon('<path d="m5 7 7-4 7 4-7 4Zm0 5 7 4 7-4M5 17l7 4 7-4"/>');sliderGlyph.title='Разборка';
@@ -420,13 +421,13 @@ function mount(root,options={}){
  button('Уменьшить',icon('<path d="M5 12h14"/>'),()=>{zoom=clamp(zoom/1.25,.45,3.2);render()});
  button('Сбросить вид',icon('<path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/><circle cx="12" cy="12" r="3"/>'),()=>{[yaw,pitch]=presets.iso;zoom=1;activeView='iso';refreshButtons();render()});
  rail.append(sliderBox,buttons);area.append(viewport,rail);shell.append(area);
- const note=create('div','smb3d-note','Визуальная модель по фото и схеме. Размеры и посадка ориентировочные.');shell.append(note);root.replaceChildren(shell);
- function updateMode(){slider.disabled=mode!=='assembly';sliderBox.classList.toggle('is-disabled',slider.disabled);percent.textContent=slider.disabled?'—':Math.round(spread*100)+'%';slider.setAttribute('aria-valuetext',Math.round(spread*100)+'%')}
+ root.replaceChildren(shell);
+ function updateMode(){slider.disabled=mode!=='assembly'&&mode!=='pinion';sliderBox.classList.toggle('is-disabled',slider.disabled);percent.textContent=slider.disabled?'—':Math.round(spread*100)+'%';slider.setAttribute('aria-valuetext',Math.round(spread*100)+'%')}
  select.addEventListener('change',()=>{mode=validMode(select.value);spread=0;slider.value='0';zoom=1;updateMode();options.onSelection?.(mode);render()});
  slider.addEventListener('input',()=>{spread=clamp(Number(slider.value)/100,0,1);percent.textContent=Math.round(spread*100)+'%';slider.setAttribute('aria-valuetext',percent.textContent);render()});
  updateMode();refreshButtons();
  const gl=cv.getContext('webgl',{antialias:true,alpha:false});
- if(!gl){hint.textContent='WebGL недоступен в этом браузере.';return {destroy(){select.remove();root.replaceChildren()},selection:()=>mode}}
+ if(!gl){hint.hidden=false;hint.textContent='WebGL недоступен в этом браузере.';return {destroy(){select.remove();root.replaceChildren()},selection:()=>mode}}
  function shader(kind,source){const s=gl.createShader(kind);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s}
  const vs=shader(gl.VERTEX_SHADER,vertexShader),fs=shader(gl.FRAGMENT_SHADER,fragmentShader),program=gl.createProgram();
  gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);
@@ -441,12 +442,20 @@ function mount(root,options={}){
    // Matte background; draw the parts in a single shared coordinate system.
    gl.viewport(0,0,w,h);gl.clearColor(.953,.959,.966,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);
    gl.uniformMatrix3fv(uniforms.rot,false,new Float32Array(rotation(yaw,pitch)));
-   const isAssembly=mode==='assembly',center=mode==='plate'?5:16.5,gap=isAssembly?spread*47:0;
-   const base=mode==='pinion'?.037:.016;const fit=isAssembly?1/(1+spread*.12):1;
+   const isAssembly=mode==='assembly',pinionOnly=mode==='pinion',bushingOnly=mode==='bushing',plateOnly=mode==='plate';
+   // First separate the flange/gear from the disc, then extract the liner
+   // along the shaft axis through its flanged end. Both moves are reversible.
+   const discGap=isAssembly?47*clamp(spread/.55,0,1):0;
+   const linerGap=isAssembly?39*clamp((spread-.55)/.45,0,1):pinionOnly?39*spread:0;
+   const discOffset=-discGap/2,steelOffset=discGap/2,bronzeOffset=steelOffset+linerGap;
+   const center=plateOnly?5:isAssembly?(33+bronzeOffset-1.75+discOffset)/2:16.5+linerGap/2;
+   const base=(pinionOnly||bushingOnly)?.037:.016;
+   const fit=isAssembly?Math.min(1,100/(34.75+discGap+linerGap+12*spread)):pinionOnly?35/(35+linerGap):1;
    gl.uniform1f(uniforms.aspect,w/h);gl.uniform1f(uniforms.scale,base*fit*zoom*Math.min(1,w/h));
    const draw=(m,dy)=>{gl.uniform3f(uniforms.offset,0,dy-center,0);gl.bindBuffer(gl.ARRAY_BUFFER,m.b);for(const [a,i] of [[p,0],[n,12],[c,24]]){gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,3,gl.FLOAT,false,36,i)}gl.drawArrays(gl.TRIANGLES,0,m.count)};
-   if(mode!=='pinion')for(const m of pm)draw(m,-gap/2);
-   if(mode!=='plate')for(const m of gm)draw(m,gap/2);
+   if(isAssembly||plateOnly)for(const m of pm)draw(m,discOffset);
+   if(isAssembly||pinionOnly)draw(gm[0],steelOffset);
+   if(isAssembly||pinionOnly||bushingOnly)draw(gm[1],bronzeOffset);
   });
  }
  const points=new Map();let lastDist=0;
