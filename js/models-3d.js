@@ -421,18 +421,14 @@ const dpMetal=[.37,.39,.40],dpEdge=[.27,.29,.30];
 // The slit is a real split in a shallow formed screw surface.
 // Preserve the flat outer friction rim. Near the bore the sheet follows the
 // worm's helical flange; one edge is lifted, and the rise tapers out at the slit tip.
-const screwPitch=5.15,screwGap=.36,screwStart=-PI/2+screwGap,screwTravel=TAU-2*screwGap;
+const screwPitch=(washerBottom-.02-.12)-(dpTop-dpDepth-dpThickness-.04),screwGap=.36,screwStart=-PI/2+screwGap,screwTravel=TAU-2*screwGap;
 const dpBase=r=>{const u=Math.min(1,Math.max(0,(r-dpFloor)/(dpRim-dpFloor)));return dpTop-dpDepth*(1-u*u*(3-2*u))};
 const dpPhase=a=>((a+PI/2)%TAU+TAU)%TAU;
-const dpThreadRise=a=>screwPitch*(1-Math.min(1,Math.max(0,(dpPhase(a)-screwGap)/screwTravel)));
+const dpThreadRise=a=>screwPitch*Math.min(1,Math.max(0,(dpPhase(a)-screwGap)/screwTravel));
 const dpFade=r=>{const t=Math.min(1,Math.max(0,(r-14.2)/(25.35-14.2)));return 1-t*t*(3-2*t)};
-// Keep the lower/outer flight exactly as before. The high-end root
-// sweeps up the hub to just below its end face, matching the owner's sketch.
-const crestHubR=8.08,crestOuterR=1.5*25.4*gearScale/2;
-const crestLift=(washerBottom-.02-.12)-(dpTop-dpDepth-dpThickness-.04+screwPitch);
-const crestRadial=r=>Math.min(1,Math.max(0,(crestOuterR-r)/(crestOuterR-crestHubR)));
-const crestRise=(r,a)=>crestLift*crestRadial(r)*dpThreadRise(a)/screwPitch;
-const dpY=(r,a)=>dpBase(r)+(dpThreadRise(a)+crestRise(r,a))*dpFade(r);
+// Direction follows the owner's correction. Each radial section remains
+// flat; the rise is angular only, and the other end reaches the hub end.
+const dpY=(r,a)=>dpBase(r)+dpThreadRise(a)*dpFade(r);
 const dpP=(r,a,top)=>pos(r,a,dpY(r,a)-(top?0:dpThickness));
 const dpN=(r,a,top)=>{
  const dr=.015,da=.0008,sg=top?1:-1,dyR=(dpY(r+dr,a)-dpY(r-dr,a))/(2*dr);
@@ -499,7 +495,7 @@ const dpBottom=dpTop-dpDepth-dpThickness;
 const worm=[],wormR=1.5*25.4*gearScale/2,wormH=.75*25.4*gearScale,wormTop=washerBottom-.02,wormBottom=wormTop-wormH;
 const wormHub=8.08,wormBore=5.98,wormColour=[.185,.195,.205],wormEdge=[.15,.16,.17],wormFace=[.225,.235,.245];
 const wormA0=screwStart,wormA1=wormA0+screwTravel,wormPitch=screwPitch,wormFlangeT=2.36;
-const wormFlangeY=(a,r=wormR)=>dpBottom-.04+(wormPitch+crestLift*crestRadial(r))*(1-(a-wormA0)/(wormA1-wormA0));
+const wormFlangeY=(a,r=wormR)=>dpBottom-.04+wormPitch*(a-wormA0)/(wormA1-wormA0);
 // The Dynamic catalogue's side photo shows two long parallel flats
 // and rounded ends, not a circular bore with four arbitrary notches.
 const wormFlat=4.72,wormFlatAngle=0;
