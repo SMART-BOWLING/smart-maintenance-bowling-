@@ -1,0 +1,461 @@
+(function(){
+'use strict';
+/* 088-000-192, reconstructed visually from the exact part photo and drawing.
+   Coordinates are proportional model units, not measured engineering dimensions. */
+const PI=Math.PI,TAU=2*PI,H=33,R=50;
+const METAL=[.69,.70,.71],EDGE=[.43,.45,.47],BLUE=[.065,.255,.61],FASTENER=[.69,.72,.74],DARK=[.19,.21,.24];
+const plate=[],bracket=[],screws=[];
+const sub=(a,b)=>a.map((v,i)=>v-b[i]),dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],unit=v=>{const m=Math.hypot(...v);return m?v.map(x=>x/m):[0,1,0]};
+const pos=(r,a,y,x=0,z=0)=>[x+r*Math.cos(a),y,z+r*Math.sin(a)],rad=(a,s=1)=>[s*Math.cos(a),0,s*Math.sin(a)];
+function tri(buf,a,b,c,col,na=null,nb=na,nc=na){const n=unit(cross(sub(b,a),sub(c,a)));for(const [p,q] of [[a,na||n],[b,nb||n],[c,nc||n]])buf.push(...p,...q,...col)}
+function quad(buf,a,b,c,d,col,na=null,nb=na,nc=na,nd=na){tri(buf,a,b,c,col,na,nb,nc);tri(buf,a,c,d,col,na,nc,nd)}
+function cylinder(buf,r0,r1,y0,y1,col,inner=false,a0=0,a1=TAU,x=0,z=0){
+ const N=Math.max(1,Math.ceil((a1-a0)/TAU*192)),sg=inner?-1:1,s=(r0-r1)/(y1-y0||1);
+ for(let i=0;i<N;i++){const a=a0+(a1-a0)*i/N,b=a0+(a1-a0)*(i+1)/N,na=unit([Math.cos(a)*sg,s*sg,Math.sin(a)*sg]),nb=unit([Math.cos(b)*sg,s*sg,Math.sin(b)*sg]);quad(buf,pos(r0,a,y0,x,z),pos(r0,b,y0,x,z),pos(r1,b,y1,x,z),pos(r1,a,y1,x,z),col,na,nb,nb,na)}
+}
+function annulus(buf,ro,ri,y,col,top=true,a0=0,a1=TAU,x=0,z=0){
+ const N=Math.max(1,Math.ceil((a1-a0)/TAU*192)),n=[0,top?1:-1,0];
+ for(let i=0;i<N;i++){const a=a0+(a1-a0)*i/N,b=a0+(a1-a0)*(i+1)/N;quad(buf,pos(ri,a,y,x,z),pos(ro,a,y,x,z),pos(ro,b,y,x,z),pos(ri,b,y,x,z),col,n)}
+}
+function solidBox(buf,x0,x1,y0,y1,z0,z1,col,angle=0,cx=0,cz=0){
+ const P=(x,y,z)=>[cx+x*Math.cos(angle)-z*Math.sin(angle),y,cz+x*Math.sin(angle)+z*Math.cos(angle)];
+ const vertices=[P(x0,y0,z0),P(x1,y0,z0),P(x1,y0,z1),P(x0,y0,z1),P(x0,y1,z0),P(x1,y1,z0),P(x1,y1,z1),P(x0,y1,z1)];
+ for(const f of [[0,1,2,3],[4,7,6,5],[0,4,5,1],[1,5,6,2],[2,6,7,3],[3,7,4,0]])quad(buf,...f.map(i=>vertices[i]),col);
+}
+/* Stamped steel disc: keyed centre and the shaped punch opening.
+   The real opening has a sloping upper edge and two narrow rounded reliefs
+   wrapping around the root of the formed tongue (not a simple rectangle). */
+const outer=48.15,ax=-14.8,bx=13.15,ex=15.6,bz=38.4;
+const topZ=x=>27.2-.137*(x-ax),relief=2.15;
+const az=topZ(bx),topTip=topZ(ex),roundR=relief/2;
+const corners=[[ax,topZ(ax)],[ex,topTip]];
+for(let i=1;i<=12;i++){const a=-PI/2+PI*i/12;corners.push([ex+roundR*Math.cos(a),topTip+roundR+roundR*Math.sin(a)])}
+corners.push([bx,topZ(bx)+relief],[bx,bz-relief],[ex,bz-relief]);
+for(let i=1;i<=12;i++){const a=-PI/2+PI*i/12;corners.push([ex+roundR*Math.cos(a),bz-roundR+roundR*Math.sin(a)])}
+corners.push([ax,bz]);
+// Exact visual profile: round centre with two opposed key extensions.
+// The shoulders are straight, while both outer ends follow a circular arc.
+const centerRadius=8.30,keyRadius=10.45,keyHalfWidth=5.10;
+// Key extensions are deliberately NOT 180 degrees apart. From the rear
+// reference, relative to the rectangular opening and opposite rivet,
+// one key is shifted toward its partner. Both mating profiles use this
+// same asymmetric angular layout; the surrounding wear marks are omitted.
+const keys=[95*PI/180,288*PI/180];
+function keyedRadius(a,core,outer,half){
+ let r=core;
+ for(const c of keys){
+  const d=Math.abs(Math.atan2(Math.sin(a-c),Math.cos(a-c)));
+  if(d<PI/2)r=Math.max(r,Math.min(outer,half/Math.max(Math.sin(d),1e-9)));
+ }
+ return r;
+}
+const rho=a=>keyedRadius(a,centerRadius,keyRadius,keyHalfWidth);
+const wrap=a=>(a%TAU+TAU)%TAU;
+let angles=Array.from({length:257},(_,i)=>i*TAU/256);
+for(const [x,z] of corners)angles.push(wrap(Math.atan2(z,x)));
+for(const r of [centerRadius,keyRadius])for(const c of keys){const d=Math.asin(keyHalfWidth/r);angles.push(wrap(c-d),wrap(c+d))}
+angles=angles.sort((a,b)=>a-b).filter((a,i,arr)=>!i||a-arr[i-1]>1e-7);
+// Intersect each angular wedge with the actual concave punch contour.
+// At an angular vertex the boundary is evaluated using the same edge on
+// both ends of the wedge, so even the narrow relief slots remain open.
+const cross2=(a,b)=>a[0]*b[1]-a[1]*b[0];
+function edgeRadius(a,i){
+ const d=[Math.cos(a),Math.sin(a)],p=corners[i],q=corners[(i+1)%corners.length],e=[q[0]-p[0],q[1]-p[1]];
+ return cross2(p,e)/cross2(d,e);
+}
+function hitEdges(a){
+ const d=[Math.cos(a),Math.sin(a)],hits=[];
+ for(let i=0;i<corners.length;i++){
+  const p=corners[i],q=corners[(i+1)%corners.length],e=[q[0]-p[0],q[1]-p[1]],den=cross2(d,e);
+  if(Math.abs(den)<1e-9)continue;
+  const r=cross2(p,e)/den,u=cross2(p,d)/den;
+  if(r>0&&u>=0&&u<1)hits.push({i,r});
+ }
+ return hits.sort((a,b)=>a.r-b.r).map(h=>h.i);
+}
+function patch(a,b,ra,rb,sa,sb,y,top,col){quad(plate,pos(ra,a,y),pos(sa,a,y),pos(sb,b,y),pos(rb,b,y),col,[0,top?1:-1,0])}
+for(let j=0;j<angles.length-1;j++){
+ const a=angles[j],b=angles[j+1],hits=hitEdges((a+b)/2);
+ for(const [y,top] of [[0,false],[2.1,true]]){
+  let ra=rho(a),rb=rho(b);
+  for(let i=0;i+1<hits.length;i+=2){
+   const sa=edgeRadius(a,hits[i]),sb=edgeRadius(b,hits[i]);
+   patch(a,b,ra,rb,sa,sb,y,top,METAL);
+   ra=edgeRadius(a,hits[i+1]);rb=edgeRadius(b,hits[i+1]);
+  }
+  patch(a,b,ra,rb,outer,outer,y,top,METAL);
+ }
+ quad(plate,pos(rho(a),a,0),pos(rho(b),b,0),pos(rho(b),b,2.1),pos(rho(a),a,2.1),EDGE,rad(a,-1),rad(b,-1),rad(b,-1),rad(a,-1))
+}
+for(let j=0;j<corners.length;j++){
+ const [x,z]=corners[j],[x2,z2]=corners[(j+1)%corners.length];
+ quad(plate,[x,0,z],[x2,0,z2],[x2,2.1,z2],[x,2.1,z],EDGE)
+}
+// Stamped outer rim: modest raised flange on the opposite face
+// (blue retaining bracket facing down), with a rounded rolled edge.
+const rimBottom=-1.75,rimInner=48.35;
+cylinder(plate,49.25,49.84,rimBottom,-1.20,EDGE);
+cylinder(plate,49.84,50,-1.20,.4,EDGE);
+cylinder(plate,50,50,.4,1.30,EDGE);
+// Front face slopes DOWN toward the outer edge, with no raised lip.
+cylinder(plate,50,49.65,1.30,1.60,METAL);
+cylinder(plate,49.65,outer,1.60,2.1,METAL);
+cylinder(plate,rimInner,outer,rimBottom,0,METAL,true);
+annulus(plate,49.25,rimInner,rimBottom,METAL,false);
+// Tongue profile traced from the supplied side-view sketch: short low
+// slope (62:26), long horizontal shelf (73), then the raised end
+// leaning slightly left (6:36 slope). Sketch is scaled to the opening; the tip rises just above the blue casting.
+const midY=1.425,t=1.35,rootX=bx-.05,sketchScale=.09,cornerR=.7;
+const profile=[
+ [bx+.9,midY],
+ [rootX,midY],
+ [rootX-62*sketchScale,midY+26*sketchScale],
+ [rootX-135*sketchScale,midY+26*sketchScale],
+ [rootX-135*sketchScale-(11.75-midY-26*sketchScale)/6,11.75]
+];
+const tipY=profile.at(-1)[1],fold=[];
+const angle=(dx,dy)=>Math.atan2(dy,-dx);
+const add=(x,y,a)=>fold.push({x,y,a});
+add(...profile[0],0);
+for(let j=1;j<profile.length-1;j++){
+ const p=profile[j],a=profile[j-1],b=profile[j+1];
+ const L=Math.hypot(p[0]-a[0],p[1]-a[1]),M=Math.hypot(b[0]-p[0],b[1]-p[1]);
+ const u=[(p[0]-a[0])/L,(p[1]-a[1])/L],v=[(b[0]-p[0])/M,(b[1]-p[1])/M];
+ const delta=Math.acos(Math.max(-1,Math.min(1,u[0]*v[0]+u[1]*v[1])));
+ const trim=Math.min(.93*Math.tan(delta/2),L*.35,M*.35);
+ const A=[p[0]-u[0]*trim,p[1]-u[1]*trim],B=[p[0]+v[0]*trim,p[1]+v[1]*trim];
+ add(...A,angle(...u));
+ for(let k=1;k<=18;k++){
+  const w=k/18,q=1-w;
+  const x=q*q*A[0]+2*q*w*p[0]+w*w*B[0],y=q*q*A[1]+2*q*w*p[1]+w*w*B[1];
+  const dx=q*(p[0]-A[0])+w*(B[0]-p[0]),dy=q*(p[1]-A[1])+w*(B[1]-p[1]);
+  add(x,y,angle(dx,dy));
+ }
+}
+const q=fold.at(-1),p=profile.at(-1),a=angle(p[0]-q.x,p[1]-q.y);
+for(let i=1;i<=16;i++)add(q.x+(p[0]-q.x)*i/16,q.y+(p[1]-q.y)*i/16,a);
+const sheetPoint=(p,side,u)=>{
+ const k=Math.max(0,p.y-(tipY-cornerR)),inset=cornerR-Math.sqrt(Math.max(0,cornerR**2-k**2));
+ const slope=Math.max(0,Math.min(1,(rootX-p.x)/(141*sketchScale)));
+ const zlo=topZ(p.x)+relief-.18+inset,zhi=bz-relief+.12-inset;
+ // Free edge is subtly swept at the lower end as on the reference.
+ const skew=1.5*u*slope;
+ return [p.x+skew+side*(t/2)*Math.sin(p.a),p.y+side*(t/2)*Math.cos(p.a),zlo+(zhi-zlo)*u];
+};
+const sheetNormal=(p,side)=>[side*Math.sin(p.a),side*Math.cos(p.a),0];
+for(let j=0;j<fold.length-1;j++){
+ const a=fold[j],b=fold[j+1];
+ for(const side of [1,-1]){
+  const na=sheetNormal(a,side),nb=sheetNormal(b,side);
+  quad(plate,sheetPoint(a,side,0),sheetPoint(b,side,0),sheetPoint(b,side,1),sheetPoint(a,side,1),side>0?METAL:EDGE,na,nb,nb,na);
+ }
+ for(const u of [0,1])quad(plate,sheetPoint(a,-1,u),sheetPoint(b,-1,u),sheetPoint(b,1,u),sheetPoint(a,1,u),METAL,[0,0,u===0?-1:1]);
+}
+const tip=fold[fold.length-1];quad(plate,sheetPoint(tip,-1,0),sheetPoint(tip,1,0),sheetPoint(tip,1,1),sheetPoint(tip,-1,1),METAL,[0,1,0]);
+// Blue retainer traced from the supplied photograph, in the x/z plane.
+// The integral lobes have flat shoulders and angled inside walls, with the
+// square left heel and rounded, swept-back right heel of the actual casting.
+const yL=2.2,yH=11.1,centers=[-PI/2,PI/6,5*PI/6];
+function arc(r,a,b,N){return Array.from({length:N+1},(_,i)=>{const t=a+(b-a)*i/N;return [r*Math.cos(t),r*Math.sin(t)]})}
+const blueTrace=[
+ ...arc(25.1,2.10,TAU+1.00,130),
+ [13.2,21.3],[11.4,20.1],[9.8,18.1],[8.0,15.0],[7.1,11.4],
+ [8.6,9.0],[10.1,6.2],[11.3,2.25],[19.15,2.25],[19.85,1.5],
+ ...arc(19.9,.075,-1.283,43),
+ [5.65,-19.10],[5.55,-10.6],[4.9,-10.5],[3,-10.84],[0,-11.0],[-3,-10.84],[-4.9,-10.5],[-5.55,-10.6],[-5.65,-19.10],
+ ...arc(19.9,-1.859,-PI-.075,43),
+ [-19.15,2.25],[-10.1,2.25],[-10.2,4.0],[-9.0,6.3],[-6.85,8.7],
+ [-7.5,11.6],[-9.5,16.8],[-9.2,18.25],[-7.9,18.55],[-4.1,18.55],
+ [-4.1,22.0],[-11.7,22.0]
+];
+function dist2(a,b){return Math.hypot(a[0]-b[0],a[1]-b[1])}
+function roundContour(P,r=.53){
+ P=P.filter((p,i)=>!i||dist2(p,P[i-1])>.045);
+ const out=[];
+ for(let i=0;i<P.length;i++){
+  const p=P[i],a=P[(i+P.length-1)%P.length],b=P[(i+1)%P.length],da=dist2(p,a),db=dist2(p,b);
+  if(da<1e-8||db<1e-8)continue;
+  const t=Math.min(r,da*.32,db*.32),A=p.map((x,j)=>x+(a[j]-x)*t/da),B=p.map((x,j)=>x+(b[j]-x)*t/db);
+  for(let k=0;k<=3;k++){let u=k/3,v=1-u;out.push([v*v*A[0]+2*u*v*p[0]+u*u*B[0],v*v*A[1]+2*u*v*p[1]+u*u*B[1]])}
+ }
+ return out;
+}
+const blueOuter=roundContour(blueTrace);
+function arcSlot(c,r,half,w){
+ const A=c-half,B=c+half;
+ const out=arc(r+w,A,B,28);
+ const end=[r*Math.cos(B),r*Math.sin(B)];
+ for(let i=1;i<=12;i++){const a=B+PI*i/12;out.push([end[0]+w*Math.cos(a),end[1]+w*Math.sin(a)])}
+ out.push(...arc(r-w,B,A,28).slice(1));
+ const beg=[r*Math.cos(A),r*Math.sin(A)];
+ for(let i=1;i<12;i++){const a=A+PI+PI*i/12;out.push([beg[0]+w*Math.cos(a),beg[1]+w*Math.sin(a)])}
+ return out;
+}
+const topSlot=roundContour([[-3.15,-23.25],[3.15,-23.25],[3.15,-21.55],[-3.15,-21.55]],.52);
+const holes=[topSlot,arcSlot(.55,22.55,.19,.9),arcSlot(PI-.55,22.55,.19,.9)];
+const area=p=>p.reduce((s,a,i)=>s+cross2(a,p[(i+1)%p.length]),0)/2;
+function insetContour(P,d){
+ const sign=Math.sign(area(P));
+ return P.map((p,i)=>{
+  const a=P[(i+P.length-1)%P.length],b=P[(i+1)%P.length];
+  const l=dist2(p,a),r=dist2(p,b),n0=[-(p[1]-a[1])*sign/l,(p[0]-a[0])*sign/l],n1=[-(b[1]-p[1])*sign/r,(b[0]-p[0])*sign/r];
+  const K=d/Math.max(.35,1+n0[0]*n1[0]+n0[1]*n1[1]);
+  return [p[0]+(n0[0]+n1[0])*K,p[1]+(n0[1]+n1[1])*K];
+ });
+}
+function planarFace(buf,contours,y,col,top){
+ const edges=contours.flatMap(P=>P.map((p,i)=>[p,P[(i+1)%P.length]])).filter(([a,b])=>Math.abs(a[0]-b[0])>1e-9);
+ const xs=contours.flatMap(P=>P.map(p=>p[0])).sort((a,b)=>a-b).filter((x,i,v)=>!i||x-v[i-1]>1e-7);
+ const at=([a,b],x)=>a[1]+(b[1]-a[1])*(x-a[0])/(b[0]-a[0]);
+ for(let i=0;i<xs.length-1;i++){
+  const x=xs[i],X=xs[i+1],m=(x+X)/2;
+  const H=edges.filter(([a,b])=>m>Math.min(a[0],b[0])&&m<Math.max(a[0],b[0])).sort((a,b)=>at(a,m)-at(b,m));
+  for(let k=0;k+1<H.length;k+=2){
+   const a=H[k],b=H[k+1];
+   quad(buf,[x,y,at(a,x)],[X,y,at(a,X)],[X,y,at(b,X)],[x,y,at(b,x)],col,[0,top?1:-1,0]);
+  }
+ }
+}
+const outlines=[blueOuter,...holes];
+const bevelTop=outlines.map((P,i)=>insetContour(P,i?-.13:.24));
+const bevelBottom=outlines.map((P,i)=>insetContour(P,i?-.10:.22));
+planarFace(bracket,bevelTop,yH,BLUE,true);
+planarFace(bracket,bevelBottom,yL,BLUE,false);
+for(let h=0;h<outlines.length;h++){
+ const P=outlines[h],sign=Math.sign(area(P))*(h?-1:1),layers=[[bevelBottom[h],yL],[P,yL+.3],[P,yH-.45],[bevelTop[h],yH]];
+ for(let l=0;l<layers.length-1;l++){
+  const [A,ya]=layers[l],[B,yb]=layers[l+1];
+  for(let j=0;j<P.length;j++){
+   const k=(j+1)%P.length,p=A[j],q=A[k],r=B[k],s=B[j],v=(p,y)=>[p[0],y,p[1]];
+   const n=unit(cross(sub(v(s,yb),v(p,ya)),sub(v(q,ya),v(p,ya)))).map(v=>v*sign);
+   quad(bracket,v(p,ya),v(q,ya),v(r,yb),v(s,yb),BLUE,n);
+  }
+ }
+}
+for(const h of holes)planarFace(plate,[h],2.115,[.055,.068,.09],true);
+// Fasteners sit flush in the solid integral lugs.
+for(const angle of centers){
+ const rr=16.6,x=rr*Math.cos(angle),z=rr*Math.sin(angle);
+ cylinder(screws,2.65,3.5,yH-.6,yH-.17,FASTENER,false,0,TAU,x,z);
+ cylinder(screws,3.5,3.15,yH-.17,yH+.48,FASTENER,false,0,TAU,x,z);
+ // Real six-flat recessed socket.
+ for(let j=0;j<6;j++){
+   const a=j*TAU/6,b=(j+1)*TAU/6;const ia=pos(1.25,a,yH+.48,x,z),ib=pos(1.25,b,yH+.48,x,z);
+   const na=pos(3.15,a,yH+.48,x,z),nb=pos(3.15,b,yH+.48,x,z); 
+   // subdivide the outer arc for the round cap, with a hexagonal inner edge.
+   for(let k=0;k<12;k++){let u=k/12,v=(k+1)/12,A=a+(b-a)*u,B=a+(b-a)*v,lia=ia.map((q,i)=>q+(ib[i]-q)*u),lib=ia.map((q,i)=>q+(ib[i]-q)*v);quad(screws,lia,pos(3.15,A,yH+.48,x,z),pos(3.15,B,yH+.48,x,z),lib,FASTENER,[0,1,0])}
+   quad(screws,ia,ib,pos(1.25,b,yH+.07,x,z),pos(1.25,a,yH+.07,x,z),DARK);
+   tri(screws,[x,yH+.07,z],pos(1.25,a,yH+.07,x,z),pos(1.25,b,yH+.07,x,z),DARK,[0,1,0]);
+ }
+ // Hollow formed rivet tail on the back, matching the photograph.
+ const rivetR=2.55,rivetHole=1.17;
+ cylinder(plate,rivetR-.2,rivetR,-.68,-.1,EDGE,false,0,TAU,x,z);
+ annulus(plate,rivetR-.2,rivetHole,-.68,FASTENER,false,0,TAU,x,z);
+ cylinder(plate,rivetHole,rivetHole,-.68,-.04,DARK,true,0,TAU,x,z);
+ annulus(plate,rivetHole,0,-.035,DARK,false,0,TAU,x,z)
+}
+// Assembly 070-006-686 in 088-000-192: preserve both source parts.
+// The pinion's geared head is on the blue side; its keyed sleeve end seats
+// in the punched disc, with the bronze bore visible from behind.
+const sourcePinion=(()=>{
+/* Approximate visual reconstruction. All dimensions in mm. */
+const PI=Math.PI,TAU=2*PI,Z=18,H=44.45,HOLE_Y=30.6,HOLE_R=1.55;
+const STEEL=[.57,.59,.61],BRONZE=[.54,.34,.17],STEEL_HOLE=[.31,.33,.35],BRONZE_HOLE=[.39,.23,.10];
+const steel=[],bronze=[];
+const sub=(a,b)=>a.map((v,i)=>v-b[i]),dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],unit=v=>{let m=Math.hypot(...v);return m?v.map(x=>x/m):[0,1,0]};
+const pos=(r,a,y)=>[r*Math.cos(a),y,r*Math.sin(a)],rad=(a,s=1)=>[s*Math.cos(a),0,s*Math.sin(a)];
+function tri(buf,a,b,c,colour,nA=null,nB=nA,nC=nA){
+ let n=unit(cross(sub(b,a),sub(c,a)));
+ for(const [p,q] of [[a,nA||n],[b,nB||n],[c,nC||n]])buf.push(...p,...q,...colour);
+}
+function quad(buf,a,b,c,d,col,na=null,nb=na,nc=na,nd=na){tri(buf,a,b,c,col,na,nb,nc);tri(buf,a,c,d,col,na,nc,nd)}
+function cylinder(buf,r0,r1,y0,y1,col,inner=false,a0=0,a1=TAU){
+ const N=Math.max(1,Math.ceil((a1-a0)/TAU*192)),sign=inner?-1:1;
+ const slope=(r0-r1)/(y1-y0||1);
+ for(let i=0;i<N;i++){let a=a0+(a1-a0)*i/N,b=a0+(a1-a0)*(i+1)/N;let n=unit([Math.cos(a)*sign,slope*sign,Math.sin(a)*sign]),nn=unit([Math.cos(b)*sign,slope*sign,Math.sin(b)*sign]);quad(buf,pos(r0,a,y0),pos(r0,b,y0),pos(r1,b,y1),pos(r1,a,y1),col,n,nn,nn,n)}
+}
+function annulus(buf,ro,ri,y,col,top=true,a0=0,a1=TAU){
+ const N=Math.max(1,Math.ceil((a1-a0)/TAU*192)),n=[0,top?1:-1,0];
+ for(let j=0;j<N;j++){let a=a0+(a1-a0)*j/N,b=a0+(a1-a0)*(j+1)/N;quad(buf,pos(ri,a,y),pos(ro,a,y),pos(ro,b,y),pos(ri,b,y),col,n)}
+}
+/* Continuous round bore, with two real cross-drilled holes. */
+function cylWithHoles(buf,r,y0,y1,col,inner=false){
+ const delta=Math.asin(HOLE_R/r),ly=HOLE_Y-HOLE_R,hy=HOLE_Y+HOLE_R;
+ cylinder(buf,r,r,y0,ly,col,inner);cylinder(buf,r,r,hy,y1,col,inner);
+ cylinder(buf,r,r,ly,hy,col,inner,delta,PI-delta);cylinder(buf,r,r,ly,hy,col,inner,PI+delta,TAU-delta);
+ for(const h of [0,PI]){
+  const N=64;
+  function points(t){
+   const u=Math.cos(t),v=Math.sin(t),s=1/Math.max(Math.abs(u),Math.abs(v));
+   const a=h+Math.asin(HOLE_R*u/r),b=h+Math.asin(HOLE_R*u*s/r);
+   return {i:pos(r,a,HOLE_Y+HOLE_R*v),o:pos(r,b,HOLE_Y+HOLE_R*v*s),ni:rad(a,inner?-1:1),no:rad(b,inner?-1:1)}
+  }
+  for(let j=0;j<N;j++){let a=points(j*TAU/N),b=points((j+1)*TAU/N);quad(buf,a.i,a.o,b.o,b.i,col,a.ni,a.no,b.no,b.ni)}
+ }
+}
+function holeWalls(buf,rOuter,rInner,col){
+ for(const h of [0,PI]){
+  function point(r,t){return pos(r,h+Math.asin(HOLE_R*Math.cos(t)/r),HOLE_Y+HOLE_R*Math.sin(t))}
+  function norm(t){return unit([-Math.sin(h)*-Math.cos(t),-Math.sin(t),-Math.cos(h)*Math.cos(t)])}
+  for(let j=0;j<64;j++){let a=j*TAU/64,b=(j+1)*TAU/64;quad(buf,point(rOuter,a),point(rInner,a),point(rInner,b),point(rOuter,b),col,norm(a),norm(a),norm(b),norm(b))}
+ }
+}
+const R=13.8,BR=11.14,BORE=9.55;
+const toothProfile=[[-.5,15.4],[-.34,15.4],[-.285,15.65],[-.245,16.3],[-.2,17.55],[-.16,19.05],[.16,19.05],[.2,17.55],[.245,16.3],[.285,15.65],[.34,15.4]];
+const edge=[];
+for(let k=0;k<Z;k++)for(const [f,r] of toothProfile)edge.push({a:(k+f)*TAU/Z,r});
+function gearRing(y,inset){return edge.map(e=>pos(e.r-inset,e.a,y))}
+const gearLayers=[gearRing(1.35,.35),gearRing(1.95,0),gearRing(15.35,0),gearRing(15.95,.35)];
+for(let j=0;j<gearLayers.length-1;j++)for(let i=0;i<edge.length;i++){
+ const n=(i+1)%edge.length,a=gearLayers[j][i],b=gearLayers[j][n],c=gearLayers[j+1][n],d=gearLayers[j+1][i];
+ let nn=unit(cross(sub(b,a),sub(d,a)));if(dot(nn,[a[0],0,a[2]])<0)nn=nn.map(x=>-x);quad(steel,a,b,c,d,STEEL,nn)
+}
+for(let i=0;i<edge.length;i++){
+ const n=(i+1)%edge.length,a=edge[i].a,b=n?edge[n].a:edge[0].a+TAU;
+ quad(steel,pos(BR,a,1.35),gearLayers[0][i],gearLayers[0][n],pos(BR,b,1.35),STEEL,[0,-1,0]);
+ quad(steel,pos(R,a,15.95),gearLayers[3][i],gearLayers[3][n],pos(R,b,15.95),STEEL,[0,1,0]);
+}
+cylWithHoles(steel,R,15.95,42.40,STEEL,false);holeWalls(steel,R,BR,STEEL_HOLE);
+// The final keyed nose is formed separately in the assembly coordinate
+// system, matching the central punched opening instead of a generic notch.
+const notchBase=42.4;
+annulus(steel,R,BR,notchBase,STEEL,true);
+// Inner wall of steel housing (visible when the bushing is exploded).
+cylWithHoles(steel,BR,1.35,notchBase,STEEL,true);
+const flange=13.65;
+annulus(bronze,flange-.2,BORE,0,BRONZE,false);
+cylinder(bronze,flange-.2,flange,0,.25,BRONZE);
+cylinder(bronze,flange,flange,.25,1.1,BRONZE);
+cylinder(bronze,flange,flange-.22,1.1,1.35,BRONZE);
+annulus(bronze,flange-.22,BR,1.35,BRONZE,true);
+cylWithHoles(bronze,BR,1.35,42.16-.25,BRONZE);
+cylinder(bronze,BR,BR-.25,42.16-.25,42.16,BRONZE);
+annulus(bronze,BR-.25,BORE+.14,42.16,BRONZE,true);
+cylinder(bronze,BORE,BORE+.14,42.16-.25,42.16,BRONZE,true);
+cylWithHoles(bronze,BORE,0,42.16-.25,BRONZE,true);
+holeWalls(bronze,BR,BORE,BRONZE_HOLE);
+return {steel,bronze};
+})();
+const pinionSteel=[],pinionBronze=[];
+const gearScale=.73,gearSeat=2.135,gearEnd=42.4;
+function seatPinion(src,dst){
+ for(let i=0;i<src.length;i+=9){
+  dst.push(src[i]*gearScale,gearSeat+(gearEnd-src[i+1])*gearScale,src[i+2]*gearScale,
+   src[i+3],-src[i+4],src[i+5],src[i+6],src[i+7],src[i+8]);
+ }
+}
+seatPinion(sourcePinion.steel,pinionSteel);
+seatPinion(sourcePinion.bronze,pinionBronze);
+// A small shoulder on the sleeve remains on the blue side. The final
+// keyed end matches the disc outline, with two opposing extensions.
+const noseSteel=[.57,.59,.61],noseBronze=[.54,.34,.17];
+const noseTop=gearSeat,noseBottom=-.72,noseBore=7.94,noseOuter=a=>keyedRadius(a,8.16,10.25,4.97);
+const bodyRadius=13.8*gearScale;
+let noseAngles=Array.from({length:257},(_,i)=>i*TAU/256);
+for(const r of [8.16,10.25])for(const c of keys){
+ const d=Math.asin(4.97/r);noseAngles.push(wrap(c-d),wrap(c+d));
+}
+noseAngles=noseAngles.sort((a,b)=>a-b).filter((a,i,x)=>!i||a-x[i-1]>1e-8);
+for(let j=0;j<noseAngles.length-1;j++){
+ const a=noseAngles[j],b=noseAngles[j+1],ra=noseOuter(a),rb=noseOuter(b);
+ quad(pinionSteel,pos(ra,a,noseBottom),pos(rb,b,noseBottom),pos(rb,b,noseTop),pos(ra,a,noseTop),noseSteel,rad(a),rad(b),rad(b),rad(a));
+ quad(pinionSteel,pos(noseBore,a,noseBottom),pos(ra,a,noseBottom),pos(rb,b,noseBottom),pos(noseBore,b,noseBottom),noseSteel,[0,-1,0]);
+ quad(pinionSteel,pos(noseBore,a,noseTop),pos(ra,a,noseTop),pos(rb,b,noseTop),pos(noseBore,b,noseTop),noseSteel,[0,1,0]);
+}
+cylinder(pinionSteel,noseBore,noseBore,noseBottom,noseTop+.15,noseSteel,true);
+// The bronze bushing continues through the keyed sleeve, open all the way.
+const insertOuter=7.90,insertBore=9.55*gearScale,insertEnd=-.58;
+cylinder(pinionBronze,insertOuter,insertOuter,insertEnd,noseTop+.28,noseBronze);
+cylinder(pinionBronze,insertBore,insertBore,insertEnd,noseTop+.28,noseBronze,true);
+annulus(pinionBronze,insertOuter,insertBore,insertEnd,noseBronze,false);
+annulus(pinionBronze,11.14*gearScale,insertBore,noseTop+.28,noseBronze,true);
+
+const vertexShader=`attribute vec3 p;attribute vec3 n;attribute vec3 c;uniform mat3 rot;uniform vec3 offset;uniform float aspect,scale;varying vec3 normal,color;void main(){vec3 v=rot*(p+offset);normal=rot*n;color=c;gl_Position=vec4(v.x*scale/aspect,v.y*scale,-v.z/180.,1.);}`;
+const fragmentShader=`precision mediump float;varying vec3 normal,color;void main(){vec3 n=normalize(normal);vec3 l=normalize(vec3(-.55,.8,.8));vec3 l2=normalize(vec3(.7,.18,.7));vec3 l3=normalize(vec3(.1,.9,-.65));float d=max(dot(n,l),0.);float f=max(dot(n,l2),0.);float r=max(dot(n,l3),0.);vec3 h=normalize(l+vec3(0.,0.,1.));vec3 h2=normalize(l2+vec3(0.,0.,1.));float spec=.33*pow(max(dot(n,h),0.),28.)+.16*pow(max(dot(n,h2),0.),12.);float fres=pow(1.-max(n.z,0.),3.);vec3 outc=color*(.43+.52*d+.19*f+.14*r)+vec3(spec+.055*fres);gl_FragColor=vec4(clamp(outc,0.,1.),1.);}`;
+function rotation(yaw,pitch){const c=Math.cos(yaw),s=Math.sin(yaw),a=Math.cos(pitch),b=Math.sin(pitch);return [c,b*s,-a*s,0,a,b,s,-b*c,a*c]}
+
+const modelOptions=[
+ {id:'assembly',label:'Сборка · 088-000-192 + 070-006-686',name:'Муфта дистрибьютора'},
+ {id:'plate',label:'088-000-192 · Тарелка',name:'Тарелка муфты'},
+ {id:'pinion',label:'070-006-686 · Шестерня',name:'Шестерня в сборе'}
+];
+const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+const icon=(body)=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+body+'</svg>';
+const faceIcon=(face)=>{
+ const planes={top:'M12 3 21 8l-9 5-9-5Z',bottom:'M3 8l9 5 9-5v8l-9 5-9-5Z',left:'M3 8l9 5v8l-9-5Z',right:'M12 13l9-5v8l-9 5Z',front:'M3 8l9 5v8l-9-5Z',back:'M12 13l9-5v8l-9 5Z'};
+ const base='<path d="m12 3 9 5v8l-9 5-9-5V8Zm0 10 9-5M12 13 3 8m9 5v8"/>';
+ if(face==='iso')return icon(base);
+ if(face==='top')return icon('<path d="'+planes.top+'" fill="currentColor" fill-opacity=".24"/>'+base);
+ if(face==='bottom')return icon('<path d="m3 16 9 5 9-5-9-5Z" fill="currentColor" fill-opacity=".24"/>'+base);
+ if(face==='front'||face==='back')return icon('<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 8h8v8H8Z" fill="currentColor" fill-opacity="'+(face==='front'?'.25':'.10')+'"/><path d="'+(face==='front'?'M12 9v6m-3-3h6':'M9 9l6 6m0-6-6 6')+'"/>');
+ return icon('<path d="'+planes[face]+'" fill="currentColor" fill-opacity=".24"/>'+base);
+};
+function mount(root,options={}){
+ const create=(tag,cls,txt)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(txt!==undefined)el.textContent=txt;return el};
+ const validMode=m=>modelOptions.some(x=>x.id===m)?m:'assembly';
+ let mode=validMode(options.selection),spread=0,yaw=-.35,pitch=.83,zoom=1,activeView='iso',disposed=false;
+ const shell=create('div','smb3d-shell'),top=create('div','smb3d-top'),title=create('strong','smb3d-title',modelOptions.find(x=>x.id===mode).name),select=create('select','smb3d-select');
+ select.setAttribute('aria-label','Выбрать 3D-модель');
+ for(const item of modelOptions){const o=create('option','',item.label);o.value=item.id;select.append(o)}
+ select.value=mode;top.append(title,select);shell.append(top);
+ const area=create('div','smb3d-area'),viewport=create('div','smb3d-viewport'),cv=create('canvas','smb3d-canvas');cv.setAttribute('aria-label','Интерактивная 3D-модель');cv.setAttribute('tabindex','0');
+ const hint=create('div','smb3d-hint','Вращение · мышь или палец     Масштаб · колесо или два пальца');
+ viewport.append(cv,hint);
+ const rail=create('div','smb3d-rail'),sliderBox=create('div','smb3d-slider-box');
+ const sliderGlyph=create('div','smb3d-slider-glyph');sliderGlyph.innerHTML=icon('<path d="m5 7 7-4 7 4-7 4Zm0 5 7 4 7-4M5 17l7 4 7-4"/>');sliderGlyph.title='Разборка';
+ const percent=create('output','smb3d-percent','0%'),sliderTrack=create('div','smb3d-slider-track'),slider=create('input','smb3d-slider');slider.type='range';slider.min='0';slider.max='100';slider.step='1';slider.value='0';slider.setAttribute('aria-label','Разобрать сборку');slider.setAttribute('aria-orientation','vertical');slider.title='Разобрать сборку / собрать';sliderTrack.append(slider);sliderBox.append(sliderGlyph,percent,sliderTrack);
+ const buttons=create('div','smb3d-buttons');const presets={iso:[-.35,.83],top:[0,PI/2],bottom:[PI,-PI/2],front:[0,0],back:[PI,0],left:[-PI/2,0],right:[PI/2,0]};const labels={iso:'Общий вид',top:'Вид сверху',bottom:'Вид снизу',front:'Вид спереди',back:'Вид сзади',left:'Вид слева',right:'Вид справа'};
+ const viewButtons={};
+ function button(label,svg,fn){
+  const b=create('button','smb-header-action eq-tone-zoom smb3d-button');b.type='button';b.title=label;b.setAttribute('aria-label',label);b.innerHTML=svg;b.addEventListener('click',fn);buttons.append(b);return b;
+ }
+ function refreshButtons(){for(const [k,b] of Object.entries(viewButtons))b.setAttribute('aria-pressed',String(activeView===k))}
+ for(const k of ['iso','top','bottom','front','back','left','right']){
+  viewButtons[k]=button(labels[k],faceIcon(k),()=>{[yaw,pitch]=presets[k];activeView=k;refreshButtons();render()});
+ }
+ button('Увеличить',icon('<path d="M12 5v14M5 12h14"/>'),()=>{zoom=clamp(zoom*1.25,.45,3.2);render()});
+ button('Уменьшить',icon('<path d="M5 12h14"/>'),()=>{zoom=clamp(zoom/1.25,.45,3.2);render()});
+ button('Сбросить вид',icon('<path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/><circle cx="12" cy="12" r="3"/>'),()=>{[yaw,pitch]=presets.iso;zoom=1;activeView='iso';refreshButtons();render()});
+ rail.append(sliderBox,buttons);area.append(viewport,rail);shell.append(area);
+ const note=create('div','smb3d-note','Визуальная модель по фото и схеме. Размеры и посадка ориентировочные.');shell.append(note);root.replaceChildren(shell);
+ function updateMode(){slider.disabled=mode!=='assembly';sliderBox.classList.toggle('is-disabled',slider.disabled);title.textContent=modelOptions.find(x=>x.id===mode).name;percent.textContent=slider.disabled?'—':Math.round(spread*100)+'%';slider.setAttribute('aria-valuetext',Math.round(spread*100)+'%')}
+ select.addEventListener('change',()=>{mode=validMode(select.value);spread=0;slider.value='0';zoom=1;updateMode();options.onSelection?.(mode);render()});
+ slider.addEventListener('input',()=>{spread=clamp(Number(slider.value)/100,0,1);percent.textContent=Math.round(spread*100)+'%';slider.setAttribute('aria-valuetext',percent.textContent);render()});
+ updateMode();refreshButtons();
+ const gl=cv.getContext('webgl',{antialias:true,alpha:false});
+ if(!gl){hint.textContent='WebGL недоступен в этом браузере.';return {destroy(){root.replaceChildren()},selection:()=>mode}}
+ function shader(kind,source){const s=gl.createShader(kind);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s}
+ const vs=shader(gl.VERTEX_SHADER,vertexShader),fs=shader(gl.FRAGMENT_SHADER,fragmentShader),program=gl.createProgram();
+ gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);
+ const p=gl.getAttribLocation(program,'p'),n=gl.getAttribLocation(program,'n'),c=gl.getAttribLocation(program,'c'),loc=k=>gl.getUniformLocation(program,k);
+ const mesh=data=>{const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW);return {b,count:data.length/9}};
+ const pm=[mesh(plate),mesh(bracket),mesh(screws)],gm=[mesh(pinionSteel),mesh(pinionBronze)],uniforms={rot:loc('rot'),aspect:loc('aspect'),scale:loc('scale'),offset:loc('offset')};
+ let frame=0;
+ function render(){
+  if(disposed||!root.isConnected||frame)return;
+  frame=requestAnimationFrame(()=>{frame=0;if(disposed||!root.isConnected)return;const dpr=Math.min(window.devicePixelRatio||1,2),w=Math.max(1,Math.round(cv.clientWidth*dpr)),h=Math.max(1,Math.round(cv.clientHeight*dpr));if(w<2||h<2)return;
+   if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}
+   // Matte background; draw the parts in a single shared coordinate system.
+   gl.viewport(0,0,w,h);gl.clearColor(.953,.959,.966,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);
+   gl.uniformMatrix3fv(uniforms.rot,false,new Float32Array(rotation(yaw,pitch)));
+   const isAssembly=mode==='assembly',center=mode==='plate'?5:16.5,gap=isAssembly?spread*47:0;
+   const base=mode==='pinion'?.037:.016;const fit=isAssembly?1/(1+spread*.12):1;
+   gl.uniform1f(uniforms.aspect,w/h);gl.uniform1f(uniforms.scale,base*fit*zoom*Math.min(1,w/h));
+   const draw=(m,dy)=>{gl.uniform3f(uniforms.offset,0,dy-center,0);gl.bindBuffer(gl.ARRAY_BUFFER,m.b);for(const [a,i] of [[p,0],[n,12],[c,24]]){gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,3,gl.FLOAT,false,36,i)}gl.drawArrays(gl.TRIANGLES,0,m.count)};
+   if(mode!=='pinion')for(const m of pm)draw(m,-gap/2);
+   if(mode!=='plate')for(const m of gm)draw(m,gap/2);
+  });
+ }
+ const points=new Map();let lastDist=0;
+ const distance=()=>{const [a,b]=points.values();return Math.hypot(a.x-b.x,a.y-b.y)};
+ cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);points.set(e.pointerId,{x:e.clientX,y:e.clientY});if(points.size===2)lastDist=distance()});
+ cv.addEventListener('pointermove',e=>{const old=points.get(e.pointerId);if(!old)return;points.set(e.pointerId,{x:e.clientX,y:e.clientY});if(points.size===1){yaw+=(e.clientX-old.x)*.012;pitch+=(e.clientY-old.y)*.012;activeView='';refreshButtons()}else if(points.size===2){const d=distance();if(lastDist>0)zoom=clamp(zoom*d/lastDist,.45,3.2);lastDist=d}render()});
+ function end(e){points.delete(e.pointerId);lastDist=points.size===2?distance():0}
+ for(const name of ['pointerup','pointercancel','lostpointercapture'])cv.addEventListener(name,end);
+ cv.addEventListener('wheel',e=>{e.preventDefault();zoom=clamp(zoom*Math.exp(-e.deltaY*.0015),.45,3.2);render()},{passive:false});
+ cv.addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','+','-','='].includes(e.key))return;e.preventDefault();if(e.key==='ArrowLeft')yaw-=.12;if(e.key==='ArrowRight')yaw+=.12;if(e.key==='ArrowUp')pitch+=.12;if(e.key==='ArrowDown')pitch-=.12;if(e.key==='+'||e.key==='=')zoom=clamp(zoom*1.15,.45,3.2);if(e.key==='-')zoom=clamp(zoom/1.15,.45,3.2);activeView='';refreshButtons();render()});
+ const observer='ResizeObserver'in window?new ResizeObserver(render):null;observer?.observe(cv);window.addEventListener('resize',render);render();
+ return {selection:()=>mode,destroy(){if(disposed)return;disposed=true;if(frame)cancelAnimationFrame(frame);observer?.disconnect();window.removeEventListener('resize',render);for(const m of [...pm,...gm])gl.deleteBuffer(m.b);gl.deleteProgram(program);gl.deleteShader(vs);gl.deleteShader(fs);root.replaceChildren()}};
+}
+window.smbManual3d={mount};
+})();
