@@ -845,14 +845,28 @@ const mainCasting=[],castCol=[.67,.69,.70],castEdge=[.59,.61,.62],castMach=[.78,
 // toward the clutch side (not the opposite side).
 const castNear=63,castFar=177,castCam=[100,-60],castArm=[178,-155],castCamNear=63,castCamFar=121;
 function castCircle(x,z,r,N=48){return Array.from({length:N},(_,i)=>[x+r*Math.cos(i*TAU/N),z+r*Math.sin(i*TAU/N)])}
-function castFace(contours,lo,hi,col=castCol,bevel=.65){
+function castRoundSeam(P,r,z){
+ P=P.filter((p,i)=>!i||dist2(p,P[i-1])>.045);
+ if(dist2(P[0],P[P.length-1])<.045)P.pop();
+ const out=[];
+ for(let i=0;i<P.length;i++){
+  const p=P[i],a=P[(i+P.length-1)%P.length],b=P[(i+1)%P.length];
+  if(Math.abs(p[1]-z)<1e-8){out.push(p);continue}
+  const da=dist2(p,a),db=dist2(p,b),t=Math.min(r,da*.32,db*.32),A=p.map((x,j)=>x+(a[j]-x)*t/da),B=p.map((x,j)=>x+(b[j]-x)*t/db);
+  for(let k=0;k<=4;k++){const u=k/4,v=1-u;out.push([v*v*A[0]+2*u*v*p[0]+u*u*B[0],v*v*A[1]+2*u*v*p[1]+u*u*B[1]])}
+ }
+ return out;
+}
+function castFace(contours,lo,hi,col=castCol,bevel=.65,seam=null){
  // Swept rounded plate with genuine through holes and subtly beveled edges.
- const outer=contours[0],B=contours.map((P,i)=>insetContour(P,i?-bevel:bevel));
+ const isSeam=p=>seam!==null&&Math.abs(p[1]-seam)<1e-8;
+ const B=contours.map((P,i)=>insetContour(P,i?-bevel:bevel).map((q,k)=>i===0&&isSeam(P[k])?P[k]:q));
  planarFace(mainCasting,B,lo,col,false);planarFace(mainCasting,B,hi,col,true);
  for(let h=0;h<contours.length;h++){
   const P=contours[h],sign=Math.sign(area(P))*(h?-1:1),layers=[[B[h],lo],[P,lo+bevel],[P,hi-bevel],[B[h],hi]];
   for(let k=0;k<3;k++){const [A,y]=layers[k],[D,Y]=layers[k+1];
    for(let i=0;i<P.length;i++){const j=(i+1)%P.length,a=[...A[i]],b=[...A[j]],c=D[j],d=D[i],v=(p,t)=>[p[0],t,p[1]];
+    if(h===0&&isSeam(P[i])&&isSeam(P[j]))continue;
     const n=unit(cross(sub(v(d,Y),v(a,y)),sub(v(b,y),v(a,y)))).map(t=>t*sign);
     quad(mainCasting,v(a,y),v(b,y),v(c,Y),v(d,Y),col,n);
    }
@@ -883,10 +897,11 @@ function castBearing(x,z,y,thick=7,outer=12.65,inner=shaftR+.10){
 }
 // Main-shaft, cam and arm axes were fitted against both isometric views
 // on pages 6-11 and 6-12, at the same physical scale as the shaft bearings.
+const forkJoin=-41;
 const forkTop=[[-16.5,-41],[-16.5,-34],[-17,-19],[-17,-4],[-27,10],[-42,24],[-54,32],[-55,37],[-50,41],[-39,40],[-29,40],[-23,40],[-18,36],[-13,25],[-5,18],[5,17],[15,21],[32,41],[36,51],[46,53],[51,46],[45,39],[35,29],[22,10],[16,0],[15,-19],[16.5,-34],[16.5,-41],[-16.5,-41]];
 const forkHoles=[castCircle(0,0,12.85),castCircle(-49,34,3.3,28),castCircle(-25,35,3.3,28),castCircle(40,46,3.3,28)];
 for(const y of [castNear,castFar]){
- castFace([roundContour(forkTop,2.5),...forkHoles],y-4.6,y+4.6,castCol,.9);
+ castFace([castRoundSeam(forkTop,2.5,forkJoin),...forkHoles],y-4.6,y+4.6,castCol,.9,forkJoin);
  castTube(0,0,y-7.8,y+7.8,16.2,12.85,castCol);
  castBearing(0,0,y,12.5);
  for(const [x,z] of [[-49,34],[-25,35],[40,46]])castTube(x,z,y-5.6,y+5.6,5.6,3.3,castCol,'y',.48);
@@ -904,10 +919,10 @@ for(const y of [castNear,castFar]){
 // A single rounded U-shaped casting joins the two forks. Its bottom is
 // continuous, with no rectangular slab or artificial separate legs.
 const uNear=castNear-4.6,uFar=castFar+4.6;
-const uProfile=roundContour([[uNear,-36],[uNear,-54],[uNear+2,-64],[uNear+7,-72],[uNear+15,-76],[uNear+25,-78],[uFar-25,-78],[uFar-15,-76],[uFar-7,-72],[uFar-2,-64],[uFar,-54],[uFar,-36],[castFar-4.6,-36],[castFar-4.6,-53],[castFar-7,-59],[castFar-12,-62],[castFar-20,-63],[castNear+20,-63],[castNear+12,-62],[castNear+7,-59],[castNear+4.6,-53],[castNear+4.6,-36]],4.0);
+const uProfile=castRoundSeam([[uNear,forkJoin],[uNear,-54],[uNear+2,-64],[uNear+7,-72],[uNear+15,-76],[uNear+25,-78],[uFar-25,-78],[uFar-15,-76],[uFar-7,-72],[uFar-2,-64],[uFar,-54],[uFar,forkJoin],[castFar-4.6,forkJoin],[castFar-4.6,-53],[castFar-7,-59],[castFar-12,-62],[castFar-20,-63],[castNear+20,-63],[castNear+12,-62],[castNear+7,-59],[castNear+4.6,-53],[castNear+4.6,forkJoin]],4.0,forkJoin);
 {
  const at=mainCasting.length;
- castFace([uProfile],-16.5,16.5,castCol,1.4);
+ castFace([uProfile],-16.5,16.5,castCol,1.4,forkJoin);
  // Profile coordinates are (shaft axis, vertical); thickness is x.
  for(let i=at;i<mainCasting.length;i+=9){[mainCasting[i],mainCasting[i+1]]=[mainCasting[i+1],mainCasting[i]];[mainCasting[i+3],mainCasting[i+4]]=[mainCasting[i+4],mainCasting[i+3]]}
 }
@@ -972,10 +987,13 @@ function castReceiver(y,z,lo,hi){
   const a=j*TAU/48,b=(j+1)*TAU/48,p=(r,t)=>{const v=hr*Math.cos(t);return [-Math.sqrt(r*r-v*v),h+hr*Math.sin(t),-v]};
   quad(mainCasting,p(ro,a),p(ri,a),p(ri,b),p(ro,b),castMach);
  }
- annulus(mainCasting,ro,ri,lo,castCol,false);annulus(mainCasting,ro,ri,hi,castMach,true);
+ annulus(mainCasting,ro,0,lo,castCol,false);annulus(mainCasting,ri,0,lo+.9,castCol,true);annulus(mainCasting,ro,ri,hi,castMach,true);
  // Rotate from local y to longitudinal x. The openings face the accessible side.
  for(let i=base;i<mainCasting.length;i+=9){const x=mainCasting[i],Y=mainCasting[i+1],nx=mainCasting[i+3],ny=mainCasting[i+4];mainCasting[i]=Y;mainCasting[i+1]=y-x;mainCasting[i+2]+=z;mainCasting[i+3]=ny;mainCasting[i+4]=-nx}
 }
+// The alternate-angle VPS cross-reference (V-EURO 43, BL02A-06-01-01)
+// shows the tube seating against the arm with a continuous radiused root.
+castFace([roundContour([[94,-74],[108,-73],[122,-80],[124,-91],[115,-101],[102,-96],[94,-86]],3)],castCamFar-16,castCamFar+5,castCol,1.2);
 castReceiver(castCamFar-1,castCam[1]-25,castCam[0]+6,castCam[0]+53);
 // Central pivot and thrust-bearing collar. The video shows the casting ends
 // at the collar; the long upright post below that collar is a different part.
