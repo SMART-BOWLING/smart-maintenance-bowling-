@@ -459,7 +459,7 @@ function canModel3d(){return !!session&&!!$('center').value&&canManual('read')}
 function clearModel3d(){model3dEpoch++;model3dActive=false;model3dInstance?.destroy?.();model3dInstance=null;$('content')?.querySelector('.smb3d-root')?.remove();$('model3dPicker')?.remove()}
 function loadModel3d(){
  if(window.smbManual3d)return Promise.resolve(window.smbManual3d);
- if(!model3dPromise)model3dPromise=new Promise((resolve,reject)=>{const tag=document.createElement('script');tag.src='../js/models-3d.js?v=20261227-manual-3d-clutch-audit';tag.onload=()=>window.smbManual3d?resolve(window.smbManual3d):reject(Error('Модуль недоступен'));tag.onerror=()=>{tag.remove();reject(Error('Не удалось открыть 3D-модели'))};document.head.append(tag)}).catch(e=>{model3dPromise=null;throw e});
+ if(!model3dPromise)model3dPromise=new Promise((resolve,reject)=>{const tag=document.createElement('script');tag.src='../js/models-3d.js?v=20261227-manual-3d-clutch-step';tag.onload=()=>window.smbManual3d?resolve(window.smbManual3d):reject(Error('Модуль недоступен'));tag.onerror=()=>{tag.remove();reject(Error('Не удалось открыть 3D-модели'))};document.head.append(tag)}).catch(e=>{model3dPromise=null;throw e});
  return model3dPromise;
 }
 function openModel3d(selection='assembly'){

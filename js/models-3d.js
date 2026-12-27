@@ -304,13 +304,22 @@ const R=13.8,BR=11.14,BORE=9.55;
 const toothProfile=[[-.5,15.4],[-.34,15.4],[-.285,15.65],[-.245,16.3],[-.2,17.55],[-.16,19.05],[.16,19.05],[.2,17.55],[.245,16.3],[.285,15.65],[.34,15.4]];
 const edge=[];
 for(let k=0;k<Z;k++)for(const [f,r] of toothProfile)edge.push({a:(k+f)*TAU/Z,r,k});
-// The timing tooth has a shallow cut at the end facing the keyed nose.
+// The timing tooth has a square machined step at the end facing the keyed nose.
 // The other fifteen teeth retain the normal tooth profile.
 function gearRing(y,inset,cut=0){return edge.map(e=>pos(e.r-inset-(e.k===0?cut*Math.max(0,(e.r-17.55)/(19.05-17.55)):0),e.a,y))}
-const gearLayers=[gearRing(1.35,.35),gearRing(1.95,0),gearRing(13.9,0),gearRing(15.35,0,1.2),gearRing(15.95,.35,1.2)];
+const gearLayers=[gearRing(1.35,.35),gearRing(1.95,0),gearRing(13.9,0),gearRing(13.9,0,1.2),gearRing(15.35,0,1.2),gearRing(15.95,.35,1.2)];
 for(let j=0;j<gearLayers.length-1;j++)for(let i=0;i<edge.length;i++){
  const n=(i+1)%edge.length,a=gearLayers[j][i],b=gearLayers[j][n],c=gearLayers[j+1][n],d=gearLayers[j+1][i];
- let nn=unit(cross(sub(b,a),sub(d,a)));if(dot(nn,[a[0],0,a[2]])<0)nn=nn.map(x=>-x);quad(steel,a,b,c,d,STEEL,nn)
+ if(j===2){
+  // Identical axial height on both rings makes the timing cut a flat
+  // shoulder. Emit only the changed strip, perpendicular to the tooth axis.
+  if(Math.hypot(...sub(a,d))+Math.hypot(...sub(b,c))>1e-9){
+   if(Math.hypot(...sub(a,d))>1e-9)tri(steel,a,c,d,STEEL,[0,1,0]);
+   if(Math.hypot(...sub(b,c))>1e-9)tri(steel,a,b,c,STEEL,[0,1,0]);
+  }
+ }else{
+  let nn=unit(cross(sub(b,a),sub(d,a)));if(dot(nn,[a[0],0,a[2]])<0)nn=nn.map(x=>-x);quad(steel,a,b,c,d,STEEL,nn);
+ }
 }
 for(let i=0;i<edge.length;i++){
  const n=(i+1)%edge.length,a=edge[i].a,b=n?edge[n].a:edge[0].a+TAU;
