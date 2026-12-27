@@ -426,7 +426,13 @@ const dpBase=r=>{const u=Math.min(1,Math.max(0,(r-dpFloor)/(dpRim-dpFloor)));ret
 const dpPhase=a=>((a+PI/2)%TAU+TAU)%TAU;
 const dpThreadRise=a=>screwPitch*(1-Math.min(1,Math.max(0,(dpPhase(a)-screwGap)/screwTravel)));
 const dpFade=r=>{const t=Math.min(1,Math.max(0,(r-14.2)/(25.35-14.2)));return 1-t*t*(3-2*t)};
-const dpY=(r,a)=>dpBase(r)+dpThreadRise(a)*dpFade(r);
+// Keep the lower/outer flight exactly as before. The high-end root
+// sweeps up the hub to just below its end face, matching the owner's sketch.
+const crestHubR=8.08,crestOuterR=1.5*25.4*gearScale/2;
+const crestLift=(washerBottom-.02-.12)-(dpTop-dpDepth-dpThickness-.04+screwPitch);
+const crestRadial=r=>Math.min(1,Math.max(0,(crestOuterR-r)/(crestOuterR-crestHubR)));
+const crestRise=(r,a)=>crestLift*crestRadial(r)*dpThreadRise(a)/screwPitch;
+const dpY=(r,a)=>dpBase(r)+(dpThreadRise(a)+crestRise(r,a))*dpFade(r);
 const dpP=(r,a,top)=>pos(r,a,dpY(r,a)-(top?0:dpThickness));
 const dpN=(r,a,top)=>{
  const dr=.015,da=.0008,sg=top?1:-1,dyR=(dpY(r+dr,a)-dpY(r-dr,a))/(2*dr);
@@ -440,32 +446,49 @@ dpKey.push([-dpKeyHalf,-dpKeyTip+dpKeyHalf]);
 for(let j=1;j<=20;j++){let a=PI+PI*j/20;dpKey.push([dpKeyHalf*Math.cos(a),-dpKeyTip+dpKeyHalf+dpKeyHalf*Math.sin(a)])}
 const dpSlot=(x0,x1)=>roundContour([[x0,26.5],[x1,26.5],[x1,29.75],[x0,29.75]],1.5);
 const dpHoles=[dpKey,dpSlot(-18.5,-3.25),dpSlot(3.25,18.5)];
-const dpEdges=dpHoles.flatMap(P=>P.map((p,i)=>[p,P[(i+1)%P.length]]));
+// Conforming polar grid: both neighbors and every cutout wall share
+// identical edge vertices. Split rays where a contour crosses a grid ring,
+// eliminating the T-junction cracks visible beside the raised slit.
+const dpEdges=dpHoles.flatMap(P=>P.map((p,i)=>{const e=[p,P[(i+1)%P.length]];e.sign=Math.sign(area(P));return e}));
 const dpAngle=(x,z)=>(Math.atan2(z,x)+TAU)%TAU;
-const dpAngles=[...Array.from({length:257},(_,i)=>i*TAU/256),...dpHoles.flatMap(P=>P.map(p=>dpAngle(...p)))].sort((a,b)=>a-b).filter((a,i,v)=>!i||a-v[i-1]>1e-8);
-function dpHit(e,a){const [p,q]=e,d=[Math.cos(a),Math.sin(a)],v=[q[0]-p[0],q[1]-p[1]],den=cross2(d,v);if(Math.abs(den)<1e-9)return null;return {r:cross2(p,v)/den,u:cross2(p,d)/den}}
+const dpGrid=[...Array.from({length:33},(_,i)=>i*dpR/32),14.2,25.35,dpFloor,dpRim];
+for(const P of dpHoles)for(let i=0;i<P.length;i++){
+ const p=P[i],a=dpAngle(...p),before=dpAngle(...P[(i+P.length-1)%P.length]),after=dpAngle(...P[(i+1)%P.length]);
+ const d=x=>Math.atan2(Math.sin(x-a),Math.cos(x-a));
+ if(d(before)*d(after)>0)dpGrid.push(Math.hypot(...p));
+}
+dpGrid.sort((a,b)=>a-b);
+const dpRings=dpGrid.filter((r,i,v)=>!i||r-v[i-1]>1e-7);
+const rayAngles=[...Array.from({length:257},(_,i)=>i*TAU/256),...dpHoles.flatMap(P=>P.map(p=>dpAngle(...p)))];
+for(const [p,q] of dpEdges){
+ const dx=q[0]-p[0],dz=q[1]-p[1],aa=dx*dx+dz*dz,bb=2*(p[0]*dx+p[1]*dz);
+ if(aa<1e-12)continue;
+ for(const r of dpRings){
+  const cc=p[0]*p[0]+p[1]*p[1]-r*r,dis=bb*bb-4*aa*cc;
+  if(dis<0)continue;
+  for(const u of [(-bb-Math.sqrt(dis))/(2*aa),(-bb+Math.sqrt(dis))/(2*aa)])if(u>1e-8&&u<1-1e-8)rayAngles.push(dpAngle(p[0]+dx*u,p[1]+dz*u));
+ }
+}
+const dpAngles=rayAngles.sort((a,b)=>a-b).filter((a,i,v)=>!i||a-v[i-1]>1e-9);
+function dpHit(e,a){const [p,q]=e,d=[Math.cos(a),Math.sin(a)],v=[q[0]-p[0],q[1]-p[1]],den=cross2(d,v);if(Math.abs(den)<1e-11)return null;return {r:cross2(p,v)/den,u:cross2(p,d)/den}}
 function dpRAt(e,a){if(!e)return dpR;const hit=dpHit(e,a);if(hit&&Number.isFinite(hit.r))return Math.max(0,Math.min(dpR,hit.r));const [p,q]=e;return Math.min(Math.hypot(...p),Math.hypot(...q))}
 for(let j=0;j<dpAngles.length-1;j++){
  const a=dpAngles[j],b=dpAngles[j+1],m=(a+b)/2,H=dpEdges.map(e=>({e,h:dpHit(e,m)})).filter(o=>o.h&&o.h.r>1e-7&&o.h.u>=0&&o.h.u<1).sort((x,y)=>x.h.r-y.h.r);
- // The origin is inside the central keyhole. Alternate solid intervals after leaving it.
  for(let k=0;k<H.length;k+=2){
-  const e=H[k].e,f=H[k+1]?.e,A=dpRAt(e,a),B=dpRAt(e,b),C=dpRAt(f,a),D=dpRAt(f,b);
-  const N=Math.max(1,Math.ceil(Math.max(C-A,D-B)/1.8));
-  for(let i=0;i<N;i++){
-   let u=i/N,v=(i+1)/N,ra=A+(C-A)*u,rb=B+(D-B)*u,sa=A+(C-A)*v,sb=B+(D-B)*v;
+  const e=H[k].e,f=H[k+1]?.e,A=dpRAt(e,a),B=dpRAt(e,b),C=dpRAt(f,a),D=dpRAt(f,b),lo=H[k].h.r,hi=H[k+1]?.h.r??dpR;
+  const bands=[[A,B],...dpRings.filter(r=>r>lo+1e-8&&r<hi-1e-8).map(r=>[Math.min(C,Math.max(A,r)),Math.min(D,Math.max(B,r))]),[C,D]];
+  for(let i=0;i<bands.length-1;i++){
+   const [ra,rb]=bands[i],[sa,sb]=bands[i+1];
    for(const top of [true,false])quad(drivePlate,dpP(ra,a,top),dpP(sa,a,top),dpP(sb,b,top),dpP(rb,b,top),dpMetal,dpN(ra,a,top),dpN(sa,a,top),dpN(sb,b,top),dpN(rb,b,top));
   }
  }
-}
-// Both surfaces and all three cutout walls are genuine open geometry.
-cylinder(drivePlate,dpR,dpR,dpTop-dpThickness,dpTop,dpEdge);
-for(const P of dpHoles){
- const sign=Math.sign(area(P));
- for(let i=0;i<P.length;i++){
-  const a=P[i],b=P[(i+1)%P.length],v=[b[0]-a[0],b[1]-a[1]],n=unit([-v[1]*sign,0,v[0]*sign]);
-  const A=dpY(Math.hypot(...a),Math.atan2(a[1],a[0])),B=dpY(Math.hypot(...b),Math.atan2(b[1],b[0]));
-  quad(drivePlate,[a[0],A,a[1]],[b[0],B,b[1]],[b[0],B-dpThickness,b[1]],[a[0],A-dpThickness,a[1]],dpEdge,n);
+ // Build each real through-cut wall from the very same ray vertices.
+ for(const {e} of H){
+  const ra=dpRAt(e,a),rb=dpRAt(e,b),[p,q]=e,v=[q[0]-p[0],q[1]-p[1]],n=unit([-v[1]*e.sign,0,v[0]*e.sign]);
+  quad(drivePlate,dpP(ra,a,true),dpP(rb,b,true),dpP(rb,b,false),dpP(ra,a,false),dpEdge,n);
  }
+ // The exterior wall uses the identical angular divisions as both faces.
+ quad(drivePlate,dpP(dpR,a,true),dpP(dpR,b,true),dpP(dpR,b,false),dpP(dpR,a,false),dpEdge,rad(a),rad(b),rad(b),rad(a));
 }
 const dpBottom=dpTop-dpDepth-dpThickness;
 
@@ -476,7 +499,7 @@ const dpBottom=dpTop-dpDepth-dpThickness;
 const worm=[],wormR=1.5*25.4*gearScale/2,wormH=.75*25.4*gearScale,wormTop=washerBottom-.02,wormBottom=wormTop-wormH;
 const wormHub=8.08,wormBore=5.98,wormColour=[.185,.195,.205],wormEdge=[.15,.16,.17],wormFace=[.225,.235,.245];
 const wormA0=screwStart,wormA1=wormA0+screwTravel,wormPitch=screwPitch,wormFlangeT=2.36;
-const wormFlangeY=a=>dpBottom-.04+wormPitch*(1-(a-wormA0)/(wormA1-wormA0));
+const wormFlangeY=(a,r=wormR)=>dpBottom-.04+(wormPitch+crestLift*crestRadial(r))*(1-(a-wormA0)/(wormA1-wormA0));
 // The Dynamic catalogue's side photo shows two long parallel flats
 // and rounded ends, not a circular bore with four arbitrary notches.
 const wormFlat=4.72,wormFlatAngle=0;
@@ -498,19 +521,23 @@ for(let j=0;j<whA.length-1;j++){
 // A continuous C-shaped helicoid, not a solid circular flange.
 // Slot center coincides with the open split in the drive plate.
 const WN=192,wr=wormR-.20;
+const wormSurface=(r,a,d)=>pos(r,a,wormFlangeY(a,r)+d);
+const wormSurfNormal=(r,a,sg)=>{
+ const dr=.012,da=.0005,slopeR=(wormFlangeY(a,r+dr)-wormFlangeY(a,r-dr))/(2*dr),slopeA=(wormFlangeY(a+da,r)-wormFlangeY(a-da,r))/(2*da*r);
+ return unit([(-slopeR*Math.cos(a)+slopeA*Math.sin(a))*sg,sg,(-slopeR*Math.sin(a)-slopeA*Math.cos(a))*sg]);
+};
 for(let j=0;j<WN;j++){
- const a=wormA0+(wormA1-wormA0)*j/WN,b=wormA0+(wormA1-wormA0)*(j+1)/WN,y=wormFlangeY(a),z=wormFlangeY(b);
- const normal=(r,a,sg)=>unit([sg*(-wormPitch/(wormA1-wormA0))*Math.sin(a)/r,sg,sg*(wormPitch/(wormA1-wormA0))*Math.cos(a)/r]);
- for(const d of [0,-wormFlangeT]){const sg=d===0?1:-1;quad(worm,pos(wormHub-.01,a,y+d),pos(wr,a,y+d),pos(wr,b,z+d),pos(wormHub-.01,b,z+d),wormFace,normal(wormHub,a,sg),normal(wr,a,sg),normal(wr,b,sg),normal(wormHub,b,sg))}
+ const a=wormA0+(wormA1-wormA0)*j/WN,b=wormA0+(wormA1-wormA0)*(j+1)/WN;
+ for(const d of [0,-wormFlangeT]){const sg=d===0?1:-1;quad(worm,wormSurface(wormHub-.01,a,d),wormSurface(wr,a,d),wormSurface(wr,b,d),wormSurface(wormHub-.01,b,d),wormFace,wormSurfNormal(wormHub,a,sg),wormSurfNormal(wr,a,sg),wormSurfNormal(wr,b,sg),wormSurfNormal(wormHub,b,sg))}
  const layers=[[wr,0],[wormR,-.20],[wormR,-wormFlangeT+.20],[wr,-wormFlangeT]];
- for(let k=0;k<layers.length-1;k++){const [r,d]=layers[k],[s,e]=layers[k+1];quad(worm,pos(r,a,y+d),pos(r,b,z+d),pos(s,b,z+e),pos(s,a,y+e),wormColour,rad(a),rad(b),rad(b),rad(a))}
+ for(let k=0;k<layers.length-1;k++){const [r,d]=layers[k],[s,e]=layers[k+1];quad(worm,wormSurface(r,a,d),wormSurface(r,b,d),wormSurface(s,b,e),wormSurface(s,a,e),wormColour,rad(a),rad(b),rad(b),rad(a))}
 }
 for(const a of [wormA0,wormA1]){
- const y=wormFlangeY(a),sg=a===wormA0?-1:1,n=[-Math.sin(a)*sg,0,Math.cos(a)*sg];
- quad(worm,pos(wormHub,a,y),pos(wr,a,y),pos(wr,a,y-wormFlangeT),pos(wormHub,a,y-wormFlangeT),wormEdge,n);
+ const sg=a===wormA0?-1:1,n=[-Math.sin(a)*sg,0,Math.cos(a)*sg];
+ quad(worm,wormSurface(wormHub,a,0),wormSurface(wr,a,0),wormSurface(wr,a,-wormFlangeT),wormSurface(wormHub,a,-wormFlangeT),wormEdge,n);
 }
 // Two shallow mold impressions visible on the tall-hub side.
-for(const a of [wormA0+1.15,wormA0+4.50]){const rr=11.0,x=rr*Math.cos(a),z=rr*Math.sin(a),y=wormFlangeY(a);cylinder(worm,1.15,1.10,y,y+.10,wormColour,false,0,TAU,x,z);annulus(worm,1.10,0,y+.10,wormFace,true,0,TAU,x,z)}
+for(const a of [wormA0+1.15,wormA0+4.50]){const rr=11.0,x=rr*Math.cos(a),z=rr*Math.sin(a),y=wormFlangeY(a,rr);cylinder(worm,1.15,1.10,y,y+.10,wormColour,false,0,TAU,x,z);annulus(worm,1.10,0,y+.10,wormFace,true,0,TAU,x,z)}
 const washer2Seat=wormBottom-.02-washerTop,assemblyBottom=washerBottom+washer2Seat;
 
 const vertexShader=`attribute vec3 p;attribute vec3 n;attribute vec3 c;uniform mat3 rot;uniform vec3 offset;uniform float aspect,scale;varying vec3 normal,color;void main(){vec3 v=rot*(p+offset);normal=rot*n;color=c;gl_Position=vec4(v.x*scale/aspect,v.y*scale,-v.z/180.,1.);}`;
