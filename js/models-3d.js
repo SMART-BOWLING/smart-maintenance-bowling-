@@ -1722,14 +1722,14 @@ function frontRoller(s,v,side,u,kind){
   if(flat>0&&Math.abs(sn)>1e-6)R=Math.min(R,flat/Math.abs(sn));
   return R;
  }
- const flat=ecc?3.73:0,backFlat=kind==='concentric'?3.62:0,headStart=end-side*1.38,
+ const flat=nylon?3.73:0,headStart=end-side*1.38,
   H=Math.abs(far-near),ch=.22;
  const mpoint=(a,y,r,fl)=>pos(boundary(a,r,fl),a,y);
  const levels=Array.from(new Set([near,near+ch,far-ch,far,heel,u-side*.18,u-side*gap*.91,headStart+side*.10,end+side*.45].filter(q=>q>=near&&q<=far))).sort((a,b)=>a-b);
  // Only the exposed head has wrench flats. Below the seal the inner race
  // is circular, as required for the rotating outer race.
  const step=(y)=>({r:(Math.abs(y-u)<gap+.06?4.53:hubR)-((y===near||y===far)?ch:0),
-  flat:ecc&&side*(y-end)<.43?flat-(y===headStart?.14:0):backFlat&&Math.abs(y-u)<gap+.06?backFlat-(y===u?.13:0):0});
+  flat:nylon&&side*(y-end)<.43?flat-(y===headStart?.14:0):0});
  for(let k=0;k<levels.length-1;k++){
   const y=levels[k],Y=levels[k+1],A=step(y),B=step(Y);
   for(let j=0;j<N;j++){const a=j*TAU/N,d=(j+1)*TAU/N;
@@ -2076,7 +2076,11 @@ const tightIds=['tighttube','tightspacer','tightbolt','tightnut','tightroller','
 
 // Pivot stud on the central sleeve, and the small lower lateral eye
 // visible in the OEM picture. The retaining pins remain independent.
-const postS=carriageEnd+26,postU=2.0;
+// Video close-up: the cast tension tab is BETWEEN the outer guide
+// upright and the central steel roller, not at the central upright.
+// Along the sleeve it is approximately 22 model units past the
+// central roller towards the front end (carriageEnd + 58).
+const postS=carriageEnd+58,postU=2.0;
 {
  // The owner's close-up confirms the cast hook opens away from
  // the spring body. Turn it 180 degrees about its vertical axis.
@@ -2087,40 +2091,47 @@ const postS=carriageEnd+26,postU=2.0;
 // spring with about twenty close-wound turns and two open round
 // end hooks in different planes. A single steel wire forms the
 // hooks AND the coil; no kinked lines or stretched hook geometry.
-const trackingSpringTurns=20,trackingSpringWire=.87,trackingSpringRadius=6.70;
+const trackingSpringTurns=19.75,trackingSpringWire=.87,trackingSpringRadius=6.70;
 const trackingSpringNotchU=uc-2*((2*(32.65-2.4)-8)/7);
 const trackingSpringA=trackingPose([trackingSpringNotchU,tS+10.5+.25,tV-15.95]);
 const trackingSpringB=[postU,postS+3.7,22.4];
 const trackingSpringDist=Math.hypot(...sub(trackingSpringB,trackingSpringA));
 const trackingSpringD=unit(sub(trackingSpringB,trackingSpringA)),trackingSpringE=unit(cross(trackingSpringD,[0,0,1])),trackingSpringN=unit(cross(trackingSpringE,trackingSpringD));
 const trackingHookR=trackingSpringRadius,trackingHookLead=3.8;
-const trackingFreeDist=2*(trackingHookR+trackingHookLead)+(trackingSpringTurns+.25)*(2*trackingSpringWire+.025);
-function trackingSpringGeometry(relax=0,castLift=0,hookRelax=relax){
- const pts=[],out=[],col=[.34,.36,.38],r=trackingSpringRadius,hr=trackingHookR,lead=trackingHookLead,
+const trackingFreeDist=2*(trackingHookR+trackingHookLead)+1.8+trackingSpringTurns*(2*trackingSpringWire+.025);
+function trackingSpringGeometry(relax=0,castLift=0,hookRelax=relax,hookUnthread=0){
+ const pts=[],out=[],col=[.43,.44,.45],r=trackingSpringRadius,hr=trackingHookR,lead=trackingHookLead,
   L=trackingSpringDist+(trackingFreeDist-trackingSpringDist)*relax,
-  begin=hr+lead+1.8*(1-relax),end=L-hr-lead,phi=TAU*(trackingSpringTurns+.25);
- const P=(x,y,z)=>trackingSpringA.map((v,k)=>v+trackingSpringD[k]*x+trackingSpringE[k]*y+trackingSpringN[k]*z+(k===2?castLift*stepLift(x/L):0));
+  begin=hr+lead+1.8,end=L-hr-lead,phi=TAU*trackingSpringTurns;
+ const P=(x,y,z)=>trackingSpringA.map((v,k)=>v+trackingSpringD[k]*x+trackingSpringE[k]*y+trackingSpringN[k]*z+(k===2?castLift*stepLift((x-begin)/(L-begin)):0));
  const stepLift=t=>{t=springCl(t);return t*t*(3-2*t)};
  const add=(a,b,m)=>a.map((v,i)=>v+b[i]*m);
  // The installation manual, section 2.2, explicitly says to hook
  // the spring into one tracking notch. Tilt the first open C in
  // the notch's plane, NOT the spring axis plane. In the installed
  // state the hook crosses the sheet only ONCE, at the open cutout;
- // its free end rests above the sheet, never through solid metal.
+ // the visible tip curls BELOW the tracking lip, toward the spring.
  const baseAngle=Math.atan2(trackingSpringD[2],trackingSpringD[1]),
   hookAngle=(trackingAngle-25*PI/180)*(1-hookRelax)+baseAngle*hookRelax,
   H=[0,Math.cos(hookAngle),Math.sin(hookAngle)],K=[0,-Math.sin(hookAngle),Math.cos(hookAngle)],
   hook=(x,z)=>add(add(trackingSpringA,H,x),K,z);
- const hookEndAngle=PI*(1.025+.055*hookRelax);
- for(let k=0;k<=44;k++){const a=hookEndAngle*(1-k/44);pts.push(hook(hr-hr*Math.sin(a),-hr*Math.cos(a)))}
+ const hookEndAngle=PI*(1.025+.055*hookRelax),hookRotation=-1.82*hookUnthread;
+ // Turn the open C about its own centre so the free tip can pass through
+ // the notch rather than translating the wire through the solid plate.
+ for(let k=0;k<=44;k++){const a=hookEndAngle*(1-k/44)+hookRotation;pts.push(hook(hr-hr*Math.sin(a),hr*Math.cos(a)))}
  // A short, rounded transition follows the first turn without
  // moving the notch contact or distorting the C-hook.
- const C0=P(begin,0,3.1*(1-relax)),C1=P(end,0,0),D=unit(sub(C1,C0)),
-  E=unit(cross(D,[0,0,1])),N=unit(cross(E,D)),
-  coil=(t,a)=>C0.map((v,k)=>v+(C1[k]-v)*t+E[k]*r*Math.sin(a)-N[k]*r*Math.cos(a));
- const A=pts[pts.length-1],B=add(A,H,2.2),F=coil(0,0),G=add(add(F,E,-1.9),D,-.4);
+ // The anchored end does not pitch up with the released hook. Bend
+ // the coil centreline progressively toward the lifted cast end.
+ const C0=P(begin,0,0),C1=P(end,0,0),D=trackingSpringD,E=trackingSpringE,N=trackingSpringN;
+ const coil=(t,a)=>{
+  const x=begin+(end-begin)*t,c=P(x,0,0),
+   d=unit(sub(P(Math.min(end,x+.12),0,0),P(Math.max(begin,x-.12),0,0))),e=unit(cross(d,[0,0,1])),n=unit(cross(e,d));
+  return c.map((v,k)=>v+e[k]*r*Math.sin(a+PI)-n[k]*r*Math.cos(a+PI));
+ };
+ const A=pts[pts.length-1],B=add(add(A,H,2.2*Math.cos(hookRotation)),K,2.2*Math.sin(hookRotation)),F=coil(0,0),G=add(add(F,E,-1.9),D,-.4);
  for(let k=1;k<=16;k++){const t=k/16,v=1-t;pts.push(A.map((x,i)=>v*v*v*x+3*v*v*t*B[i]+3*v*t*t*G[i]+t*t*t*F[i]))}
- const steps=Math.ceil((trackingSpringTurns+.25)*32);
+ const steps=Math.ceil(trackingSpringTurns*36);
  for(let k=1;k<=steps;k++){const t=k/steps;pts.push(coil(t,phi*t))}
  // The opposite C-hook is turnable around the cast-on spring tab.
  // Its curved portion encloses the tab, rather than penetrating
@@ -2132,6 +2143,16 @@ function trackingSpringGeometry(relax=0,castLift=0,hookRelax=relax){
  frontMapMesh(out,carriageMap,carriageNormal);
  for(let i=0;i<out.length;i+=9){out[i]=-out[i];out[i+3]=-out[i+3]}
  return out;
+}
+// Removal of the real open hook: unhook the casting end, relax the
+// body, turn the near C around its own circle through the open notch,
+// then lift away. Each waypoint follows the new spring shape.
+function trackingRemovalPose(Q){
+ const ease=(x,a,b)=>{let t=springCl((x-a)/(b-a));return t*t*(3-2*t)};
+ const release=ease(Q,.19,.40),restore=ease(Q,.92,1);
+ return {relax:release,lift:13*ease(Q,0,.19)*(1-restore),hook:restore,
+  unthread:(11/12)*ease(Q,.47,.67)*(1-restore),
+  off:[.75*ease(Q,.40,.44),0,.75*ease(Q,.44,.47)+109.5*ease(Q,.67,.92)]};
 }
 const frontTensionSpring=trackingSpringGeometry(0),frontTensionFree=trackingSpringGeometry(1);
 frontMapMesh(frontLocal,carriageMap,carriageNormal);for(const v of frontLocal)frontSupport.push(v);
@@ -2320,9 +2341,9 @@ function mount(root,options={}){
  const mesh=data=>{const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW);return {b,count:data.length/9,bounds:meshBounds(data)}};
  const pm=[mesh(plate),mesh(bracket),mesh(screws)],gm=[mesh(pinionSteel),mesh(pinionBronze),mesh(driveSleeve),mesh(frictionDisc),mesh(clutchWasher),mesh(drivePlate),mesh(worm)],uniforms={rot:loc('rot'),aspect:loc('aspect'),scale:loc('scale'),offset:loc('offset'),partAngle:loc('partAngle'),partScale:loc('partScale'),partCenter:loc('partCenter'),partAxis:loc('partAxis'),partPivot:loc('partPivot')};
  const springBuffer=mesh([]),nutBuffer=mesh(nut),thrustBuffer=mesh(thrustWasher),shaftBuffer=mesh(mainShaft),shaftPinBuffer=mesh(shaftRollPin),shaftRingBuffer=mesh(shaftRing),hitchBuffer=mesh(hitchPin),castingBuffer=mesh(mainCasting),pulleyBuffer=mesh(beltPulley),tubeBuffer=mesh(carriageTube),carriagePinBuffers=carriagePins.map(mesh),frontTensionBuffer=mesh(frontTensionSpring),tightBuffers=Object.fromEntries(Object.entries(tightParts).map(([id,data])=>[id,mesh(data)]));const frontPieceBuffers=Object.fromEntries(Object.entries(frontPieces).map(([id,list])=>[id,list.map(mesh)]));const hardwareBuffers={pulleybolt:[mesh(pulleyBolt)],pulleynut:[mesh(pulleyNut)],pulleywasher:pulleyWashers.map(mesh),camshaft:[mesh(camShaft)],armshaft:[mesh(armShaft)],castshaftbolt:castShaftBolts.map(mesh),castshaftwasher:castShaftWashers.map(mesh)};const castPieceBuffers=Object.fromEntries(Object.entries(castPieces).map(([id,list])=>[id,list.map(p=>({...p,m:id==='basecast'?castingBuffer:mesh(p.geo)}))]));let springCache='',springInfo,trackingCache=-1;
- function updateTrackingSpring(q,lift=0,hook=q){
-  q=springCl(q);hook=springCl(hook);const key=[q,lift,hook].map(v=>v.toFixed(3)).join(':');if(key===trackingCache)return;trackingCache=key;
-  const values=new Float32Array(q===0&&lift===0&&hook===0?frontTensionSpring:q===1&&lift===0&&hook===1?frontTensionFree:trackingSpringGeometry(q,lift,hook));
+ function updateTrackingSpring(q,lift=0,hook=q,unthread=0){
+  q=springCl(q);hook=springCl(hook);const key=[q,lift,hook,unthread].map(v=>v.toFixed(3)).join(':');if(key===trackingCache)return;trackingCache=key;
+  const values=new Float32Array(q===0&&lift===0&&hook===0&&unthread===0?frontTensionSpring:q===1&&lift===0&&hook===1&&unthread===0?frontTensionFree:trackingSpringGeometry(q,lift,hook,unthread));
   gl.bindBuffer(gl.ARRAY_BUFFER,frontTensionBuffer.b);gl.bufferData(gl.ARRAY_BUFFER,values,gl.DYNAMIC_DRAW||gl.STATIC_DRAW);frontTensionBuffer.count=values.length/9;frontTensionBuffer.bounds=meshBounds(values);
  }
  function updateSpring(relaxed,lift,detach){
@@ -2413,7 +2434,7 @@ function mount(root,options={}){
     clutchSelected=isGroup&&['plate','pinion','bushing','sleeve','friction','washer','driveplate','worm','spring','nut','thrust','hitch'].some(id=>show(id)),
     shaftAll=shaftOnly||isGroup&&show('shaft')||mode==='assembly',shaftPartOnly=shaftPieceIds.includes(mode),shaftSelected=isGroup&&(show('shaft')||show('shaftbody')),shaftFittings=isGroup&&(show('shaft')||show('shaftrollpin')||show('shaftring')),carriagePinOnly=mode==='carriagepin',carriagePinsSelected=isGroup&&show('carriagepin'),hardwareOnly=supportHardwareIds.includes(mode),pulleyHardware=isGroup&&['pulleybolt','pulleynut','pulleywasher'].some(id=>show(id)),castHardware=isGroup&&['castshaftbolt','castshaftwasher'].some(id=>show(id)),castShafts=isGroup&&(show('camshaft')||show('armshaft')),structural=isGroup&&(castSelected||hasPulley||hasTube||frontSelected||anyTight||hasTracking||carriagePinsSelected||pulleyHardware||castHardware||castShafts),
     staged=structural||shaftFittings,phases=sequence(spread,[['clutch',clutchSelected?2.5:0],['pulley-fasteners',pulleyHardware?1.65:0],['shaft-fittings',shaftFittings?1.05:0],['shaft',shaftSelected&&structural?1.1:0],['wheel',hasPulley?1:0],['tube-pins',carriagePinsSelected?.85:0],
-     ['front-release',frontSelected||anyTight||hasTracking?1.15:0],['front-slide',hasTube&&frontSelected?.85:0],
+     ['front-release',frontSelected||anyTight||hasTracking?1.55:0],['front-slide',hasTube&&frontSelected?.85:0],
      ['tube',hasTube?.7:0],['cast-fasteners',castHardware?1:0],['cast-shafts',castShafts?1.1:0],['cast',castSelected?2.2:0],['front-strip',frontSelected||anyTight?2.5:0]]);
    const clutchQ=staged?phases('clutch'):spread,
     springPose=isGroup?groupMotion(clutchQ):fullClutchMotion(isAssembly?spread:1),coreSpread=isAssembly?springPose.core:spread;
@@ -2572,18 +2593,12 @@ function mount(root,options={}){
     for(let j=0;j<count;j++)frontQueue(list[j],id,j,frontAll||isGroup);
    }
    if(frontAll||trackingOnly||hasTracking){
-    // Unhook the post end first while the notch end remains held.
-    // Let the spring return to its free pitch, then guide the first hook
-    // through the open side of the notch. These local waypoints were
-    // checked against the complete front casting and the idler.
-    const assembled=frontAll||frontSelected||anyTight,Q=assembled?qRelease:1;
-    const relax=step(Q,.19,.40),lift=13*step(Q,0,.19)*(1-step(Q,.90,1)),hook=step(Q,.90,1);
-    const path=[[0,0,0],[0,0,-2.5],[0,13.75,-2.5],[2.5,13.75,-2.5],[2.5,15,-2.5],[2.5,15,-10],[2.5,20,-10],[2.5,20,110]];
-    const dist=path.slice(1).map((v,i)=>Math.hypot(...sub(v,path[i])));let len=dist.reduce((a,b)=>a+b,0)*step(Q,.40,.90),i=0;
-    while(i<dist.length-1&&len>dist[i]){len-=dist[i];i++}
-    const t=springCl(len/dist[i]),off=path[i].map((v,k)=>v+(path[i+1][k]-v)*t);
-    updateTrackingSpring(assembled?relax:1,assembled?lift:0,assembled?hook:1);
-    queue(frontTensionBuffer,assembled?off[1]:0,0,fx+(assembled?off[0]:0),fz+(assembled?off[2]:0));
+    // Manual specifies freeing the casting end before the tracking
+    // notch. The C-shaped free tip rotates out underneath the lip.
+    const assembled=frontAll||frontSelected||anyTight,Q=assembled?qRelease:1,
+     r=trackingRemovalPose(Q);
+    updateTrackingSpring(assembled?r.relax:1,assembled?r.lift:0,assembled?r.hook:1,assembled?r.unthread:0);
+    queue(frontTensionBuffer,assembled?r.off[1]:0,0,fx+(assembled?r.off[0]:0),fz+(assembled?r.off[2]:0));
    }
    // Tightener disassembly: remove BOTH pin assemblies before either
    // link can leave. Park bolts off the link axes after axial extraction.
