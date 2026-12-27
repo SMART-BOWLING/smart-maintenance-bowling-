@@ -254,7 +254,7 @@ body.embedded.embedded-desktop-nav .topbar #menuButton{display:none!important}bo
 .smb3d-catalog-card{position:relative;min-width:0;border:1px solid var(--line,#e3e5e8);border-radius:10px;background:var(--surface,#fff);overflow:hidden}
 .smb3d-catalog-card.chosen{background:var(--design-soft,#e1ebe4);border-color:var(--design-accent,#527c68)}
 .smb3d-catalog-open{background:transparent;border:0;padding:7px;display:flex;flex-direction:column;align-items:stretch;gap:5px;min-width:0;width:100%;text-align:center}
-.smb3d-preview{display:block;width:100%;aspect-ratio:1;background-size:400% 1500%;background-repeat:no-repeat;background-color:#f1f3f5;border-radius:7px}
+.smb3d-preview{display:block;width:100%;aspect-ratio:1;background-size:400% 1900%;background-repeat:no-repeat;background-color:#f1f3f5;border-radius:7px}
 .smb3d-part-number{font-size:13px;font-weight:600;white-space:nowrap;padding:6px 0;line-height:1.2}
 .smb3d-card-check{position:absolute;top:11px;right:11px;width:25px;height:25px;margin:0;accent-color:var(--design-accent,#527c68);cursor:pointer;z-index:1}
 .smb3d-part-dialog{width:min(460px,calc(100% - 26px));max-width:none;max-height:calc(100dvh - 26px);margin:auto;border:1px solid var(--line,#e3e5e8);padding:14px;border-radius:14px;background:var(--surface,#fff);color:var(--text,#30343b);overflow:auto;box-shadow:0 12px 40px #0002}
@@ -543,7 +543,24 @@ const model3dCatalog=[
  {id:'tightnut',code:'844-049-002',name:'Stover Lock Nut, 1/4-20',preview:22},
  {id:'tightroller',code:'070-006-011',name:'Pulley Assembly',preview:23},
  {id:'tightbracket',code:'070-006-106',name:'Tracking Bracket',preview:24},
- {id:'tightlink',code:'070-006-109',name:'Link',preview:25}
+ {id:'tightlink',code:'070-006-109',name:'Link',preview:25},
+ {id:'funnel10',code:'088-001-511',name:'Distributor Funnel, 10-Pin Side',preview:57},
+ {id:'funnel7',code:'088-001-512',name:'Distributor Funnel, 7-Pin Side',preview:58},
+ {id:'rearrunner',code:'070-006-846',name:'Rear Belt Runner Assembly',preview:59},
+ {id:'funnelbolt',code:'808-549-200',name:'Button Head Screw, 1/4-20 × 1¼',preview:60},
+ {id:'funnelwasher',code:'948-753-102',name:'Flat Washer 1/4',preview:61},
+ {id:'funnelkeps',code:'843-149-002',name:'Keps Nut 1/4-20',preview:62},
+ {id:'tripbracket',code:'070-006-084',name:'Trip Stop Support Bracket',preview:63},
+ {id:'tripbumper',code:'070-006-142',name:'Bumper',preview:64},
+ {id:'tripspacer',code:'088-001-548',name:'Trip Arm Spacer',preview:65},
+ {id:'tripbolt',code:'809-849-205',name:'Hex Screw 1/4-20 × 1¼',preview:66},
+ {id:'runnerleft',code:'070-006-103',name:'Support Guide, L.H.',preview:67},
+ {id:'runnerright',code:'070-006-104',name:'Support Guide, R.H.',preview:68},
+ {id:'beltrunner',code:'070-006-042',name:'Belt Runner',preview:69},
+ {id:'runnerouter',code:'088-001-578',name:'Outer Spacer',preview:70},
+ {id:'runnerinner',code:'070-006-139',name:'Inner Spacer',preview:71},
+ {id:'runnerbolt',code:'809-849-885',name:'Hex Screw, 1/4-20 × 5½',preview:72},
+ {id:'runnerwasher',code:'000-026-865',name:'Washer, 1/4 × 7/8',preview:73}
 ];
 const model3dParts=model3dCatalog.filter(p=>p.id!=='assembly'),model3dById=id=>model3dCatalog.find(p=>p.id===id),model3dVisible=()=>model3dParts;
 function model3dListScroll(stage){return stage==='distributor'?model3dScroll:0}
@@ -556,7 +573,7 @@ function unloadModel3d(){model3dEpoch++;model3dInstance?.destroy?.();model3dInst
 function clearModel3d(){unloadModel3d();model3dActive=false;model3dStage='distributor';model3dSelection='assembly';model3dChecked.clear();model3dViewParts=[];model3dScroll=0;model3dTightScroll=0;model3dViewerFrom='distributor';$('model3dPicker')?.remove()}
 function loadModel3d(){
  if(window.smbManual3d)return Promise.resolve(window.smbManual3d);
- if(!model3dPromise)model3dPromise=new Promise((resolve,reject)=>{const tag=document.createElement('script');tag.src='../js/models-3d.js?v=20261228-manual-3d-spring-fit';tag.onload=()=>window.smbManual3d?resolve(window.smbManual3d):reject(Error('Модуль недоступен'));tag.onerror=()=>{tag.remove();reject(Error('Не удалось открыть 3D-модели'))};document.head.append(tag)}).catch(e=>{model3dPromise=null;throw e});
+ if(!model3dPromise)model3dPromise=new Promise((resolve,reject)=>{const tag=document.createElement('script');tag.src='../js/models-3d.js?v=20261228-manual-3d-funnel-runner';tag.onload=()=>window.smbManual3d?resolve(window.smbManual3d):reject(Error('Модуль недоступен'));tag.onerror=()=>{tag.remove();reject(Error('Не удалось открыть 3D-модели'))};document.head.append(tag)}).catch(e=>{model3dPromise=null;throw e});
  return model3dPromise;
 }
 function openModel3d(state=null){
@@ -588,7 +605,7 @@ function model3dOpenViewer(id,selectedIds=[]){
 }
 function model3dLabel(){return model3dSelection==='selection'?'Выбрано '+model3dViewParts.length:model3dSelection==='assembly'?'Clutch':model3dById(model3dSelection)?.code||'3D'}
 function model3dPreview(p){
- const v=node('span','smb3d-preview');v.style.backgroundImage='url(../assets/models3d-preview.webp?v=20261228-manual-3d-spring-fit)';v.style.backgroundPosition=(p.preview%4*100/3)+'% '+(Math.floor(p.preview/4)*100/14)+'%';v.setAttribute('aria-hidden','true');return v;
+ const v=node('span','smb3d-preview');v.style.backgroundImage='url(../assets/models3d-preview.webp?v=20261228-manual-3d-funnel-runner)';v.style.backgroundPosition=(p.preview%4*100/3)+'% '+(Math.floor(p.preview/4)*100/18)+'%';v.setAttribute('aria-hidden','true');return v;
 }
 function model3dIconButton(label,svg,fn){
  const b=node('button','smb-header-action eq-tone-settings smb3d-catalog-icon');b.type='button';b.title=label;b.setAttribute('aria-label',label);b.innerHTML=svg;b.onclick=fn;return b;
@@ -607,7 +624,7 @@ function model3dOpenCard(p){
  if(p.id!=='assembly'){
   const live=()=>model3dDialog===d&&d.isConnected;
   const display=(url,onFail)=>{if(!live()||!url)return onFail?.();const img=node('img');img.alt=p.code;img.decoding='async';img.referrerPolicy='strict-origin-when-cross-origin';img.onload=()=>{if(live())photo.replaceChildren(img)};img.onerror=()=>{if(live())onFail?.()};img.src=url};
-  const official=()=>{if(!live()||p.id==='shaft')return;const code=p.code.replace(/-/g,'');const base='https://eshop.qubicaamf.com/wcsstore/QUBCatalogAssetStore/catalog/thumbnails/WCS-';display(base+code+'.jpg',()=>{if(p.id==='washer'||p.id==='tightbolt'||p.id==='tightnut'||p.id.startsWith('castring')||p.id==='frontbolt'||p.id==='shaftrollpin'||p.id==='shaftring'||p.id==='carriagepin'||['pulleybolt','pulleynut','pulleywasher','castshaftbolt','castshaftwasher'].includes(p.id))display(base+code+'BG.jpg');else if(p.id==='casting')display(base+'070006136.jpg')})};
+  const official=()=>{if(!live()||p.id==='shaft')return;const code=p.code.replace(/-/g,'');const base='https://eshop.qubicaamf.com/wcsstore/QUBCatalogAssetStore/catalog/thumbnails/WCS-';display(base+code+'.jpg',()=>{if(p.id==='washer'||p.id==='tightbolt'||p.id==='tightnut'||p.id.startsWith('castring')||p.id==='frontbolt'||p.id==='shaftrollpin'||p.id==='shaftring'||p.id==='carriagepin'||['pulleybolt','pulleynut','pulleywasher','castshaftbolt','castshaftwasher','funnelbolt','funnelwasher','funnelkeps','tripbolt','runnerbolt','runnerwasher'].includes(p.id))display(base+code+'BG.jpg');else if(p.id==='casting')display(base+'070006136.jpg')})};
   findPartPhoto(p.code).then(url=>{if(live()){if(url)display(url,official);else official()}}).catch(official);
  }
 }
