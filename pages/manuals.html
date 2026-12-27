@@ -256,11 +256,14 @@ async function findPartPhoto(partNumber){
  }
  return null;
 }
+function isVpsManualPhotoScope(manual,club){return ['MAN-012','MAN-013','MAN-014'].includes(manual)&&['BLOCKBUSTER','SKYMALL','PAPASHON LVIV'].includes(club)}
+function qubicaVpsPackagePhotoUrl(partNumber){const manual=String(activeScheme?.manual_id??selected?.manual_id??''),club=markerStockCenter(),id=String(partNumber??'').trim();if(!isVpsManualPhotoScope(manual,club)||!/^\d{3}[- ]?\d{3}[- ]?\d{3}$/.test(id))return null;const code=id.replace(/[- ]/g,'');return 'https://eshop.qubicaamf.com/wcsstore/QUBCatalogAssetStore/catalog/thumbnails/WCS-'+code+'BG.jpg'}
 function qubicaManualPhotoUrl(partNumber){
  const manual=String(activeScheme?.manual_id??selected?.manual_id??''),club=markerStockCenter();
- const options=manual==='MAN-019'&&['BLOCKBUSTER','SKYMALL'].includes(club);
- if(!options&&(!['MAN-001','MAN-002','MAN-003','MAN-005','MAN-006'].includes(manual)||club!=='LUCKY STRIKE KH'))return null;
+ const options=manual==='MAN-019'&&['BLOCKBUSTER','SKYMALL'].includes(club),vps=isVpsManualPhotoScope(manual,club);
+ if(!options&&!vps&&(!['MAN-001','MAN-002','MAN-003','MAN-005','MAN-006'].includes(manual)||club!=='LUCKY STRIKE KH'))return null;
  const id=String(partNumber??'').trim().toUpperCase();
+ if(vps&&!/^\d{3}[- ]?\d{3}[- ]?\d{3}(?:-[A-Z0-9]+)?$/.test(id))return null;
  const optionsCode=options?window.smbProfilePhotoCodes?.[id]:null;
  if(optionsCode)return 'https://eshop.qubicaamf.com/wcsstore/QUBCatalogAssetStore/catalog/thumbnails/WCS-'+encodeURIComponent(optionsCode)+'.jpg';
  const match=id.match(/^(\d{3})[- ]?([A-Z0-9]{3})[- ]?([A-Z0-9]{3})([A-Z0-9]*|-[A-Z0-9]+)$/);
@@ -289,7 +292,7 @@ function showPartPhotoViewer(url,partNumber,external=false){
 async function loadPartPhoto(photo,caption,partNumber,isCurrent){
  const id=String(partNumber??'').trim();if(!id){caption.textContent='Номер детали не указан';return}if(!isCurrent())return;
  photo.classList.add('smb-photo-pending');
- const official=qubicaManualPhotoUrl(id);
+ const official=qubicaManualPhotoUrl(id),packagePhoto=qubicaVpsPackagePhotoUrl(id);
  const showError=message=>{if(isCurrent()){photo.classList.remove('smb-photo-pending');caption.textContent=message}};
  function show(url,external,onFailure){
   if(!isCurrent())return;
@@ -307,7 +310,7 @@ async function loadPartPhoto(photo,caption,partNumber,isCurrent){
    show(url,false,()=>showError(official?'Фото недоступно в библиотеке и eShop':'Не удалось загрузить фотографию'));
   }catch(e){showError('Не удалось проверить библиотеку: '+e.message)}
  }
- if(official)show(official,true,localPhoto);else await localPhoto();
+ if(official)show(official,true,()=>{if(packagePhoto&&packagePhoto!==official)show(packagePhoto,true,localPhoto);else localPhoto()});else await localPhoto();
 }
 
 /* Live stock balances for the active club, from the same RLS-protected catalog as Stock. */
