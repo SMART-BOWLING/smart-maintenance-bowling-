@@ -833,6 +833,105 @@ function fullClutchMotion(spread){
  return {...pose,hitchPull:pull,hitchX:36.5*pull+51*springCl(local/.055),hitchYoffset:-18*springCl(local/.045)-465*pose.core,local};
 }
 
+// 070-007-138 Main Casting Assembly (XLi EDGE, drawing 6-11/6-12).
+// Related OEM 070-006-136 photo and distributor video confirm the cast fork,
+// reinforcement ribs, three parallel bearing axes, and vertical pivot.
+// Proportions are visual, aligned to the existing 5/8-inch shaft model.
+const mainCasting=[],castCol=[.67,.69,.70],castEdge=[.59,.61,.62],castMach=[.78,.79,.80],castSeal=[.20,.22,.23],castSteel=[.54,.57,.59];
+const castNear=75,castFar=166,castCam=[72,-43],castArm=[128,-106];
+function castCircle(x,z,r,N=48){return Array.from({length:N},(_,i)=>[x+r*Math.cos(i*TAU/N),z+r*Math.sin(i*TAU/N)])}
+function castFace(contours,lo,hi,col=castCol,bevel=.65){
+ // Swept rounded plate with genuine through holes and subtly beveled edges.
+ const outer=contours[0],B=contours.map((P,i)=>insetContour(P,i?-bevel:bevel));
+ planarFace(mainCasting,B,lo,col,false);planarFace(mainCasting,B,hi,col,true);
+ for(let h=0;h<contours.length;h++){
+  const P=contours[h],sign=Math.sign(area(P))*(h?-1:1),layers=[[B[h],lo],[P,lo+bevel],[P,hi-bevel],[B[h],hi]];
+  for(let k=0;k<3;k++){const [A,y]=layers[k],[D,Y]=layers[k+1];
+   for(let i=0;i<P.length;i++){const j=(i+1)%P.length,a=[...A[i]],b=[...A[j]],c=D[j],d=D[i],v=(p,t)=>[p[0],t,p[1]];
+    const n=unit(cross(sub(v(d,Y),v(a,y)),sub(v(b,y),v(a,y)))).map(t=>t*sign);
+    quad(mainCasting,v(a,y),v(b,y),v(c,Y),v(d,Y),col,n);
+   }
+  }
+ }
+}
+function castTube(cx,cz,lo,hi,ro,ri,col=castCol,axis='y',bevel=.45){
+ // Local axis is y; rotate for the carriage tube and the vertical pivot.
+ const map=(p)=>axis==='z'?[cx+p[0],cz+p[2],p[1]]:axis==='x'?[p[1],cx+p[0],cz+p[2]]:[cx+p[0],p[1],cz+p[2]];
+ const norm=(p)=>axis==='z'?[p[0],p[2],p[1]]:axis==='x'?[p[1],p[0],p[2]]:p;
+ const q=(a,b,c,d,m,na=null,nb=na,nc=na,nd=na)=>quad(mainCasting,map(a),map(b),map(c),map(d),m,na&&norm(na),nb&&norm(nb),nc&&norm(nc),nd&&norm(nd));
+ const N=96;bevel=Math.min(bevel,(hi-lo)/3,(ro-ri)/3);
+ const rings=[[ro-bevel,lo],[ro,lo+bevel],[ro,hi-bevel],[ro-bevel,hi]];
+ for(let i=0;i<N;i++){
+  const a=i*TAU/N,b=(i+1)*TAU/N,na=rad(a),nb=rad(b);
+  for(let k=0;k<3;k++){const [r,y]=rings[k],[R,Y]=rings[k+1],s=(r-R)/(Y-y||1);q(pos(r,a,y),pos(r,b,y),pos(R,b,Y),pos(R,a,Y),col,unit([na[0],s,na[2]]),unit([nb[0],s,nb[2]]),unit([nb[0],s,nb[2]]),unit([na[0],s,na[2]]))}
+  if(ri>0)q(pos(ri,a,lo),pos(ri,b,lo),pos(ri,b,hi),pos(ri,a,hi),col,rad(a,-1),rad(b,-1),rad(b,-1),rad(a,-1));
+  for(const [y,sg] of [[lo,-1],[hi,1]])q(pos(ri,a,y),pos(ro-bevel,a,y),pos(ro-bevel,b,y),pos(ri,b,y),col,[0,sg,0]);
+ }
+}
+function castBearing(x,z,y,thick=7,outer=12.65,inner=shaftR+.10){
+ const a=y-thick/2,b=y+thick/2;
+ castTube(x,z,a,b,outer,outer-1.4,castMach);
+ castTube(x,z,a+.25,b-.25,inner+2.0,inner,castMach);
+ castTube(x,z,a+.55,b-.55,outer-1.4,inner+2.0,castSeal,'y',.06);
+ // Retaining ring recessed in the enclosing bearing boss.
+ castTube(x,z,a-.32,a+.12,outer+.35,outer-.68,castSteel,'y',.06);
+}
+const forkTop=[[-16,-49],[-19,-40],[-19,-13],[-15,0],[-22,15],[-32,31],[-37,42],[-35,47],[-29,49],[-20,47],[-12,42],[-8,32],[-2,23],[5,19],[14,20],[29,34],[37,37],[42,34],[41,28],[32,20],[17,7],[13,-2],[14,-20],[17,-43],[13,-49],[2,-53],[-9,-52]];
+const forkBack=[[-16,-49],[-19,-40],[-19,-13],[-15,0],[-22,15],[-32,31],[-37,42],[-35,47],[-29,49],[-20,47],[-12,42],[-8,32],[-2,23],[5,19],[14,20],[29,34],[37,37],[42,34],[41,28],[32,20],[17,7],[18,-3],[30,-13],[61,-25],[80,-24],[90,-33],[91,-49],[78,-62],[61,-59],[42,-39],[24,-33],[19,-44],[13,-49],[2,-53],[-9,-52]];
+const forkHoles=[castCircle(0,0,12.85),castCircle(-30,42,3.3,28),castCircle(-18,41,3.3,28),castCircle(35,31,3.25,28)];
+castFace([roundContour(forkTop,2.4),...forkHoles],castNear-5,castNear+5);
+castFace([roundContour(forkBack,2.5),...forkHoles,castCircle(...castCam,12.85)],castFar-5,castFar+5);
+for(const y of [castNear,castFar]){
+ castTube(0,0,y-7.8,y+7.8,16.2,12.85,castCol);
+ castBearing(0,0,y,12.5);
+ // Raised cast beads around all three mounting ears.
+ for(const [x,z] of [[-30,42],[-18,41],[35,31]])castTube(x,z,y-5.9,y+5.9,5.7,3.3,castCol,'y',.35);
+ // Two raised ribs run along each fork's long, reinforced lower leg.
+ for(const side of [-1,1]){
+  const ribs=[
+   [[-14,-43],[-14,-10],[-9,-14],[-9,-38],[-5,-44],[-10,-46]],
+   [[-11,-43],[-2,-46],[8,-42],[11,-15],[14,-10],[13,-44],[4,-50],[-8,-48]],
+   [[-14,4],[-19,13],[-32,37],[-30,36],[-16,15],[-12,9]],
+   [[12,5],[18,13],[31,28],[33,25],[19,10],[14,2]]
+  ];
+  for(const r of ribs)castFace([roundContour(r,1.1)],y+side*5-(side<0?2.7:0),y+side*5+(side>0?2.7:0),castCol,.40);
+ }
+}
+// Lower cast bridge: connects the two fork walls without filling the pulley space.
+// The wide tapered web and twin raised lands follow the OEM casting profile.
+const web=roundContour([[-15,-47],[-7,-38],[11,-38],[25,-47],[55,-30],[69,-25],[83,-28],[91,-43],[85,-58],[71,-63],[45,-60],[18,-55],[5,-56],[-12,-55]],2.8);
+castFace([web,castCircle(...castCam,12.85)],castNear+3,castFar-3,castCol,1.0);
+// The bearing tube is bored through along the same direction as the main shaft.
+castTube(...castCam,castNear-3,castFar+8,18.0,12.85,castCol);
+castBearing(...castCam,castNear+4,7.0);castBearing(...castCam,castFar+3,7.0);
+castTube(...castCam,castNear+8,castFar-1,8.9,shaftR+.2,castSteel,'y',.22);
+// Full length arm below the carriage support. Real box-section shape, relieved
+// on both outside faces with raised longitudinal ribs.
+const armOutline=roundContour([[65,-44],[82,-36],[94,-52],[145,-95],[148,-109],[138,-125],[119,-126],[108,-112],[70,-65],[61,-54]],2.7);
+castFace([armOutline,castCircle(...castArm,12.85)],castNear+2,castFar-2,castCol,1.1);
+castTube(...castArm,castNear-2,castFar+2,16.8,12.85,castCol);
+castBearing(...castArm,castNear+2,7.0);castBearing(...castArm,castFar-2,7.0);
+castTube(...castArm,castNear+6,castFar-6,8.8,shaftR+.2,castSteel,'y',.22);
+for(const y of [castNear+1,castFar-1]){
+ const rib=roundContour([[76,-61],[80,-57],[125,-103],[122,-107]],1);
+ castFace([rib],y-2.1,y+2.1,castEdge,.45);
+}
+// Carriage tube receiver (perpendicular to the shaft axes), and the fixed
+// upright pivot boss beneath the rear section of the casting.
+castTube(121,-44,85,126,16.5,12.0,castCol,'x',.75);
+castTube(121,-44,125.5,127.2,16.1,12.0,castMach,'x',.30);
+// Machined needle-bearing cavity, closed top / open bottom with thrust stack.
+castTube(-3,121,-88,-43,20.2,9.3,castCol,'z',.85);
+castTube(-3,121,-91,-85,23.2,9.3,castCol,'z',.6);
+castTube(-3,121,-94,-91,20.5,9.3,castMach,'z',.25);
+castTube(-3,121,-97,-94,18.0,9.3,castSteel,'z',.22);
+castTube(-3,121,-87,-76,12.7,9.3,castSteel,'z',.2);
+// The rear pivot cap is a distinct machined face, not a solid plug.
+castTube(-3,121,-45,-42,13.0,9.3,castMach,'z',.25);
+// Small integral spring-post lug and its steel roller.
+castFace([roundContour([[-16,-53],[-33,-54],[-38,-57],[-37,-62],[-32,-64],[-13,-60]],2),castCircle(-31,-58.5,3.0,24)],115,126,castCol,.5);
+castTube(-31,-58.5,109,115,5.0,3.15,castSteel,'y',.23);
+
 const vertexShader=`attribute vec3 p;attribute vec3 n;attribute vec3 c;uniform mat3 rot;uniform vec3 offset;uniform float aspect,scale,partAngle;varying vec3 normal,color;void main(){float cs=cos(partAngle),sn=sin(partAngle);vec3 pp=vec3(p.x*cs-p.z*sn,p.y,p.x*sn+p.z*cs);vec3 nn=vec3(n.x*cs-n.z*sn,n.y,n.x*sn+n.z*cs);vec3 v=rot*(pp+offset);normal=rot*nn;color=c;gl_Position=vec4(v.x*scale/aspect,v.y*scale,-v.z/420.,1.);}`;
 const fragmentShader=`precision mediump float;varying vec3 normal,color;void main(){vec3 n=normalize(normal);vec3 l=normalize(vec3(-.55,.8,.8));vec3 l2=normalize(vec3(.7,.18,.7));vec3 l3=normalize(vec3(.1,.9,-.65));float d=max(dot(n,l),0.);float f=max(dot(n,l2),0.);float r=max(dot(n,l3),0.);vec3 h=normalize(l+vec3(0.,0.,1.));vec3 h2=normalize(l2+vec3(0.,0.,1.));float spec=.33*pow(max(dot(n,h),0.),28.)+.16*pow(max(dot(n,h2),0.),12.);float fres=pow(1.-max(n.z,0.),3.);vec3 outc=color*(.43+.52*d+.19*f+.14*r)+vec3(spec+.055*fres);gl_FragColor=vec4(clamp(outc,0.,1.),1.);}`;
 function rotation(yaw,pitch){const c=Math.cos(yaw),s=Math.sin(yaw),a=Math.cos(pitch),b=Math.sin(pitch);return [c,b*s,-a*s,0,a,b,s,-b*c,a*c]}
@@ -877,7 +976,8 @@ const modelOptions=[
  {id:'nut',label:'835-582-002'},
  {id:'thrust',label:'088-005-119'},
  {id:'shaft',label:'070-006-841'},
- {id:'hitch',label:'088-000-184'}
+ {id:'hitch',label:'088-000-184'},
+ {id:'casting',label:'070-007-138'}
 ];
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const icon=(body)=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+body+'</svg>';
@@ -895,7 +995,7 @@ function mount(root,options={}){
  const selectedSet=new Set((Array.isArray(options.selectedParts)?options.selectedParts:[]).filter(id=>id!=='assembly'&&modelOptions.some(x=>x.id===id)));
  const validMode=m=>m==='selection'&&selectedSet.size?'selection':modelOptions.some(x=>x.id===m)?m:'assembly';
  let mode=validMode(options.selection),spread=0,zoom=1,activeView='iso',disposed=false,panMode=false;
- let orientation=matMul(axisRot([0,0,1],(mode==='assembly'||mode==='selection'||mode==='shaft')?PI/2:0),rotation(-.35,.83));
+ let orientation=matMul(axisRot([0,0,1],(mode==='assembly'||mode==='selection'||mode==='shaft'||mode==='casting')?PI/2:0),rotation(-.35,.83));
  let focus=null,renderFocus=[0,0,0],cameraBaseScale=.016;
  const shell=create('div','smb3d-shell'),select=create('select','smb3d-select');
  select.setAttribute('aria-label','Выбрать 3D-модель');
@@ -912,7 +1012,7 @@ function mount(root,options={}){
  function button(label,svg,fn){
   const b=create('button','smb-header-action eq-tone-zoom smb3d-button');b.type='button';b.title=label;b.setAttribute('aria-label',label);b.innerHTML=svg;b.addEventListener('click',fn);buttons.append(b);return b;
  }
- const horizontal=()=>mode==='assembly'||mode==='selection'||mode==='shaft';
+ const horizontal=()=>mode==='assembly'||mode==='selection'||mode==='shaft'||mode==='casting';
  function preset(k){const [y,p]=presets[k];return matMul(axisRot([0,0,1],horizontal()?PI/2:0),rotation(y,p))}
  function refreshButtons(){for(const [k,b] of Object.entries(viewButtons))b.setAttribute('aria-pressed',String(activeView===k))}
  function chooseView(k){orientation=preset(k);activeView=k;refreshButtons();render()}
@@ -964,7 +1064,7 @@ function mount(root,options={}){
  }
  const mesh=data=>{const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW);return {b,count:data.length/9,bounds:meshBounds(data)}};
  const pm=[mesh(plate),mesh(bracket),mesh(screws)],gm=[mesh(pinionSteel),mesh(pinionBronze),mesh(driveSleeve),mesh(frictionDisc),mesh(clutchWasher),mesh(drivePlate),mesh(worm)],uniforms={rot:loc('rot'),aspect:loc('aspect'),scale:loc('scale'),offset:loc('offset'),partAngle:loc('partAngle')};
- const springBuffer=mesh([]),nutBuffer=mesh(nut),thrustBuffer=mesh(thrustWasher),shaftBuffer=mesh(mainShaft),hitchBuffer=mesh(hitchPin);let springCache='',springInfo;
+ const springBuffer=mesh([]),nutBuffer=mesh(nut),thrustBuffer=mesh(thrustWasher),shaftBuffer=mesh(mainShaft),hitchBuffer=mesh(hitchPin),castingBuffer=mesh(mainCasting);let springCache='',springInfo;
  function updateSpring(relaxed,lift,detach){
   const key=relaxed.toFixed(3)+':'+lift.toFixed(3)+':'+detach.toFixed(3);if(key===springCache)return;
   springInfo=springGeometry(relaxed,lift,detach);springCache=key;
@@ -987,7 +1087,7 @@ function mount(root,options={}){
    // Matte background; draw the parts in a single shared coordinate system.
    gl.viewport(0,0,w,h);gl.clearColor(.953,.959,.966,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);
    gl.uniformMatrix3fv(uniforms.rot,false,new Float32Array(orientation));
-   const isGroup=mode==='selection',isAssembly=mode==='assembly'||isGroup,show=id=>!isGroup||selectedSet.has(id),pinionOnly=mode==='pinion',bushingOnly=mode==='bushing',sleeveOnly=mode==='sleeve',frictionOnly=mode==='friction',washerOnly=mode==='washer',drivePlateOnly=mode==='driveplate',wormOnly=mode==='worm',plateOnly=mode==='plate',springOnly=mode==='spring',nutOnly=mode==='nut',thrustOnly=mode==='thrust',shaftOnly=mode==='shaft',hitchOnly=mode==='hitch';
+   const isGroup=mode==='selection',isAssembly=mode==='assembly'||isGroup,show=id=>!isGroup||selectedSet.has(id),pinionOnly=mode==='pinion',bushingOnly=mode==='bushing',sleeveOnly=mode==='sleeve',frictionOnly=mode==='friction',washerOnly=mode==='washer',drivePlateOnly=mode==='driveplate',wormOnly=mode==='worm',plateOnly=mode==='plate',springOnly=mode==='spring',nutOnly=mode==='nut',thrustOnly=mode==='thrust',shaftOnly=mode==='shaft',hitchOnly=mode==='hitch',castingOnly=mode==='casting',hasCasting=isGroup&&show('casting');
    const springPose=isGroup?groupMotion(spread):fullClutchMotion(isAssembly?spread:1),coreSpread=isAssembly?springPose.core:spread;
    if(isAssembly||springOnly)updateSpring(isAssembly?springPose.relaxed:1,isAssembly?springPose.lift:0,isAssembly?springPose.detach:1);
    // After the spring is released, separate the other components simultaneously along their common axis.
@@ -1024,9 +1124,10 @@ function mount(root,options={}){
    if((isAssembly||nutOnly)&&show('nut'))queue(nutBuffer,nutOffset,nutAngle);
    if((isAssembly||thrustOnly)&&show('thrust'))queue(thrustBuffer,thrustOffset);
    if((isAssembly||shaftOnly)&&show('shaft'))queue(shaftBuffer,0);
+   if(castingOnly||hasCasting)queue(castingBuffer,hasCasting?195*coreSpread:0);
    if((isAssembly||hitchOnly)&&show('hitch'))queue(hitchBuffer,hitchOffset,0,isAssembly?springPose.hitchX:0);
    let groupCenter=null,groupScale=0;
-   if(isGroup&&items.length){
+   if((isGroup||castingOnly)&&items.length){
     const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
     for(const {m,dy,angle,dx} of items){
      const a=Math.cos(angle),b=Math.sin(angle),B=m.bounds;
@@ -1036,7 +1137,7 @@ function mount(root,options={}){
     }
     groupCenter=lo.map((v,i)=>(v+hi[i])/2);const span=Math.max(12,...hi.map((v,i)=>v-lo[i]));groupScale=1.58/span;
    }
-   cameraBaseScale=(isGroup&&groupScale?groupScale:base*fit)*Math.min(1,w/h);renderFocus=focus||groupCenter||[0,center,0];
+   cameraBaseScale=((isGroup||castingOnly)&&groupScale?groupScale:base*fit)*Math.min(1,w/h);renderFocus=focus||groupCenter||[0,center,0];
    gl.uniform1f(uniforms.aspect,w/h);gl.uniform1f(uniforms.scale,cameraBaseScale*zoom);
    for(const {m,dy,angle,dx} of items){
     gl.uniform1f(uniforms.partAngle,angle);gl.uniform3f(uniforms.offset,dx-renderFocus[0],dy-renderFocus[1],-renderFocus[2]);gl.bindBuffer(gl.ARRAY_BUFFER,m.b);for(const [a,i] of [[p,0],[n,12],[c,24]]){gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,3,gl.FLOAT,false,36,i)}gl.drawArrays(gl.TRIANGLES,0,m.count);
@@ -1089,7 +1190,7 @@ function mount(root,options={}){
   render();
  });
  const observer='ResizeObserver'in window?new ResizeObserver(render):null;observer?.observe(cv);window.addEventListener('resize',render);render();
- return {selection:()=>mode,destroy(){if(disposed)return;disposed=true;if(frame)cancelAnimationFrame(frame);observer?.disconnect();window.removeEventListener('resize',render);for(const m of [...pm,...gm,springBuffer,nutBuffer,thrustBuffer,shaftBuffer,hitchBuffer])gl.deleteBuffer(m.b);gl.deleteProgram(program);gl.deleteShader(vs);gl.deleteShader(fs);select.remove();root.replaceChildren()}};
+ return {selection:()=>mode,destroy(){if(disposed)return;disposed=true;if(frame)cancelAnimationFrame(frame);observer?.disconnect();window.removeEventListener('resize',render);for(const m of [...pm,...gm,springBuffer,nutBuffer,thrustBuffer,shaftBuffer,hitchBuffer,castingBuffer])gl.deleteBuffer(m.b);gl.deleteProgram(program);gl.deleteShader(vs);gl.deleteShader(fs);select.remove();root.replaceChildren()}};
 }
 window.smbManual3d={mount};
 })();
