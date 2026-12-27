@@ -421,7 +421,7 @@ const dpMetal=[.37,.39,.40],dpEdge=[.27,.29,.30];
 // The slit is a real split in a shallow formed screw surface.
 // Preserve the flat outer friction rim. Near the bore the sheet follows the
 // worm's helical flange; one edge is lifted, and the rise tapers out at the slit tip.
-const screwPitch=(washerBottom-.02-.12)-(dpTop-dpDepth-dpThickness-.04),screwGap=.36,screwStart=-PI/2+screwGap,screwTravel=TAU-2*screwGap;
+const screwPitch=5.1,screwGap=.045,screwStart=-PI/2+screwGap,screwTravel=TAU-2*screwGap;
 const dpBase=r=>{const u=Math.min(1,Math.max(0,(r-dpFloor)/(dpRim-dpFloor)));return dpTop-dpDepth*(1-u*u*(3-2*u))};
 const dpPhase=a=>((a+PI/2)%TAU+TAU)%TAU;
 const dpThreadRise=a=>screwPitch*Math.min(1,Math.max(0,(dpPhase(a)-screwGap)/screwTravel));
@@ -431,15 +431,19 @@ const dpFade=r=>{const t=Math.min(1,Math.max(0,(r-14.2)/(25.35-14.2)));return 1-
 // Threaded position: the split lip rotates past the plate slit. The
 // inner formed plate follows the helical contact on the main overlap;
 // outer friction face is unchanged.
-const wormAssemblyAngle=.68,dpMateDrop=screwPitch*wormAssemblyAngle/screwTravel;
-const dpY=(r,a)=>dpBase(r)+(dpThreadRise(a)-dpMateDrop)*dpFade(r);
+const wormAssemblyAngle=PI,dpMateDrop=screwPitch*wormAssemblyAngle/screwTravel;
+const wormH=.75*25.4*gearScale,wormTop=washerBottom-.02,wormBottom=wormTop-wormH,wormFlangeT=2.36;
+const dpBottom=dpTop-dpDepth-dpThickness;
+const wormShift=wormBottom+.9+wormFlangeT-(dpBottom-.025);
+const plateEntryY=wormShift-wormFlangeT-dpThickness-.05,plateFinalY=plateEntryY+dpMateDrop;
+const dpY=(r,a)=>dpBase(r)+(dpThreadRise(a)+plateFinalY)*dpFade(r);
 const dpP=(r,a,top)=>pos(r,a,dpY(r,a)-(top?0:dpThickness));
 const dpN=(r,a,top)=>{
  const dr=.015,da=.0008,sg=top?1:-1,dyR=(dpY(r+dr,a)-dpY(r-dr,a))/(2*dr);
  const dyA=dpFade(r)===0?0:(dpY(r,a+da)-dpY(r,a-da))/(2*da*Math.max(r,.1));
  return unit([(-dyR*Math.cos(a)+dyA*Math.sin(a))*sg,sg,(-dyR*Math.sin(a)-dyA*Math.cos(a))*sg])
 };
-const dpKeyR=8.55,dpKeyHalf=2.05,dpKeyTip=25.4;
+const dpKeyR=8.22,dpKeyHalf=1.72,dpKeyTip=25.4;
 const dpKeyStart=-PI/2+Math.asin(dpKeyHalf/dpKeyR),dpKeyEnd=3*PI/2-Math.asin(dpKeyHalf/dpKeyR);
 const dpKey=arc(dpKeyR,dpKeyStart,dpKeyEnd,100);
 dpKey.push([-dpKeyHalf,-dpKeyTip+dpKeyHalf]);
@@ -490,16 +494,14 @@ for(let j=0;j<dpAngles.length-1;j++){
  // The exterior wall uses the identical angular divisions as both faces.
  quad(drivePlate,dpP(dpR,a,true),dpP(dpR,b,true),dpP(dpR,b,false),dpP(dpR,a,false),dpEdge,rad(a),rad(b),rad(b),rad(a));
 }
-const dpBottom=dpTop-dpDepth-dpThickness;
-
 /* 070-006-125 adjusting worm, front and OUT side from manufacturer photos.
    Dimensions from AMF: 0.75 x 1.5 x 1.5 in. The split helical flange
    is the thread that mates with the radial slit of 070-006-130.
    Long hub toward the gold plate; short OUT hub toward the spring. */
-const worm=[],wormR=1.5*25.4*gearScale/2,wormH=.75*25.4*gearScale,wormTop=washerBottom-.02,wormBottom=wormTop-wormH;
+const worm=[],wormR=1.5*25.4*gearScale/2;
 const wormHub=8.08,wormBore=5.98,wormColour=[.185,.195,.205],wormEdge=[.15,.16,.17],wormFace=[.225,.235,.245];
-const wormA0=screwStart,wormA1=wormA0+screwTravel,wormPitch=screwPitch,wormFlangeT=2.36;
-const wormFlangeY=(a,r=wormR)=>dpBottom-.04+wormPitch*(a-wormA0)/(wormA1-wormA0);
+const wormA0=screwStart,wormA1=wormA0+screwTravel,wormPitch=screwPitch;
+const wormFlangeY=(a,r=wormR)=>wormBottom+.9+wormFlangeT+wormPitch*(a-wormA0)/(wormA1-wormA0);
 // The Dynamic catalogue's side photo shows two long parallel flats
 // and rounded ends, not a circular bore with four arbitrary notches.
 const wormFlat=4.72,wormFlatAngle=0;
@@ -537,7 +539,32 @@ for(const a of [wormA0,wormA1]){
  quad(worm,wormSurface(wormHub,a,0),wormSurface(wr,a,0),wormSurface(wr,a,-wormFlangeT),wormSurface(wormHub,a,-wormFlangeT),wormEdge,n);
 }
 // Two shallow mold impressions visible on the tall-hub side.
-for(const a of [wormA0+1.15,wormA0+4.50]){const rr=11.0,x=rr*Math.cos(a),z=rr*Math.sin(a),y=wormFlangeY(a,rr);cylinder(worm,1.15,1.10,y,y+.10,wormColour,false,0,TAU,x,z);annulus(worm,1.10,0,y+.10,wormFace,true,0,TAU,x,z)}
+
+
+// Marking on the outward (short hub) face, in the same area as the manual.
+const markColor=[.085,.09,.095],markA=wormA0+.64,markR=11.2;
+function markP(u,v){
+ const r=markR+v,a=markA-u/r;return pos(r,a,wormFlangeY(a,r)-wormFlangeT-.025);
+}
+function markLine(u,v,x,y){
+ const l=Math.hypot(x-u,y-v)||1,w=.095,du=-(y-v)*w/l,dv=(x-u)*w/l;
+ quad(worm,markP(u+du,v+dv),markP(x+du,y+dv),markP(x-du,y-dv),markP(u-du,v-dv),markColor,[0,-1,0]);
+}
+const glyphs=[
+ [[0,0,0,1.65],[0,1.65,1.0,1.65],[1.0,1.65,1.0,0],[1.0,0,0,0]],
+ [[0,1.65,0,0],[0,0,1.0,0],[1.0,0,1.0,1.65]],
+ [[0,1.65,1.0,1.65],[.5,1.65,.5,0]]
+];
+for(let j=0;j<3;j++)for(const [x,y,X,Y] of glyphs[j]){
+ const u=-2.0+j*1.42;markLine(u+x,y-.7,u+X,Y-.7);
+}
+
+function clutchThreadPose(spread){
+ const threadEnd=.29,t=Math.max(0,Math.min(1,spread/threadEnd));
+ const angle=wormAssemblyAngle*(1-t);
+ const relative=spread<=threadEnd?-dpMateDrop*t:-dpMateDrop-(27-dpMateDrop)*(spread-threadEnd)/(1-threadEnd);
+ return {angle,relative};
+}
 const washer2Seat=wormBottom-.02-washerTop,assemblyBottom=washerBottom+washer2Seat;
 
 const vertexShader=`attribute vec3 p;attribute vec3 n;attribute vec3 c;uniform mat3 rot;uniform vec3 offset;uniform float aspect,scale,partAngle;varying vec3 normal,color;void main(){float cs=cos(partAngle),sn=sin(partAngle);vec3 pp=vec3(p.x*cs-p.z*sn,p.y,p.x*sn+p.z*cs);vec3 nn=vec3(n.x*cs-n.z*sn,n.y,n.x*sn+n.z*cs);vec3 v=rot*(pp+offset);normal=rot*nn;color=c;gl_Position=vec4(v.x*scale/aspect,v.y*scale,-v.z/180.,1.);}`;
@@ -620,8 +647,9 @@ function mount(root,options={}){
    const discGap=isAssembly?36*spread:0;
    const linerGap=(isAssembly||pinionOnly)?54*spread:0;
    const sleeveGap=isAssembly?56*spread:0;
-   const washerGap=isAssembly?27*spread:0,frictionGap=isAssembly?54*spread:0,drivePlateGap=isAssembly?81*spread:0,wormGap=isAssembly?108*spread:0,washer2Gap=isAssembly?135*spread:0;
-   const discOffset=-discGap/2,steelOffset=discGap/2,bronzeOffset=steelOffset+linerGap,sleeveOffset=bronzeOffset+sleeveGap,frictionOffset=discOffset-frictionGap,washerOffset=discOffset-washerGap,drivePlateOffset=discOffset-drivePlateGap,wormOffset=discOffset-wormGap,washer2Offset=discOffset-washer2Gap+washer2Seat;
+   const washerGap=isAssembly?27*spread:0,frictionGap=isAssembly?54*spread:0,wormGap=isAssembly?81*spread:0,washer2Gap=isAssembly?135*spread:0;
+   const thread=clutchThreadPose(isAssembly?spread:0);
+   const discOffset=-discGap/2,steelOffset=discGap/2,bronzeOffset=steelOffset+linerGap,sleeveOffset=bronzeOffset+sleeveGap,frictionOffset=discOffset-frictionGap,washerOffset=discOffset-washerGap,wormOffset=discOffset-wormGap,drivePlateOffset=isAssembly?wormOffset+thread.relative:0,washer2Offset=discOffset-washer2Gap+washer2Seat;
    const center=plateOnly?5:isAssembly?(sleeveHigh+sleeveOffset+assemblyBottom+discOffset-washer2Gap)/2:wormOnly?(wormTop+wormBottom)/2:drivePlateOnly?(dpBottom+dpTop)/2:frictionOnly?(frictionBottom+frictionTop)/2:washerOnly?(washerBottom+washerTop)/2:sleeveOnly?(sleeveLow+sleeveHigh)/2:16.5+linerGap/2;
    const base=washerOnly?.079:wormOnly?.052:(pinionOnly||bushingOnly||sleeveOnly)?.037:.016;
    const fit=isAssembly?Math.min(1,100/(sleeveHigh-assemblyBottom+discGap+linerGap+sleeveGap+washer2Gap+12*spread)):pinionOnly?35/(35+linerGap):1;
@@ -633,8 +661,8 @@ function mount(root,options={}){
    if(isAssembly||sleeveOnly)draw(gm[2],sleeveOffset);
    if(isAssembly||frictionOnly)draw(gm[3],frictionOffset);
    if(isAssembly||washerOnly)draw(gm[4],washerOffset);
-   if(isAssembly||drivePlateOnly)draw(gm[5],drivePlateOffset);
-   if(isAssembly||wormOnly)draw(gm[6],wormOffset,isAssembly?wormAssemblyAngle*(1-spread):0);
+   if(isAssembly||drivePlateOnly)draw(gm[5],drivePlateOffset,isAssembly?thread.angle:0);
+   if(isAssembly||wormOnly)draw(gm[6],wormOffset);
    if(isAssembly)draw(gm[4],washer2Offset);
   });
  }
