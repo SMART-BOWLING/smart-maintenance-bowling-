@@ -1113,6 +1113,93 @@ carriageDrilled(carriageTube,carriageR,carriageBore,carriageStart,carriageEnd,ca
 // Same handedness and shared axis as the assembled casting.
 for(let i=0;i<carriageTube.length;i+=9){carriageTube[i]=-carriageTube[i];carriageTube[i+3]=-carriageTube[i+3]}
 
+// 070-006-838 front support assembly. Geometry follows the two views of
+// drawings 6-11/6-13, the 070-006-688 casting photo and the side view
+// in the distributor training video. The central receiver and two pin
+// bores share the previous tube's axis and transverse pin positions.
+const frontSupport=[],frontLocal=[],frontBase=carriageEnd-43,frontTip=carriageEnd+34,
+ frontCast=[.68,.70,.71],frontEdge=[.59,.61,.63],frontSteel=[.49,.52,.54],frontRace=[.78,.79,.80],frontSeal=[.21,.23,.25];
+// Open sleeve of the cast bracket, with real holes matching the tube.
+// carriageDrilled already maps the local coordinates into the main frame.
+carriageDrilled(frontSupport,15.7,carriageR+.12,frontBase,frontTip,carriageTubeHoles.slice(2),carriageHoleR+.10,frontCast,frontRace);
+function frontMapMesh(buf,fn,normal){for(let i=0;i<buf.length;i+=9){const p=fn(buf.slice(i,i+3)),n=normal(buf.slice(i+3,i+6));for(let j=0;j<3;j++){buf[i+j]=p[j];buf[i+3+j]=n[j]}}}
+function frontPlate(contours,lo,hi,map,normal,col=frontCast,bev=.65){
+ const B=contours.map((p,i)=>insetContour(p,i?-bev:bev)),b=[];
+ planarFace(b,B,lo,col,false);planarFace(b,B,hi,col,true);
+ for(let h=0;h<contours.length;h++){
+  const P=contours[h],sign=Math.sign(area(P))*(h?-1:1),layers=[[B[h],lo],[P,lo+bev],[P,hi-bev],[B[h],hi]];
+  for(let k=0;k<3;k++){const [A,y]=layers[k],[D,Y]=layers[k+1];
+   for(let i=0;i<P.length;i++){const j=(i+1)%P.length,v=(p,t)=>[p[0],t,p[1]],a=v(A[i],y),c=v(A[j],y),d=v(D[j],Y),e=v(D[i],Y),n=unit(cross(sub(e,a),sub(c,a))).map(t=>t*sign);quad(b,a,c,d,e,col,n)}
+  }
+ }
+ frontMapMesh(b,map,normal);frontLocal.push(...b);
+}
+function frontCylinder(b,r,R,y,Y,col,inner=false){const sg=inner?-1:1,slope=(r-R)/(Y-y||1);for(let j=0;j<64;j++){const a=j*TAU/64,c=(j+1)*TAU/64,n=unit([Math.cos(a)*sg,slope*sg,Math.sin(a)*sg]),N=unit([Math.cos(c)*sg,slope*sg,Math.sin(c)*sg]);quad(b,pos(r,a,y),pos(r,c,y),pos(R,c,Y),pos(R,a,Y),col,n,N,N,n)}}
+function frontAnnulus(b,ro,ri,y,col,top){for(let j=0;j<64;j++){const a=j*TAU/64,c=(j+1)*TAU/64;quad(b,pos(ri,a,y),pos(ro,a,y),pos(ro,c,y),pos(ri,c,y),col,[0,top?1:-1,0])}}
+function frontRing(s,v,u0,u1,ro,ri,col=frontSteel,bevel=.35){
+ const b=[];const w=Math.min(bevel,(u1-u0)/3,(ro-ri)/3);
+ for(const [a,c,d,e] of [[ro-w,ro,u0,u0+w],[ro,ro,u0+w,u1-w],[ro,ro-w,u1-w,u1]])frontCylinder(b,a,c,d,e,col);
+ if(ri)frontCylinder(b,ri,ri,u0,u1,col,true);
+ frontAnnulus(b,ro-w,ri,u0,col,false);frontAnnulus(b,ro-w,ri,u1,col,true);
+ frontMapMesh(b,p=>[p[1],s+p[0],v+p[2]],n=>[n[1],n[0],n[2]]);frontLocal.push(...b)
+}
+function frontRoller(s,v,side,rad=12.4){
+ // Grooved concentric/eccentric guide bearing; V-grooved outer race,
+ // machined inner race and recessed dark seal.
+ const lo=side>0?32:-43,hi=side>0?43:-32,m=(lo+hi)/2,b=[];
+ for(const [a,c,d,e] of [[rad-.5,rad,lo,lo+.5],[rad,rad,lo+.5,m-3],[rad,rad-2.3,m-3,m],[rad-2.3,rad,m,m+3],[rad,rad,m+3,hi-.5],[rad,rad-.5,hi-.5,hi]])frontCylinder(b,a,c,d,e,frontSteel);
+ for(const y of [lo,hi])frontAnnulus(b,rad-.5,8.0,y,frontRace,y===hi);
+ frontMapMesh(b,p=>[p[1],s+p[0],v+p[2]],n=>[n[1],n[0],n[2]]);frontLocal.push(...b);
+ frontRing(s,v,lo+.4,hi-.4,8,5.5,frontSeal,.1);frontRing(s,v,lo-.3,hi+.3,5.5,2.85,frontRace,.25);
+ // Screw clamps the roller against the side of the cast mounting ear.
+ const a=side>0?43:-53,c=side>0?53:-43;
+ frontRing(s,v,a,c,2.8,0,frontSteel,.1);
+ frontRing(s,v,side>0?51:-55,side>0?55:-51,5.0,0,frontSteel,.3)
+}
+const armStations=[{s:carriageEnd-19,h:57},{s:carriageEnd+23,h:65}];
+for(const {s,h} of armStations)for(const side of [-1,1]){
+ // Continuous curved root of each arm, wide at the receiver and
+ // tapered toward the upright flange. The root is kept clear of the
+ // central bore and the longitudinal cross-pin holes.
+ const wing=roundContour([[side*13,-8],[side*25,-10],[side*39,-6],[side*49,5],[side*52,21],[side*43,23],[side*36,9],[side*25,4],[side*13,5]],2.3);
+ frontPlate([wing],s-5.8,s+5.8,p=>[p[0],p[1],p[2]],n=>n,frontCast,.8);
+ const profile=roundContour([[s-12,6],[s-13,17],[s-10,h-13],[s-8,h],[s-2,h+6],[s+6,h+5],[s+10,h-1],[s+10,21],[s+11,8],[s+6,3]],2.1);
+ const holes=[castCircle(s,h,3.2,48),castCircle(s,h-23,3.0,40)];
+ const u0=side>0?43:-51,u1=side>0?51:-43;
+ frontPlate([profile,...holes],u0,u1,p=>[p[1],p[0],p[2]],n=>[n[1],n[0],n[2]],frontCast,.7);
+ // Stiffening ribs along the two long edges of the upright.
+ for(const t of [-1,1]){
+  const r=roundContour([[s+t*8-1.8,12],[s+t*8+1.8,12],[s+t*6+1.8,h-6],[s+t*6-1.8,h-6]],1.1);
+  frontPlate([r],side>0?50.5:-53.5,side>0?53.5:-50.5,p=>[p[1],p[0],p[2]],n=>[n[1],n[0],n[2]],frontCast,.4);
+ }
+ frontRing(s,h,u0-.4,u1+.4,6.5,3.2,frontCast,.45);
+ frontRoller(s,h-23,side);
+}
+// The third (lower) bearing/adjustable guide on the rear mounting side.
+// Its small stamped links connect the belt-tightener roller to the casting.
+const tS=carriageEnd-45,tV=31;
+for(const side of [-1,1]){
+ const a=side>0?33:-39,b=side>0?39:-33;
+ const link=roundContour([[carriageEnd-18,10],[carriageEnd-14,18],[tS+5,tV+6],[tS-4,tV+7],[tS-8,tV],[tS-3,tV-6],[carriageEnd-25,6]],1.8);
+ frontPlate([link,castCircle(tS,tV,2.8,36),castCircle(carriageEnd-19,12,2.8,36)],a,b,p=>[p[1],p[0],p[2]],n=>[n[1],n[0],n[2]],frontSteel,.4);
+ frontRing(carriageEnd-19,12,a-.5,b+.5,5.8,2.8,frontRace,.3);
+ frontRing(tS,tV,a-.7,b+.7,6.5,2.8,frontRace,.25);
+}
+// Full-width idler pulley with bearing hubs at both ends, on the
+// two stamped tensioner links (components 7–17 in drawing 6-13).
+frontRing(tS,tV,-33,33,13.1,5.5,[.32,.34,.36],1.0);
+frontRing(tS,tV,-34,-30,10.7,5.5,frontRace,.3);
+frontRing(tS,tV,30,34,10.7,5.5,frontRace,.3);
+frontRing(tS,tV,-40,40,5.5,2.85,frontSteel,.3);
+// Spring-post/clamp feature on the central casting.
+const postS=carriageEnd+3;
+{
+ const b=[];frontCylinder(b,4.8,4.8,15,24,frontCast);frontCylinder(b,3,3,24,29,frontSteel);frontAnnulus(b,4.8,0,24,frontCast,true);frontAnnulus(b,3,0,29,frontSteel,true);
+ frontMapMesh(b,p=>[p[0],postS+p[2],p[1]],n=>[n[0],n[2],n[1]]);frontLocal.push(...b);
+}
+frontMapMesh(frontLocal,carriageMap,carriageNormal);for(const v of frontLocal)frontSupport.push(v);
+for(let i=0;i<frontSupport.length;i+=9){frontSupport[i]=-frontSupport[i];frontSupport[i+3]=-frontSupport[i+3]}
+
 const vertexShader=`attribute vec3 p;attribute vec3 n;attribute vec3 c;uniform mat3 rot;uniform vec3 offset;uniform float aspect,scale,partAngle;varying vec3 normal,color;void main(){float cs=cos(partAngle),sn=sin(partAngle);vec3 pp=vec3(p.x*cs-p.z*sn,p.y,p.x*sn+p.z*cs);vec3 nn=vec3(n.x*cs-n.z*sn,n.y,n.x*sn+n.z*cs);vec3 v=rot*(pp+offset);normal=rot*nn;color=c;gl_Position=vec4(v.x*scale/aspect,v.y*scale,-v.z/1350.,1.);}`;
 const fragmentShader=`precision mediump float;varying vec3 normal,color;void main(){vec3 n=normalize(normal);vec3 l=normalize(vec3(-.55,.8,.8));vec3 l2=normalize(vec3(.7,.18,.7));vec3 l3=normalize(vec3(.1,.9,-.65));float d=max(dot(n,l),0.);float f=max(dot(n,l2),0.);float r=max(dot(n,l3),0.);vec3 h=normalize(l+vec3(0.,0.,1.));vec3 h2=normalize(l2+vec3(0.,0.,1.));float spec=.33*pow(max(dot(n,h),0.),28.)+.16*pow(max(dot(n,h2),0.),12.);float fres=pow(1.-max(n.z,0.),3.);vec3 outc=color*(.43+.52*d+.19*f+.14*r)+vec3(spec+.055*fres);gl_FragColor=vec4(clamp(outc,0.,1.),1.);}`;
 function rotation(yaw,pitch){const c=Math.cos(yaw),s=Math.sin(yaw),a=Math.cos(pitch),b=Math.sin(pitch);return [c,b*s,-a*s,0,a,b,s,-b*c,a*c]}
@@ -1160,7 +1247,8 @@ const modelOptions=[
  {id:'hitch',label:'088-000-184'},
  {id:'casting',label:'070-007-138'},
  {id:'pulley',label:'070-006-666'},
- {id:'tube',label:'070-006-120'}
+ {id:'tube',label:'070-006-120'},
+ {id:'frontsupport',label:'070-006-838'}
 ];
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const icon=(body)=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+body+'</svg>';
@@ -1179,7 +1267,7 @@ function mount(root,options={}){
  const validMode=m=>m==='selection'&&selectedSet.size?'selection':modelOptions.some(x=>x.id===m)?m:'assembly';
  let mode=validMode(options.selection),spread=0,zoom=1,activeView='iso',disposed=false,panMode=false;
  const castingPerspective=()=>{const d=unit([-0.70,-0.68,.23]),r=unit(cross([0,0,1],d)),u=unit(cross(d,r));return [r[0],u[0],d[0],r[1],u[1],d[1],r[2],u[2],d[2]]};
- const usesCasting=()=>mode==='casting'||mode==='tube'||mode==='selection'&&(selectedSet.has('casting')||selectedSet.has('tube'));
+ const usesCasting=()=>mode==='casting'||mode==='tube'||mode==='frontsupport'||mode==='selection'&&(selectedSet.has('casting')||selectedSet.has('tube')||selectedSet.has('frontsupport'));
  let orientation=usesCasting()?castingPerspective():matMul(axisRot([0,0,1],(mode==='assembly'||mode==='selection'||mode==='shaft')?PI/2:0),rotation(-.35,.83));
  let focus=null,renderFocus=[0,0,0],cameraBaseScale=.016;
  const shell=create('div','smb3d-shell'),select=create('select','smb3d-select');
@@ -1253,7 +1341,7 @@ function mount(root,options={}){
  }
  const mesh=data=>{const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW);return {b,count:data.length/9,bounds:meshBounds(data)}};
  const pm=[mesh(plate),mesh(bracket),mesh(screws)],gm=[mesh(pinionSteel),mesh(pinionBronze),mesh(driveSleeve),mesh(frictionDisc),mesh(clutchWasher),mesh(drivePlate),mesh(worm)],uniforms={rot:loc('rot'),aspect:loc('aspect'),scale:loc('scale'),offset:loc('offset'),partAngle:loc('partAngle')};
- const springBuffer=mesh([]),nutBuffer=mesh(nut),thrustBuffer=mesh(thrustWasher),shaftBuffer=mesh(mainShaft),hitchBuffer=mesh(hitchPin),castingBuffer=mesh(mainCasting),pulleyBuffer=mesh(beltPulley),tubeBuffer=mesh(carriageTube);let springCache='',springInfo;
+ const springBuffer=mesh([]),nutBuffer=mesh(nut),thrustBuffer=mesh(thrustWasher),shaftBuffer=mesh(mainShaft),hitchBuffer=mesh(hitchPin),castingBuffer=mesh(mainCasting),pulleyBuffer=mesh(beltPulley),tubeBuffer=mesh(carriageTube),frontBuffer=mesh(frontSupport);let springCache='',springInfo;
  function updateSpring(relaxed,lift,detach){
   const key=relaxed.toFixed(3)+':'+lift.toFixed(3)+':'+detach.toFixed(3);if(key===springCache)return;
   springInfo=springGeometry(relaxed,lift,detach);springCache=key;
@@ -1276,7 +1364,7 @@ function mount(root,options={}){
    // Matte background; draw the parts in a single shared coordinate system.
    gl.viewport(0,0,w,h);gl.clearColor(.953,.959,.966,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);
    gl.uniformMatrix3fv(uniforms.rot,false,new Float32Array(orientation));
-   const isGroup=mode==='selection',isAssembly=mode==='assembly'||isGroup,show=id=>!isGroup||selectedSet.has(id),pinionOnly=mode==='pinion',bushingOnly=mode==='bushing',sleeveOnly=mode==='sleeve',frictionOnly=mode==='friction',washerOnly=mode==='washer',drivePlateOnly=mode==='driveplate',wormOnly=mode==='worm',plateOnly=mode==='plate',springOnly=mode==='spring',nutOnly=mode==='nut',thrustOnly=mode==='thrust',shaftOnly=mode==='shaft',hitchOnly=mode==='hitch',castingOnly=mode==='casting',hasCasting=isGroup&&show('casting'),pulleyOnly=mode==='pulley',hasPulley=isGroup&&show('pulley'),tubeOnly=mode==='tube',hasTube=isGroup&&show('tube');
+   const isGroup=mode==='selection',isAssembly=mode==='assembly'||isGroup,show=id=>!isGroup||selectedSet.has(id),pinionOnly=mode==='pinion',bushingOnly=mode==='bushing',sleeveOnly=mode==='sleeve',frictionOnly=mode==='friction',washerOnly=mode==='washer',drivePlateOnly=mode==='driveplate',wormOnly=mode==='worm',plateOnly=mode==='plate',springOnly=mode==='spring',nutOnly=mode==='nut',thrustOnly=mode==='thrust',shaftOnly=mode==='shaft',hitchOnly=mode==='hitch',castingOnly=mode==='casting',hasCasting=isGroup&&show('casting'),pulleyOnly=mode==='pulley',hasPulley=isGroup&&show('pulley'),tubeOnly=mode==='tube',hasTube=isGroup&&show('tube'),frontOnly=mode==='frontsupport',hasFront=isGroup&&show('frontsupport');
    const springPose=isGroup?groupMotion(spread):fullClutchMotion(isAssembly?spread:1),coreSpread=isAssembly?springPose.core:spread;
    if(isAssembly||springOnly)updateSpring(isAssembly?springPose.relaxed:1,isAssembly?springPose.lift:0,isAssembly?springPose.detach:1);
    // After the spring is released, separate the other components simultaneously along their common axis.
@@ -1318,15 +1406,18 @@ function mount(root,options={}){
    const shaftInGroup=(hasPulley||hasTube)&&selectedSet.has('shaft'),shaftTravel=shaftInGroup?190*springCl(coreSpread/.76):0;
    const wheelLift=hasPulley?125*springCl(shaftInGroup?(coreSpread-.76)/.24:coreSpread):0;
    if((isAssembly||shaftOnly)&&show('shaft'))queue(shaftBuffer,shaftTravel);
-   if(castingOnly||hasCasting)queue(castingBuffer,hasCasting&&!hasPulley&&!hasTube?195*coreSpread:0);
+   if(castingOnly||hasCasting)queue(castingBuffer,hasCasting&&!hasPulley&&!hasTube&&!hasFront?195*coreSpread:0);
    if(pulleyOnly||hasPulley)queue(pulleyBuffer,0,0,0,wheelLift);
    // The support tube withdraws along its own inclined axis, after the
    // independently catalogued pins are removed. It never slides sideways.
    const tubeTravel=hasTube?110*coreSpread:0;
    if(tubeOnly||hasTube)queue(tubeBuffer,0,0,-carriageCos*tubeTravel,carriageSin*tubeTravel);
+   // Remove the front support further along the same axis than the tube.
+   const frontTravel=hasFront?(hasTube?tubeTravel+100*coreSpread:100*coreSpread):0;
+   if(frontOnly||hasFront)queue(frontBuffer,0,0,-carriageCos*frontTravel,carriageSin*frontTravel);
    if((isAssembly||hitchOnly)&&show('hitch'))queue(hitchBuffer,hitchOffset,0,isAssembly?springPose.hitchX:0);
    let groupCenter=null,groupScale=0;
-   if((isGroup||castingOnly||pulleyOnly||tubeOnly)&&items.length){
+   if((isGroup||castingOnly||pulleyOnly||tubeOnly||frontOnly)&&items.length){
     const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
     for(const {m,dy,angle,dx,dz} of items){
      const a=Math.cos(angle),b=Math.sin(angle),B=m.bounds;
@@ -1336,7 +1427,7 @@ function mount(root,options={}){
     }
     groupCenter=lo.map((v,i)=>(v+hi[i])/2);const span=Math.max(12,...hi.map((v,i)=>v-lo[i]));groupScale=1.58/span;
    }
-   cameraBaseScale=((isGroup||castingOnly||pulleyOnly||tubeOnly)&&groupScale?groupScale:base*fit)*Math.min(1,w/h);renderFocus=focus||groupCenter||[0,center,0];
+   cameraBaseScale=((isGroup||castingOnly||pulleyOnly||tubeOnly||frontOnly)&&groupScale?groupScale:base*fit)*Math.min(1,w/h);renderFocus=focus||groupCenter||[0,center,0];
    gl.uniform1f(uniforms.aspect,w/h);gl.uniform1f(uniforms.scale,cameraBaseScale*zoom);
    for(const {m,dy,angle,dx,dz} of items){
     gl.uniform1f(uniforms.partAngle,angle);gl.uniform3f(uniforms.offset,dx-renderFocus[0],dy-renderFocus[1],dz-renderFocus[2]);gl.bindBuffer(gl.ARRAY_BUFFER,m.b);for(const [a,i] of [[p,0],[n,12],[c,24]]){gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,3,gl.FLOAT,false,36,i)}gl.drawArrays(gl.TRIANGLES,0,m.count);
@@ -1389,7 +1480,7 @@ function mount(root,options={}){
   render();
  });
  const observer='ResizeObserver'in window?new ResizeObserver(render):null;observer?.observe(cv);window.addEventListener('resize',render);render();
- return {selection:()=>mode,destroy(){if(disposed)return;disposed=true;if(frame)cancelAnimationFrame(frame);observer?.disconnect();window.removeEventListener('resize',render);for(const m of [...pm,...gm,springBuffer,nutBuffer,thrustBuffer,shaftBuffer,hitchBuffer,castingBuffer,pulleyBuffer,tubeBuffer])gl.deleteBuffer(m.b);gl.deleteProgram(program);gl.deleteShader(vs);gl.deleteShader(fs);select.remove();root.replaceChildren()}};
+ return {selection:()=>mode,destroy(){if(disposed)return;disposed=true;if(frame)cancelAnimationFrame(frame);observer?.disconnect();window.removeEventListener('resize',render);for(const m of [...pm,...gm,springBuffer,nutBuffer,thrustBuffer,shaftBuffer,hitchBuffer,castingBuffer,pulleyBuffer,tubeBuffer,frontBuffer])gl.deleteBuffer(m.b);gl.deleteProgram(program);gl.deleteShader(vs);gl.deleteShader(fs);select.remove();root.replaceChildren()}};
 }
 window.smbManual3d={mount};
 })();

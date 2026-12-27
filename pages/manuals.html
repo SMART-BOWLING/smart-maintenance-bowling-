@@ -503,7 +503,8 @@ const model3dCatalog=[
  {id:'hitch',code:'088-000-184',name:'Hitch Pin',preview:13},
  {id:'casting',code:'070-007-138',name:'Main Casting Assembly',preview:14},
  {id:'pulley',code:'070-006-666',name:'Distributor Belt Drive Pulley',preview:15},
- {id:'tube',code:'070-006-120',name:'Carriage Support Tube',preview:16}
+ {id:'tube',code:'070-006-120',name:'Carriage Support Tube',preview:16},
+ {id:'frontsupport',code:'070-006-838',name:'Front Support Assembly',preview:17}
 ];
 const model3dParts=model3dCatalog.filter(p=>p.id!=='assembly'),model3dById=id=>model3dCatalog.find(p=>p.id===id);
 const model3dSvg=(path)=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+path+'</svg>';
@@ -515,7 +516,7 @@ function unloadModel3d(){model3dEpoch++;model3dInstance?.destroy?.();model3dInst
 function clearModel3d(){unloadModel3d();model3dActive=false;model3dStage='folders';model3dSelection='assembly';model3dChecked.clear();model3dViewParts=[];model3dScroll=0;$('model3dPicker')?.remove()}
 function loadModel3d(){
  if(window.smbManual3d)return Promise.resolve(window.smbManual3d);
- if(!model3dPromise)model3dPromise=new Promise((resolve,reject)=>{const tag=document.createElement('script');tag.src='../js/models-3d.js?v=20261227-manual-3d-carriage-tube';tag.onload=()=>window.smbManual3d?resolve(window.smbManual3d):reject(Error('Модуль недоступен'));tag.onerror=()=>{tag.remove();reject(Error('Не удалось открыть 3D-модели'))};document.head.append(tag)}).catch(e=>{model3dPromise=null;throw e});
+ if(!model3dPromise)model3dPromise=new Promise((resolve,reject)=>{const tag=document.createElement('script');tag.src='../js/models-3d.js?v=20261227-manual-3d-front-support';tag.onload=()=>window.smbManual3d?resolve(window.smbManual3d):reject(Error('Модуль недоступен'));tag.onerror=()=>{tag.remove();reject(Error('Не удалось открыть 3D-модели'))};document.head.append(tag)}).catch(e=>{model3dPromise=null;throw e});
  return model3dPromise;
 }
 function openModel3d(state=null){
@@ -546,7 +547,7 @@ function model3dOpenViewer(id,selectedIds=[]){
 }
 function model3dLabel(){return model3dSelection==='selection'?'Выбрано '+model3dViewParts.length:model3dSelection==='assembly'?'Clutch':model3dById(model3dSelection)?.code||'3D'}
 function model3dPreview(p){
- const v=node('span','smb3d-preview');v.style.backgroundImage='url(../assets/models3d-preview.webp?v=20261227-manual-3d-carriage-tube)';v.style.backgroundPosition=(p.preview%4*100/3)+'% '+(Math.floor(p.preview/4)*100/4)+'%';v.setAttribute('aria-hidden','true');return v;
+ const v=node('span','smb3d-preview');v.style.backgroundImage='url(../assets/models3d-preview.webp?v=20261227-manual-3d-front-support)';v.style.backgroundPosition=(p.preview%4*100/3)+'% '+(Math.floor(p.preview/4)*100/4)+'%';v.setAttribute('aria-hidden','true');return v;
 }
 function model3dIconButton(label,svg,fn){
  const b=node('button','smb-header-action eq-tone-settings smb3d-catalog-icon');b.type='button';b.title=label;b.setAttribute('aria-label',label);b.innerHTML=svg;b.onclick=fn;return b;
