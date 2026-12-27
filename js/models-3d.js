@@ -373,6 +373,19 @@ for(const centre of keys){
 // The original bronze sleeve ends recessed INSIDE the steel shoulder.
  // No bronze lip is added on the castellated end: only the steel teeth
  // protrude there. The flange at the toothed gear end remains unchanged.
+/* 070-006-676 Distributor Drive Sleeve: plain dark steel hollow tube.
+   Profile inferred from catalog photograph; dimensions are proportional.
+   It seats coaxially through the 070-006-679 bore, not part of 070-006-686. */
+const driveSleeve=[],sleeveMetal=[.26,.28,.30],sleeveEnd=[.38,.40,.42],sleeveInner=[.22,.24,.26];
+const sleeveR=6.90,sleeveBore=5.79,sleeveLow=-.30,sleeveHigh=34.4,sleeveBevel=.17;
+cylinder(driveSleeve,sleeveR-sleeveBevel,sleeveR,sleeveLow,sleeveLow+sleeveBevel,sleeveMetal);
+cylinder(driveSleeve,sleeveR,sleeveR,sleeveLow+sleeveBevel,sleeveHigh-sleeveBevel,sleeveMetal);
+cylinder(driveSleeve,sleeveR,sleeveR-sleeveBevel,sleeveHigh-sleeveBevel,sleeveHigh,sleeveMetal);
+cylinder(driveSleeve,sleeveBore,sleeveBore,sleeveLow+sleeveBevel,sleeveHigh-sleeveBevel,sleeveInner,true);
+cylinder(driveSleeve,sleeveBore+sleeveBevel,sleeveBore,sleeveLow,sleeveLow+sleeveBevel,sleeveEnd,true);
+cylinder(driveSleeve,sleeveBore,sleeveBore+sleeveBevel,sleeveHigh-sleeveBevel,sleeveHigh,sleeveEnd,true);
+annulus(driveSleeve,sleeveR-sleeveBevel,sleeveBore+sleeveBevel,sleeveLow,sleeveEnd,false);
+annulus(driveSleeve,sleeveR-sleeveBevel,sleeveBore+sleeveBevel,sleeveHigh,sleeveEnd,true);
 const vertexShader=`attribute vec3 p;attribute vec3 n;attribute vec3 c;uniform mat3 rot;uniform vec3 offset;uniform float aspect,scale;varying vec3 normal,color;void main(){vec3 v=rot*(p+offset);normal=rot*n;color=c;gl_Position=vec4(v.x*scale/aspect,v.y*scale,-v.z/180.,1.);}`;
 const fragmentShader=`precision mediump float;varying vec3 normal,color;void main(){vec3 n=normalize(normal);vec3 l=normalize(vec3(-.55,.8,.8));vec3 l2=normalize(vec3(.7,.18,.7));vec3 l3=normalize(vec3(.1,.9,-.65));float d=max(dot(n,l),0.);float f=max(dot(n,l2),0.);float r=max(dot(n,l3),0.);vec3 h=normalize(l+vec3(0.,0.,1.));vec3 h2=normalize(l2+vec3(0.,0.,1.));float spec=.33*pow(max(dot(n,h),0.),28.)+.16*pow(max(dot(n,h2),0.),12.);float fres=pow(1.-max(n.z,0.),3.);vec3 outc=color*(.43+.52*d+.19*f+.14*r)+vec3(spec+.055*fres);gl_FragColor=vec4(clamp(outc,0.,1.),1.);}`;
 function rotation(yaw,pitch){const c=Math.cos(yaw),s=Math.sin(yaw),a=Math.cos(pitch),b=Math.sin(pitch);return [c,b*s,-a*s,0,a,b,s,-b*c,a*c]}
@@ -381,7 +394,8 @@ const modelOptions=[
  {id:'assembly',label:'Clutch'},
  {id:'plate',label:'088-000-192'},
  {id:'pinion',label:'070-006-686'},
- {id:'bushing',label:'070-006-679'}
+ {id:'bushing',label:'070-006-679'},
+ {id:'sleeve',label:'070-006-676'}
 ];
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const icon=(body)=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+body+'</svg>';
@@ -433,7 +447,7 @@ function mount(root,options={}){
  gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);
  const p=gl.getAttribLocation(program,'p'),n=gl.getAttribLocation(program,'n'),c=gl.getAttribLocation(program,'c'),loc=k=>gl.getUniformLocation(program,k);
  const mesh=data=>{const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW);return {b,count:data.length/9}};
- const pm=[mesh(plate),mesh(bracket),mesh(screws)],gm=[mesh(pinionSteel),mesh(pinionBronze)],uniforms={rot:loc('rot'),aspect:loc('aspect'),scale:loc('scale'),offset:loc('offset')};
+ const pm=[mesh(plate),mesh(bracket),mesh(screws)],gm=[mesh(pinionSteel),mesh(pinionBronze),mesh(driveSleeve)],uniforms={rot:loc('rot'),aspect:loc('aspect'),scale:loc('scale'),offset:loc('offset')};
  let frame=0;
  function render(){
   if(disposed||!root.isConnected||frame)return;
@@ -442,20 +456,22 @@ function mount(root,options={}){
    // Matte background; draw the parts in a single shared coordinate system.
    gl.viewport(0,0,w,h);gl.clearColor(.953,.959,.966,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);
    gl.uniformMatrix3fv(uniforms.rot,false,new Float32Array(rotation(yaw,pitch)));
-   const isAssembly=mode==='assembly',pinionOnly=mode==='pinion',bushingOnly=mode==='bushing',plateOnly=mode==='plate';
-   // Separate all three components simultaneously along their common axis.
+   const isAssembly=mode==='assembly',pinionOnly=mode==='pinion',bushingOnly=mode==='bushing',sleeveOnly=mode==='sleeve',plateOnly=mode==='plate';
+   // Separate all four components simultaneously along their common axis.
    // At full spread their free visual gaps are approximately the same.
    const discGap=isAssembly?36*spread:0;
    const linerGap=(isAssembly||pinionOnly)?54*spread:0;
-   const discOffset=-discGap/2,steelOffset=discGap/2,bronzeOffset=steelOffset+linerGap;
-   const center=plateOnly?5:isAssembly?(33+bronzeOffset-1.75+discOffset)/2:16.5+linerGap/2;
-   const base=(pinionOnly||bushingOnly)?.037:.016;
-   const fit=isAssembly?Math.min(1,100/(34.75+discGap+linerGap+12*spread)):pinionOnly?35/(35+linerGap):1;
+   const sleeveGap=isAssembly?56*spread:0;
+   const discOffset=-discGap/2,steelOffset=discGap/2,bronzeOffset=steelOffset+linerGap,sleeveOffset=bronzeOffset+sleeveGap;
+   const center=plateOnly?5:isAssembly?(sleeveHigh+sleeveOffset-1.75+discOffset)/2:sleeveOnly?(sleeveLow+sleeveHigh)/2:16.5+linerGap/2;
+   const base=(pinionOnly||bushingOnly||sleeveOnly)?.037:.016;
+   const fit=isAssembly?Math.min(1,100/(sleeveHigh+1.75+discGap+linerGap+sleeveGap+12*spread)):pinionOnly?35/(35+linerGap):1;
    gl.uniform1f(uniforms.aspect,w/h);gl.uniform1f(uniforms.scale,base*fit*zoom*Math.min(1,w/h));
    const draw=(m,dy)=>{gl.uniform3f(uniforms.offset,0,dy-center,0);gl.bindBuffer(gl.ARRAY_BUFFER,m.b);for(const [a,i] of [[p,0],[n,12],[c,24]]){gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,3,gl.FLOAT,false,36,i)}gl.drawArrays(gl.TRIANGLES,0,m.count)};
    if(isAssembly||plateOnly)for(const m of pm)draw(m,discOffset);
    if(isAssembly||pinionOnly)draw(gm[0],steelOffset);
    if(isAssembly||pinionOnly||bushingOnly)draw(gm[1],bronzeOffset);
+   if(isAssembly||sleeveOnly)draw(gm[2],sleeveOffset);
   });
  }
  const points=new Map();let lastDist=0;
