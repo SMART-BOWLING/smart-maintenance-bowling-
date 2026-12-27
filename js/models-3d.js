@@ -838,7 +838,12 @@ function fullClutchMotion(spread){
 // reinforcement ribs, three parallel bearing axes, and vertical pivot.
 // Proportions are visual, aligned to the existing 5/8-inch shaft model.
 const mainCasting=[],castCol=[.67,.69,.70],castEdge=[.59,.61,.62],castMach=[.78,.79,.80],castSeal=[.20,.22,.23],castSteel=[.54,.57,.59];
-const castNear=75,castFar=160,castCam=[113,-71],castArm=[196,-180],castCamNear=131,castCamFar=187;
+// Orthographic video frame 2:00: main hub (72,162), cam (127,195),
+// lower arm (170,247), pivot collar (73,236). Main bearing 1.375 in
+// OD provides a local scale near .55 px/model unit. The front view at
+// 2:32 and exposed shaft at 6:00/7:10 place both lower bearing housings
+// toward the clutch side (not the opposite side).
+const castNear=63,castFar=177,castCam=[100,-60],castArm=[178,-155],castCamNear=63,castCamFar=121;
 function castCircle(x,z,r,N=48){return Array.from({length:N},(_,i)=>[x+r*Math.cos(i*TAU/N),z+r*Math.sin(i*TAU/N)])}
 function castFace(contours,lo,hi,col=castCol,bevel=.65){
  // Swept rounded plate with genuine through holes and subtly beveled edges.
@@ -878,24 +883,33 @@ function castBearing(x,z,y,thick=7,outer=12.65,inner=shaftR+.10){
 }
 // Main-shaft, cam and arm axes were fitted against both isometric views
 // on pages 6-11 and 6-12, at the same physical scale as the shaft bearings.
-const forkTop=[[-20,-81],[-23,-71],[-22,-27],[-17,-5],[-24,9],[-42,27],[-58,36],[-59,42],[-53,46],[-42,45],[-30,43],[-21,42],[-17,37],[-13,26],[-5,19],[5,17],[15,20],[39,44],[47,52],[54,52],[57,46],[53,40],[41,30],[22,11],[16,1],[15,-22],[18,-63],[23,-81],[16,-89],[3,-93],[-10,-90]];
-const forkHoles=[castCircle(0,0,12.85),castCircle(-52,39,3.3,28),castCircle(-25,37,3.3,28),castCircle(48,46,3.3,28)];
+const forkTop=[[-16.5,-41],[-16.5,-34],[-17,-19],[-17,-4],[-27,10],[-42,24],[-54,32],[-55,37],[-50,41],[-39,40],[-29,40],[-23,40],[-18,36],[-13,25],[-5,18],[5,17],[15,21],[32,41],[36,51],[46,53],[51,46],[45,39],[35,29],[22,10],[16,0],[15,-19],[16.5,-34],[16.5,-41],[-16.5,-41]];
+const forkHoles=[castCircle(0,0,12.85),castCircle(-49,34,3.3,28),castCircle(-25,35,3.3,28),castCircle(40,46,3.3,28)];
 for(const y of [castNear,castFar]){
- castFace([roundContour(forkTop,2.8),...forkHoles],y-4.4,y+4.4,castCol,.9);
+ castFace([roundContour(forkTop,2.5),...forkHoles],y-4.6,y+4.6,castCol,.9);
  castTube(0,0,y-7.8,y+7.8,16.2,12.85,castCol);
  castBearing(0,0,y,12.5);
- for(const [x,z] of [[-52,39],[-25,37],[48,46]])castTube(x,z,y-5.7,y+5.7,5.5,3.3,castCol,'y',.48);
+ for(const [x,z] of [[-49,34],[-25,35],[40,46]])castTube(x,z,y-5.6,y+5.6,5.6,3.3,castCol,'y',.48);
  for(const side of [-1,1]){
-  // Rounded cast perimeter ribs; the broad face between them is recessed.
   const ribs=[
-   [[-18,-80],[-17,-68],[-16,-17],[-10,-14],[-10,-63],[-6,-76],[-3,-81],[-10,-85]],
-   [[-10,-82],[0,-87],[12,-82],[15,-70],[9,-20],[13,-12],[18,-69],[18,-83],[5,-91],[-9,-89]],
-   [[-17,7],[-23,12],[-48,36],[-49,32],[-25,7],[-18,1]],
-   [[13,7],[18,12],[43,42],[47,40],[26,15],[18,4]],
-   [[-41,42],[-34,41],[-29,40],[-31,43],[-39,45]]
+   [[-13.8,-36],[-13.8,-13],[-9.5,-14],[-9.5,-34],[-8,-37],[-12,-39]],
+   [[10,-36],[10,-14],[13,-9],[14,-36],[12,-39]],
+   [[-17,7],[-23,12],[-45,32],[-46,28],[-25,7],[-18,1]],
+   [[13,7],[18,12],[36,42],[39,39],[25,16],[18,4]],
+   [[-40,38],[-32,38],[-28,36],[-30,41],[-39,42]]
   ];
-  for(const r of ribs)castFace([roundContour(r,1.5)],y+side*4.3-(side<0?2.9:0),y+side*4.3+(side>0?2.9:0),castCol,.55);
+  for(const r of ribs)castFace([roundContour(r,1.4)],y+side*4.45-(side<0?2.6:0),y+side*4.45+(side>0?2.6:0),castCol,.55);
  }
+}
+// A single rounded U-shaped casting joins the two forks. Its bottom is
+// continuous, with no rectangular slab or artificial separate legs.
+const uNear=castNear-4.6,uFar=castFar+4.6;
+const uProfile=roundContour([[uNear,-36],[uNear,-54],[uNear+2,-64],[uNear+7,-72],[uNear+15,-76],[uNear+25,-78],[uFar-25,-78],[uFar-15,-76],[uFar-7,-72],[uFar-2,-64],[uFar,-54],[uFar,-36],[castFar-4.6,-36],[castFar-4.6,-53],[castFar-7,-59],[castFar-12,-62],[castFar-20,-63],[castNear+20,-63],[castNear+12,-62],[castNear+7,-59],[castNear+4.6,-53],[castNear+4.6,-36]],4.0);
+{
+ const at=mainCasting.length;
+ castFace([uProfile],-16.5,16.5,castCol,1.4);
+ // Profile coordinates are (shaft axis, vertical); thickness is x.
+ for(let i=at;i<mainCasting.length;i+=9){[mainCasting[i],mainCasting[i+1]]=[mainCasting[i+1],mainCasting[i]];[mainCasting[i+3],mainCasting[i+4]]=[mainCasting[i+4],mainCasting[i+3]]}
 }
 // I-section cast ribs: tapered flanges and a central structural web rather
 // than solid extruded slabs. The section axis follows each diagonal.
@@ -915,18 +929,16 @@ function castBeam(A,B,ya,yb,da,db,wa,wb,webA=8,webB=8,flange=4.7,trimA=0,trimB=0
  // End caps are buried in the bearing bosses/other webs. Only the exposed
  // I-profile side surfaces should be visible.
 }
-// Rounded horizontal bridge/pivot mounting plate with genuine circular bore.
+// Horizontal spring-post tab uses the same casting plane.
 function castHorizontal(contours,z0,z1,col=castCol){
  const at=mainCasting.length;castFace(contours,z0,z1,col,.8);
  for(let i=at;i<mainCasting.length;i+=9){[mainCasting[i+1],mainCasting[i+2]]=[mainCasting[i+2],mainCasting[i+1]];[mainCasting[i+4],mainCasting[i+5]]=[mainCasting[i+5],mainCasting[i+4]]}
 }
 const pivotY=(castNear+castFar)/2;
-const bridge=roundContour([[-19,castNear-2],[17,castNear-2],[26,castNear+13],[26,castFar-13],[17,castFar+2],[-19,castFar+2],[-28,castFar-14],[-28,castNear+14]],3.5);
-castHorizontal([bridge,castCircle(-2,pivotY,13.4)],-93,-81);
-// Lower connecting beam is a wide cast rib that shifts toward the cam axis.
-castBeam([6,-88],castCam,pivotY,(castCamNear+castCamFar)/2,28,28,76,62,9,10,5,0,14.7);
-// Upper diagonal rib descends from the rear fork into the cam bearing boss.
-castBeam([13,-12],castCam,castFar,(castCamNear+castCamFar)/2,23,32,12,63,8,11,4.4,0,14.7);
+// The diagonal reinforcement starts on the CLUTCH-side fork (video 7:00).
+// The lower web meets the central pivot below the U, then the cam boss.
+castBeam([6,-73],castCam,pivotY,(castCamNear+castCamFar)/2,27,27,62,60,9,10,5,0,14.7);
+castBeam([13,-10],castCam,castNear,(castCamNear+castCamFar)/2,23,31,12,62,8,11,4.4,0,14.7);
 // Cam bearing seats share the axis but sit closer together than the pulley
 // forks, exactly as shown by the two spacer/bearing stacks in drawing 6-12.
 function castBearingHousing(x,z,lo,hi){
@@ -962,22 +974,29 @@ function castReceiver(y,z,lo,hi){
  }
  annulus(mainCasting,ro,ri,lo,castCol,false);annulus(mainCasting,ro,ri,hi,castMach,true);
  // Rotate from local y to longitudinal x. The openings face the accessible side.
- for(let i=base;i<mainCasting.length;i+=9){const x=mainCasting[i],Y=mainCasting[i+1],nx=mainCasting[i+3],ny=mainCasting[i+4];mainCasting[i]=Y;mainCasting[i+1]=x+y;mainCasting[i+2]+=z;mainCasting[i+3]=ny;mainCasting[i+4]=nx}
+ for(let i=base;i<mainCasting.length;i+=9){const x=mainCasting[i],Y=mainCasting[i+1],nx=mainCasting[i+3],ny=mainCasting[i+4];mainCasting[i]=Y;mainCasting[i+1]=y-x;mainCasting[i+2]+=z;mainCasting[i+3]=ny;mainCasting[i+4]=-nx}
 }
-castReceiver(castCamNear+1,castCam[1]-29,castCam[0]+7,castCam[0]+55);
-// Long upright pivot boss: blind upper needle-bearing seat and the lower
-// open bearing / thrust washer / snap-ring stack visible on the underside.
-castTube(-2,pivotY,-151,-83,19.3,9.3,castCol,'z',1.0);
-castTube(-2,pivotY,-154,-148.5,23.2,9.3,castCol,'z',.7);
-castTube(-2,pivotY,-157,-154,20.5,9.3,castMach,'z',.3);
-castTube(-2,pivotY,-159,-157,18.0,9.3,castSteel,'z',.22);
-castTube(-2,pivotY,-151,-139,12.7,9.3,castSteel,'z',.2);
-castTube(-2,pivotY,-88,-76,13.0,9.3,castMach,'z',.3);
-castTube(-2,pivotY,-76,-73,13.0,0,castMach,'z',.35);
-// Integral short lateral lug on the pivot cylinder, and spring-post tab.
-castTube(pivotY,-142,-38,-16,9.0,4.6,castCol,'x',.55);
-castHorizontal([roundContour([[-13,pivotY-5],[-34,pivotY-5],[-40,pivotY+3],[-34,pivotY+8],[-13,pivotY+8]],2),castCircle(-31,pivotY+2,3,24)],-116,-110);
-castTube(-31,pivotY+2,-123,-115,4.9,3.15,castSteel,'z',.23);
+castReceiver(castCamFar-1,castCam[1]-25,castCam[0]+6,castCam[0]+53);
+// Central pivot and thrust-bearing collar. The video shows the casting ends
+// at the collar; the long upright post below that collar is a different part.
+castTube(-2,pivotY,-137,-74,19.3,9.3,castCol,'z',1.0);
+castTube(-2,pivotY,-140,-134.5,23.2,9.3,castCol,'z',.7);
+castTube(-2,pivotY,-143,-140,20.5,9.3,castMach,'z',.3);
+castTube(-2,pivotY,-145,-143,18.0,9.3,castSteel,'z',.22);
+castTube(-2,pivotY,-137,-125,12.7,9.3,castSteel,'z',.2);
+castTube(-2,pivotY,-78,-60,13.0,9.3,castMach,'z',.3);
+castTube(-2,pivotY,-60,-57,13.0,0,castMach,'z',.35);
+// Lateral spring support boss points along the axle toward the clutch side
+// (visible when looking at the front of the distributor at 1:02 and 2:32).
+castTube(-7,-128,pivotY-48,pivotY-15,9.0,4.6,castCol,'y',.55);
+castHorizontal([roundContour([[-13,pivotY-5],[-34,pivotY-5],[-40,pivotY+3],[-34,pivotY+8],[-13,pivotY+8]],2),castCircle(-31,pivotY+2,3,24)],-105,-99);
+castTube(-31,pivotY+2,-112,-104,4.9,3.15,castSteel,'z',.23);
+
+// The video is decisive about handedness: with the clutch facing the viewer
+// on the right, the long distributor arm projects LEFT and the pair of
+// mounting ears is on the opposite side from its single ear. Orient the
+// casting in the existing shaft coordinate system accordingly.
+for(let i=0;i<mainCasting.length;i+=9){mainCasting[i]=-mainCasting[i];mainCasting[i+3]=-mainCasting[i+3]}
 
 const vertexShader=`attribute vec3 p;attribute vec3 n;attribute vec3 c;uniform mat3 rot;uniform vec3 offset;uniform float aspect,scale,partAngle;varying vec3 normal,color;void main(){float cs=cos(partAngle),sn=sin(partAngle);vec3 pp=vec3(p.x*cs-p.z*sn,p.y,p.x*sn+p.z*cs);vec3 nn=vec3(n.x*cs-n.z*sn,n.y,n.x*sn+n.z*cs);vec3 v=rot*(pp+offset);normal=rot*nn;color=c;gl_Position=vec4(v.x*scale/aspect,v.y*scale,-v.z/420.,1.);}`;
 const fragmentShader=`precision mediump float;varying vec3 normal,color;void main(){vec3 n=normalize(normal);vec3 l=normalize(vec3(-.55,.8,.8));vec3 l2=normalize(vec3(.7,.18,.7));vec3 l3=normalize(vec3(.1,.9,-.65));float d=max(dot(n,l),0.);float f=max(dot(n,l2),0.);float r=max(dot(n,l3),0.);vec3 h=normalize(l+vec3(0.,0.,1.));vec3 h2=normalize(l2+vec3(0.,0.,1.));float spec=.33*pow(max(dot(n,h),0.),28.)+.16*pow(max(dot(n,h2),0.),12.);float fres=pow(1.-max(n.z,0.),3.);vec3 outc=color*(.43+.52*d+.19*f+.14*r)+vec3(spec+.055*fres);gl_FragColor=vec4(clamp(outc,0.,1.),1.);}`;
@@ -1042,7 +1061,9 @@ function mount(root,options={}){
  const selectedSet=new Set((Array.isArray(options.selectedParts)?options.selectedParts:[]).filter(id=>id!=='assembly'&&modelOptions.some(x=>x.id===id)));
  const validMode=m=>m==='selection'&&selectedSet.size?'selection':modelOptions.some(x=>x.id===m)?m:'assembly';
  let mode=validMode(options.selection),spread=0,zoom=1,activeView='iso',disposed=false,panMode=false;
- let orientation=matMul(axisRot([0,0,1],(mode==='assembly'||mode==='selection'||mode==='shaft'||mode==='casting')?PI/2:0),rotation(-.35,.83));
+ const castingPerspective=()=>{const d=unit([-0.70,-0.68,.23]),r=unit(cross([0,0,1],d)),u=unit(cross(d,r));return [r[0],u[0],d[0],r[1],u[1],d[1],r[2],u[2],d[2]]};
+ const usesCasting=()=>mode==='casting'||mode==='selection'&&selectedSet.has('casting');
+ let orientation=usesCasting()?castingPerspective():matMul(axisRot([0,0,1],(mode==='assembly'||mode==='selection'||mode==='shaft')?PI/2:0),rotation(-.35,.83));
  let focus=null,renderFocus=[0,0,0],cameraBaseScale=.016;
  const shell=create('div','smb3d-shell'),select=create('select','smb3d-select');
  select.setAttribute('aria-label','Выбрать 3D-модель');
@@ -1060,7 +1081,11 @@ function mount(root,options={}){
   const b=create('button','smb-header-action eq-tone-zoom smb3d-button');b.type='button';b.title=label;b.setAttribute('aria-label',label);b.innerHTML=svg;b.addEventListener('click',fn);buttons.append(b);return b;
  }
  const horizontal=()=>mode==='assembly'||mode==='selection'||mode==='shaft'||mode==='casting';
- function preset(k){const [y,p]=presets[k];return matMul(axisRot([0,0,1],horizontal()?PI/2:0),rotation(y,p))}
+ function preset(k){if(usesCasting()){
+  if(k==='iso')return castingPerspective();
+  const eye={front:[0,-1,0],back:[0,1,0],left:[-1,0,0],right:[1,0,0],top:[0,0,1],bottom:[0,0,-1]}[k];
+  const r=unit(cross(k==='top'||k==='bottom'?[0,1,0]:[0,0,1],eye)),u=unit(cross(eye,r));return [r[0],u[0],eye[0],r[1],u[1],eye[1],r[2],u[2],eye[2]]
+ }const [y,p]=presets[k];return matMul(axisRot([0,0,1],horizontal()?PI/2:0),rotation(y,p))}
  function refreshButtons(){for(const [k,b] of Object.entries(viewButtons))b.setAttribute('aria-pressed',String(activeView===k))}
  function chooseView(k){orientation=preset(k);activeView=k;refreshButtons();render()}
  function changedView(){activeView='';refreshButtons()}
