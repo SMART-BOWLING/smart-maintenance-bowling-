@@ -1666,29 +1666,36 @@ function runCapsule(x1,z1,x2,z2,w){
 function runTripSpacer(x1,z1,x2,z2,lo,hi){
  return runPlate(runCapsule(x1,z1,x2,z2,10.8),[[x1,z1,3.0],[x2,z2,3.0]],lo,hi,[.55,.57,.59]);
 }
-// 070006084 OEM stamped black steel bracket: asymmetric two-eye base,
-// broad high bent ear and shorter perpendicular ear accepting rubber stop.
-// Mounted outside the 10-pin side as shown in Edge Upgrade Fig. 21.
-const runBracketInner=150.1,runBracketOuter=151.6,runStopX=49,runStopY=163,runStopZ=43.5;
-const tripArmSpacers=[runTripSpacer(49,34,25,35,148.6,runBracketInner)];
+// 070006084, Fig. 6-9, revised using both exploded views and the OEM
+// product photograph. The two mounting holes are in the flat base;
+// the base descends BELOW the mounting axis and two unequal ears bend
+// away from adjacent edges. The LONG horizontal ear seats the bumper;
+// the short perpendicular ear retains the open through hole. The real
+// bracket is on the opposite (7-pin-side) face, not the shaft-end face.
+const runBracketInner=150.1,runBracketOuter=151.6,runStopX=43.5,runStopY=170.5,runStopZ=21.4;
+function tripMirror(B){return fastMap(B,p=>[p[0],206-p[1],p[2]],n=>[n[0],-n[1],n[2]])}
+const tripArmSpacers=[tripMirror(runTripSpacer(49,34,25,35,148.6,runBracketInner))];
 const tripStopBracket=(()=>{
- const col=[.22,.225,.23],B=runPlate([[19,27],[56,27],[57,40],[53,43],[19,43],[18,39]],
-  [[49,34,3.0],[25,35,3.0]],runBracketInner,runBracketOuter,col);
- // Tall upright ear, plane YZ. Width along z; extends from the left
- // edge of the base with a rounded top and a pierced circular eye.
- const tall=runPlate([[150.4,27.5],[166,27.5],[174,32],[174,38],[167,42.5],[150.4,42.5]],
-  [[169.2,35.5,3.0]],18.2,19.7,col);
- fastMap(tall,p=>[p[1],p[0],p[2]],n=>[n[1],n[0],n[2]]);
- for(const v of tall)B.push(v);
- // Short bent stop ear, plane XY, with bumper push-in hole normal Z.
- const short=runPlate([[42,150.4],[56.7,150.4],[56.7,163.4],[53,168],
-  [45,168],[41.8,163],[41.8,151]],[[runStopX,runStopY,2.55]],42,43.5,col);
- fastMap(short,p=>[p[0],p[2],p[1]],n=>[n[0],n[2],n[1]]);
+ const col=[.22,.225,.23],B=runPlate([[18.2,27.8],[18.0,37.0],[22.5,41.2],[49.3,40.1],
+ [55.1,38.2],[57.1,34.2],[55.6,27.9],[52.2,26.3],[52.2,19.9],[35.5,19.9],
+ [33.0,25.0],[24.0,25.4]],[[49,34,3.0],[25,35,3.0]],runBracketInner,runBracketOuter,col);
+ // Long bent ear on the bottom of the mounting base, with the
+ // rounded free end around the bumper's vertical push-in bore.
+ const long=runPlate([[35.5,150.7],[52.2,150.7],[52.2,168.8],[50.9,173.8],
+ [47.5,176.3],[42.1,176.7],[37.6,174.8],[35.5,170.2]],
+ [[runStopX,runStopY,2.8]],19.9,runStopZ,col);
+ fastMap(long,p=>[p[0],p[2],p[1]],n=>[n[0],n[2],n[1]]);
+ for(const v of long)B.push(v);
+ // Short return on the neighbouring edge; round end and genuine
+ // through-hole, perpendicular to the bumper-carrying ear.
+ const short=runPlate([[151.0,20.0],[162.6,20.0],[166.1,22.2],[167.8,25.4],
+ [167.3,28.4],[164.7,30.4],[151,30.4]],[[163,25.4,2.7]],34.0,35.5,col);
+ fastMap(short,p=>[p[1],p[0],p[2]],n=>[n[1],n[0],n[2]]);
  for(const v of short)B.push(v);
- return B;
+ return tripMirror(B);
 })();
-const tripBumper=fastMap(runBumper(),
- p=>[runStopX+p[0],runStopY+p[2],runStopZ-p[1]],n=>[n[0],n[2],-n[1]]);
+const tripBumper=tripMirror(fastMap(runBumper(),
+ p=>[runStopX+p[0],runStopY+p[2],runStopZ-p[1]],n=>[n[0],n[2],-n[1]]));
 // #4 and #5: button head Ø1/4 fastening both distributor funnels,
 // along the front fork eye at x=-40, z=46. Head and washer outward.
 const runWasherT=fastIn/16,runFunnelSeats=[{x:-40,z:46,out:54.4,inside:68.6,d:1},
@@ -1704,14 +1711,16 @@ for(const {x,z,out,inside,d} of runFunnelSeats){
 // Spacer is between bracket and its support, not a floating extra washer.
 const tripBracketBolts=[],tripBumperNuts=[];
 for(const [x,z] of [[49,34],[25,35]]){
- const seat=runBracketOuter+runWasherT,inside=137.4,d=-1,S=runScrew(1.25,.875);
- tripBracketBolts.push(runAxis(S.geo,x,seat,z,d));
- funnelWashers.push(runAxis(fastRoundWash(9/32,5/8,1/16),x,seat,z,d));
- tripBumperNuts.push(runAxis(runStover(S.origin-d*(inside-seat)),x,inside,z,d));
+ // Figure 6-9 shows the two hex screws inserted from INSIDE the fork;
+ // their threaded ends and the Stover nuts are outside the bracket.
+ // The flat washers #5 belong to the two button screws #4.
+ const seat=136.2,outside=runBracketOuter,d=1,S=runScrew(1.25,.875);
+ tripBracketBolts.push(tripMirror(runAxis(S.geo,x,seat,z,d)));
+ tripBumperNuts.push(tripMirror(runAxis(runStover(S.origin-d*(outside-seat)),x,outside,z,d)));
 }
 // Figure 6-10 central cross-fastener: upper guide flanges are the outer
 // planes; washers sit INSIDE the guides adjacent to the outer spacers.
-const runCrossX=-315,runCrossZ=34+(49-runCrossX)*(12/89)-6,
+const runCrossX=-315,runCrossZ=34+(49-runCrossX)*(12/89)+7.4,
  runCrossHead=151.6,runCrossNutFace=54.4,runCrossD=-1,runCrossScrew=runScrew(5.5,1.0);
 const runnerBolts=[runAxis(runCrossScrew.geo,runCrossX,runCrossHead,runCrossZ,runCrossD)];
 const runnerNuts=[runAxis(runStover(runCrossScrew.origin-runCrossD*(runCrossNutFace-runCrossHead)),
@@ -1750,11 +1759,11 @@ const funnel10=[],funnel7=[],runnerGuideL=[],runnerGuideR=[],beltRunner=[],
  runnerOuterSpacers=[[],[]],runnerInnerSpacers=[[]],
  runnerGuideY7=55.15,runnerGuideY10=150.85,
  runnerCrossX=-315,runnerHeight=x=>34+(49-x)*(12/89),
- runnerCrossZ=runnerHeight(runnerCrossX)-6,
+ runnerCrossZ=runnerHeight(runnerCrossX)+7.4,
  runnerGuideStart=-33,runnerGuideEnd=-557,
  runnerCrossAxis=[0,1,0],runnerRearHole=[-40,46],
  runnerGeometryInfo={guide7:[54.4,55.9],guide10:[150.1,151.6],funnel7:[55.9,57.4],funnel10:[148.6,150.1],innerWasher7:[57.4,58.6],innerWasher10:[147.4,148.6],
-  tray7:[67.9,69.4],tray10:[136.6,138.1],outerSpacer7:[58.6,67.9],outerSpacer10:[138.1,147.4],innerSpacer:[69.4,136.6],cross:[runnerCrossX,runnerCrossZ]};
+  tray7:[70.5,72],tray10:[134,135.5],outerSpacer7:[58.6,70.5],outerSpacer10:[135.5,147.4],innerSpacer:[72,134],cross:[runnerCrossX,runnerCrossZ]};
 const runnerDark=[.205,.22,.235],funnelDark=[.285,.30,.315],runnerSteel=[.72,.73,.735],runnerCut=[.57,.58,.59];
 function runnerWorldContour(p){return [p[0],runnerHeight(p[0])+p[1]]}
 // Actual perforated sheet, including round fastener holes and independent
@@ -1790,10 +1799,12 @@ function makeRunnerGuide(buf,isRight){
   t=runnerGuideStart,e=runnerGuideEnd,c=runnerCrossX,
   // Small difference from ordinary support rail: cross-bolt pierced
   // shoulder, LH one forward ear; RH two, as on sheet 6-10.
-  earXs=isRight?[-407,-544]:[-500],
-  lower=[[t,-4.4],[-48,-4.4],[-57,3.2],[c+16,3.2],[c+10,-11],[c-10,-11],[c-17,3.2]];
- for(const x of earXs)lower.push([x+11,3.2],[x+6,-9.5],[x-5,-9.5],[x-11,3.2]);
- lower.push([e,3.2]); const outline=[[t,15.0],[e,15.0],...lower.slice().reverse()];
+  earXs=isRight?[-407,-544]:[-470],
+  // In the OEM both main webs taper into a broad integral shoulder,
+  // rather than a small isolated rectangular cross-bolt ear.
+  lower=[[t,-4.4],[-49,-4.4],[-92,-4.9],[-165,-7.0],[-245,-9.2],[c+9,-11],[c-10,-10.8],[c-73,3.2]];
+ for(const x of earXs)lower.push([x+15,3.2],[x+8,-6.0],[x+4,-10.4],[x-4,-10.4],[Math.max(x-12,e),3.2]);
+ if(lower[lower.length-1][0]>e)lower.push([e,3.2]); const outline=[[t,15.0],[e,15.0],...lower.slice().reverse()];
  const P=roundContour(outline,1.25).map(runnerWorldContour),
   holes=[castCircle(...runnerRearHole,2.50,52),castCircle(runnerCrossX,runnerCrossZ,2.50,52),...earXs.map(x=>castCircle(x,runnerHeight(x)-5,2.50,44))];
  runnerSheetXZ(buf,P,holes,y0,y1,runnerDark,.13);
@@ -1808,13 +1819,15 @@ makeRunnerGuide(runnerGuideL,false);makeRunnerGuide(runnerGuideR,true);
 // underneath the belt and support the transverse spacer, not a solid slab.
 {
  const t=-34,e=-549,c=runnerCrossX,
-  contour=roundContour([[t,14.5],[e,14.5],[e,7.7],[c-16,7.7],[c-9,-9.8],[c+9,-9.8],[c+16,7.7],[t,7.7]],.65).map(runnerWorldContour),
-  holes=[castCircle(c,runnerCrossZ,2.55,48)];
- for(const y of [67.9,136.6])runnerSheetXZ(beltRunner,contour,holes,y,y+1.5,runnerSteel,.13);
+  // OEM 042 is a continuous longitudinal channel: both side returns
+  // have the two plain pierced bores shown in drawing 6-10.
+  contour=roundContour([[t,14.5],[e,14.5],[e,4.2],[-60,4.2],[-45,6.3],[t,6.3]],.65).map(runnerWorldContour),
+  holes=[castCircle(t-29,runnerHeight(t-29)+7.4,2.55,48),castCircle(c,runnerCrossZ,2.55,48)];
+ for(const y of [70.5,134])runnerSheetXZ(beltRunner,contour,holes,y,y+1.5,runnerSteel,.13);
  // Cross section observed in 042 photo: flanged shallow U with
  // smooth oblique faces rising from a flat central belt support.
- const trayProfile=[[69.40,14.5],[71.65,14.50],[80.5,11.3],[125.5,11.3],[134.35,14.5],[136.60,14.5],
-  [136.60,13.00],[134.62,13.00],[125.20,9.80],[80.80,9.80],[71.38,13.00],[69.40,13.00]];
+ const trayProfile=[[72,14.5],[74.25,14.50],[82.0,12.9],[124.0,12.9],[131.75,14.5],[134,14.5],
+  [134,13.00],[131.96,13.00],[124.20,11.40],[81.80,11.40],[74.04,13.00],[72,13.00]];
  runnerSweep(beltRunner,t,e,trayProfile,runnerSteel);
 }
 // All spacing pieces have real open 1/4" bores on the same transverse
@@ -1827,9 +1840,9 @@ function runnerSpacer(buf,y0,y1,ro){
   for(let i=0;i<N;i++){const a=i*TAU/N,b=(i+1)*TAU/N;quad(buf,v(A,a),v(A,b),v(B,b),v(B,a),runnerDark,norm(a),norm(b),norm(b),norm(a))}
  }
 }
-runnerSpacer(runnerOuterSpacers[0],58.6,67.9,4.65);
-runnerSpacer(runnerOuterSpacers[1],138.1,147.4,4.65);
-runnerSpacer(runnerInnerSpacers[0],69.4,136.6,3.55);
+runnerSpacer(runnerOuterSpacers[0],58.6,70.5,4.65);
+runnerSpacer(runnerOuterSpacers[1],135.5,147.4,4.65);
+runnerSpacer(runnerInnerSpacers[0],72,134,3.55);
 // EDGE funnel (OEM 088001511BX and 512BX): broad tapered guide wing,
 // narrow folded mounting flange. Broad end round screw hole, slim
 // end open locating slot; the 7-pin side is mirrored and slightly lower.
@@ -1839,9 +1852,9 @@ function makeEdgeFunnel(buf,is10){
   t=-33.5,e=runnerCrossX-4.2,sl=runnerCrossX;
  // Actual open-ended rounded notch for the cross bolt: a notch in
  // the punched edge, no disconnected tube or fictitious hole.
- const P0=[[t,15.0],[e,15.0],[e,-3.45]];
- for(let j=0;j<=18;j++){const a=PI/2-PI*j/18;P0.push([sl+2.55*Math.cos(a),-6+2.55*Math.sin(a)])}
- P0.push([e,-8.55],[e,-11.0],[sl+12,-11.0],[sl+18,-4.7],[t,-4.7]);
+ const P0=[[t,15.0],[e,15.0],[e,9.95]];
+ for(let j=0;j<=18;j++){const a=PI/2-PI*j/18;P0.push([sl+2.55*Math.cos(a),7.4+2.55*Math.sin(a)])}
+ P0.push([e,4.85],[e,-11.0],[sl+12,-11.0],[sl+18,-4.7],[t,-4.7]);
  const outline=roundContour(P0, .45).map(runnerWorldContour);
  runnerSheetXZ(buf,outline,[castCircle(...runnerRearHole,2.55,48)],y0,y1,funnelDark,.13);
  // Thin formed curved junction from vertical bolt flange into the
@@ -2781,17 +2794,24 @@ function mount(root,options={}){
      let dx=0,dy=0,dz=isRunner?runnerLift:0,angle=0;
      if(id==='tripbumper')dz=44*uBump;
      else if(id==='funnelkeps'||id==='tripnut'){
-      // Nuts are on the inside of the two fork eyes; unscrew inward
-      // then park above so opposing nuts don't move through each other.
-      dy=-side*(5.8*uNutTurn+17*uNutOut);angle=-side*TAU*5.8/thread14*uNutTurn;dz=100*uNutPark;dx=250*uNutPark;
-     }else if(id==='funnelbolt'||id==='tripbolt'){
+      // Button-screw Keps nuts face in; bracket Stover nuts face out.
+      const dir=id==='tripnut'?side:-side;
+      dy=dir*(5.8*uNutTurn+17*uNutOut);angle=dir*TAU*5.8/thread14*uNutTurn;dz=100*uNutPark;dx=250*uNutPark;
+     }else if(id==='tripbolt'){
+      // The bracket slides off the freed screws. With the main wheel
+      // present, pull the inward-facing screws only once clear of it.
+      const w=hasPulley?phases('wheel'):fastQ,
+       turn=hasPulley?step(w,.78,.84):uBoltTurn,out=hasPulley?step(w,.84,.95):uBoltOut,
+       park=hasPulley?step(w,.95,1):uBoltPark;
+      dy=-side*(12*turn+45*out);angle=-side*TAU*12/thread14*turn;dz=32*park;
+     }else if(id==='funnelbolt'){
       dy=side*(12*uBoltTurn+45*uBoltOut);angle=side*TAU*12/thread14*uBoltTurn;dz=32*uBoltPark;
      }else if(id==='funnelwasher'){
       dy=side*34*uWashOut;dz=23*uWashPark;
      }else if(id==='tripbracket'){
-      dy=85*qSide;dz=160*qSheet;
+      dy=side*85*qSide;dz=160*qSheet;
      }else if(id==='tripspacer'){
-      dy=63*qSide;dz=135*qSheet;
+      dy=side*63*qSide;dz=135*qSheet;
      }else if(id==='funnel10'||id==='funnel7'){
       dy=side*105*qSide;dz=205*qSheet;
      }else if(id==='runnernut'){
