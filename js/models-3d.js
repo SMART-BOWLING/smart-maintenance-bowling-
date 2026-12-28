@@ -3090,11 +3090,24 @@ function rcSocketDrills(B,C,side=false){
 }
 const rcRollCenters=[[-294.29,52.5,85.58],[-297.71,52.5,66.62]],rcBall=[-265,26,85.5];
 {
- const P=[[-305,60],[-306,67],[-305,79],[-301,89],[-295,93],[-285,91],[-275,84],[-276,65],[-280,60],[-289,58]];
- const B=rcPlate(P,[[-285,68,3.52],[-285,83,1.6],[-282,63,1.5]],35.2,37.65,rcBlack,1.75);
+ // 070006661: OEM photo and section 6-8 show a stamped D-shaped
+ // plate, broad central clearance for the special nut, two separate
+ // peripheral holes and two welded stepped roller journals. Keep both
+ // roller axes fixed relative to the trip rod in the carriage.
+ const plateLo=40.8,plateHi=43.25,cx=rcX+6.5,cz=rcZ+4.5,
+       rx=27.3,rz=28.2,chord=rcX+17.6,
+       a=Math.acos((chord-cx)/rx),P=[];
+ for(let k=0;k<=96;k++){const t=a+(TAU-2*a)*k/96;P.push([cx+rx*Math.cos(t),cz+rz*Math.sin(t)]);}
+ const B=rcPlate(P,[[rcX,rcZ,8.8],[rcX+11.5,rcZ-18.7,3.15],[rcX+12.0,rcZ+24.0,1.65]],plateLo,plateHi,rcBlack,.45);
  for(const [x,y,z] of rcRollCenters){
-  rcRing(B,[x,37.65,z],[0,1,0],0,19.9,2.31,0,rcSteel,.12);
-  rcRing(B,[x,37.65,z],[0,1,0],0,1.1,3.45,0,rcBlack,.12);
+  const center=[x,plateHi,z],shoulderTop=y-3.75-plateHi;
+  // Weld bead/collar, raised bearing shoulder, straight journal and
+  // a real reduced groove matching the separate #5100-25 retaining ring.
+  rcRing(B,center,[0,1,0],0,.95,3.34,0,rcBlack,.18);
+  rcRing(B,center,[0,1,0],.95,shoulderTop,2.90,0,rcBlack,.16);
+  rcRing(B,center,[0,1,0],shoulderTop,y+3.75-plateHi,2.31,0,rcBlack,.10);
+  rcRing(B,center,[0,1,0],y+3.75-plateHi,y+4.50-plateHi,2.08,0,rcBlack,.04);
+  rcRing(B,center,[0,1,0],y+4.50-plateHi,y+5.05-plateHi,2.31,0,rcBlack,.10);
  }
  rcG('rc-rocker','rockerweld',B,'moving-rear-rocker',[0,-58,0]);
  for(const [i,C] of rcRollCenters.entries()){
@@ -3120,7 +3133,10 @@ const rcRollCenters=[[-294.29,52.5,85.58],[-297.71,52.5,66.62]],rcBall=[-265,26,
  radialFace(B,33.0,()=>3.5,hex,rcSteel,96,false);radialFace(B,36.8,()=>3.5,hex,rcSteel,96,true);
  cylinder(B,3.50,3.50,33,36.8,rcSteel,true);
  rcRing(B,[0,0,0],[0,1,0],29.7,33,3.35,2.5,rcSteel,.15);
- rcRing(B,[0,0,0],[0,1,0],36.8,37.6,4.2,3.5,rcSteel,.22);
+ // The special nut must seat inside the larger central aperture of
+ // the rocker, not leave the plate floating on a narrow shaft.
+ rcRing(B,[0,0,0],[0,1,0],36.8,40.8,9.45,3.5,rcSteel,.22);
+ rcRing(B,[0,0,0],[0,1,0],40.8,43.25,8.63,3.5,rcSteel,.14);
  // Small transverse recessed set screw, integrated SKU.
  rcRing(B,[4.45,34.8,0],[1,0,0],0,1.2,1.55,0,rcSteel,.12);
  rcG('rc-specialnut','specialrockernut',rcAx(B,[rcX,0,rcZ]),'moving-rear-hardware',[0,-32,0]);
