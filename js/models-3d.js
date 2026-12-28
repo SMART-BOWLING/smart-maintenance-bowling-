@@ -2928,6 +2928,7 @@ for(const v of externalDriveExtra)v.geo=new Float32Array(v.geo);
 return {externalDriveExtra,externalDriveCatalog};
 })();
 const rearRockerBallCenter=[-273,36.6,92];
+const rearRockerRollCenters=[[-294.29,48.5,85.58],[-297.71,52.5,66.62]];
 const {rearCarriageExtra,rearCarriageCatalog}=(()=>{
 // Rear moving carriage, Fig. 6-8 (400-088-121). Actual bushing tube
 // length 7-7/64", remaining unlabelled dimensions fit the illustrated
@@ -3089,7 +3090,7 @@ function rcSocketDrills(B,C,side=false){
  rcRing(B,C,A,88.9,hi,3.46,0,rcSteel,.17);
  rcG('rc-shaft','rockershaft',B,'moving-rear-shaft',[0,190,0]);
 }
-const rcRollCenters=[[-294.29,52.5,85.58],[-297.71,52.5,66.62]],rcBall=rearRockerBallCenter;
+const rcRollCenters=rearRockerRollCenters,rcBall=rearRockerBallCenter;
 {
  // 070006661: OEM photo and section 6-8 show a stamped D-shaped
  // plate, broad central clearance for the special nut, two separate
@@ -3101,11 +3102,17 @@ const rcRollCenters=[[-294.29,52.5,85.58],[-297.71,52.5,66.62]],rcBall=rearRocke
  for(let k=0;k<=96;k++){const t=a+(TAU-2*a)*k/96;P.push([cx+rx*Math.cos(t),cz+rz*Math.sin(t)]);}
  const B=rcPlate(P,[[rcX,rcZ,8.8],[rcX+11.5,rcZ-18.7,3.15],[rcX+12.0,rcZ+24.0,1.83]],plateLo,plateHi,rcBlack,.45);
  for(const [x,y,z] of rcRollCenters){
-  const center=[x,plateHi,z],shoulderTop=y-3.75-plateHi;
-  // Weld bead/collar, raised bearing shoulder, straight journal and
-  // a real reduced groove matching the separate #5100-25 retaining ring.
-  rcRing(B,center,[0,1,0],0,.95,3.34,0,rcBlack,.18);
-  rcRing(B,center,[0,1,0],.95,shoulderTop,2.90,0,rcBlack,.16);
+  const center=[x,plateHi,z],shoulderTop=y-3.75-plateHi,upper=z>rcZ+8;
+  // OEM drawing detail: upper pin is shorter, with only a small
+  // collar; lower pin projects farther and has a broad, long step.
+  // Both have the same journal diameter and an actual circlip groove.
+  if(upper){
+   rcRing(B,center,[0,1,0],0,.55,2.92,0,rcBlack,.10);
+   rcRing(B,center,[0,1,0],.55,shoulderTop,2.54,0,rcBlack,.07);
+  }else{
+   rcRing(B,center,[0,1,0],0,.80,3.58,0,rcBlack,.16);
+   rcRing(B,center,[0,1,0],.80,shoulderTop,3.24,0,rcBlack,.12);
+  }
   rcRing(B,center,[0,1,0],shoulderTop,y+3.75-plateHi,2.31,0,rcBlack,.10);
   rcRing(B,center,[0,1,0],y+3.75-plateHi,y+4.50-plateHi,2.08,0,rcBlack,.04);
   rcRing(B,center,[0,1,0],y+4.50-plateHi,y+5.05-plateHi,2.31,0,rcBlack,.10);
@@ -3123,7 +3130,7 @@ const rcRollCenters=[[-294.29,52.5,85.58],[-297.71,52.5,66.62]],rcBall=rearRocke
   for(let j=0;j<=100;j++){const a=gap+(TAU-2*gap)*j/100,Rr=R+1.1*Math.exp(-Math.pow(Math.min(a-gap,TAU-gap-a)/.18,2));outline.push([Rr*Math.cos(a),Rr*Math.sin(a)])}
   for(let j=100;j>=0;j--){const a=gap+(TAU-2*gap)*j/100;outline.push([ri*Math.cos(a),ri*Math.sin(a)])}
   const ring=rcPlate(outline,[[3.15*Math.cos(.49),3.15*Math.sin(.49),.27],[3.15*Math.cos(-.49),3.15*Math.sin(-.49),.27]],0,.75,rcBlack,.06);
-  rcG('rc-clip'+i,'rockerexternalring',rcAx(ring,[C[0],56.25,C[2]]),'moving-rear-hardware',[0,42+i*9,0]);
+  rcG('rc-clip'+i,'rockerexternalring',rcAx(ring,[C[0],C[1]+3.75,C[2]]),'moving-rear-hardware',[0,42+i*9,0]);
  }
 }
 // Rocker nut is drawn as a hexagonal collar with a reduced projecting
@@ -3518,7 +3525,7 @@ const tripRodGeometry=(()=>{
   if(item.key==='trip-pivot-nut'){item.axis=Xd;item.pivot=nutSeat}
   if(item.key==='trip-blade-nut'){item.axis=Xd;item.pivot=[bladeNutSeat,earY,earZ]}
  }
- return {parts,interfaces:{P,frontP,frontA,rodR,rodLine:rodPoint(-296),rollers:[[-294.29,52.5,85.58],[-297.71,52.5,66.62]],earP,bladePlaneX:[earNear-1.9,earNear+3.45],ballCenters:[f,r],bladeSuggestedPhase:52}};
+ return {parts,interfaces:{P,frontP,frontA,rodR,rodLine:rodPoint(-296),rollers:rearRockerRollCenters,earP,bladePlaneX:[earNear-1.9,earNear+3.45],ballCenters:[f,r],bladeSuggestedPhase:52}};
 })();
 const tripRodExtra=tripRodGeometry.parts;
 
@@ -4408,7 +4415,7 @@ function mount(root,options={}){
  const validMode=m=>m==='selection'&&selectedSet.size?'selection':modelOptions.some(x=>x.id===m)?m:'assembly';
  let mode=validMode(options.selection),spread=0,zoom=1,activeView='iso',disposed=false,panMode=false;
  const tightPerspective=()=>mode==='tightener'||tightIds.includes(mode)||mode==='selection'&&[...selectedSet].every(id=>id==='tightener'||tightIds.includes(id));
- const castingPerspective=()=>{const link=mode==='tightlink',d=unit(mode==='shaftrollpin'?[.7,.45,.9]:mode==='shaftring'?[.4,-.85,.5]:mode==='carriagepin'?[.45,-.55,.9]:link?[.17,.985,.85]:mode==='tightbracket'?[-.882,.472,1.35]:mode==='frontsupport'?[-.83,.56,.8]:mode==='funnel7'?[-.60,.56,1.0]:['rearrunner','runnerleft','runnerright','beltrunner','funnel10'].includes(mode)?[-.60,-.56,1.0]:mode==='tripbracket'?[-.38,-.86,.75]:mode==='castclosed'?[-.68,-.48,-1.10]:mode==='castopen'?[-.68,-.48,1.10]:['castthrust','castwasher','castringlarge','castringsmall'].includes(mode)?[-.70,-.68,1.0]:[-.70,-.68,tightPerspective()?.50:.23]);let r=unit(cross([0,0,1],d)),u=unit(cross(d,r));if(link){const old=r;r=u.map(x=>-x);u=old}if(mode==='tightbracket'){const a=12*PI/180,R=r.map(x=>-x),U=u.map(x=>-x);r=R.map((x,i)=>x*Math.cos(a)+U[i]*Math.sin(a));u=U.map((x,i)=>x*Math.cos(a)-R[i]*Math.sin(a))}if(mode==='tightbracket'){
+ const castingPerspective=()=>{const link=mode==='tightlink',d=unit(mode==='rockerweld'?[-.67,.85,.30]:mode==='shaftrollpin'?[.7,.45,.9]:mode==='shaftring'?[.4,-.85,.5]:mode==='carriagepin'?[.45,-.55,.9]:link?[.17,.985,.85]:mode==='tightbracket'?[-.882,.472,1.35]:mode==='frontsupport'?[-.83,.56,.8]:mode==='funnel7'?[-.60,.56,1.0]:['rearrunner','runnerleft','runnerright','beltrunner','funnel10'].includes(mode)?[-.60,-.56,1.0]:mode==='tripbracket'?[-.38,-.86,.75]:mode==='castclosed'?[-.68,-.48,-1.10]:mode==='castopen'?[-.68,-.48,1.10]:['castthrust','castwasher','castringlarge','castringsmall'].includes(mode)?[-.70,-.68,1.0]:[-.70,-.68,tightPerspective()?.50:.23]);let r=unit(cross([0,0,1],d)),u=unit(cross(d,r));if(link){const old=r;r=u.map(x=>-x);u=old}if(mode==='tightbracket'){const a=12*PI/180,R=r.map(x=>-x),U=u.map(x=>-x);r=R.map((x,i)=>x*Math.cos(a)+U[i]*Math.sin(a));u=U.map((x,i)=>x*Math.cos(a)-R[i]*Math.sin(a))}if(mode==='tightbracket'){
  const turn=q=>[q[0]*trackingC+q[2]*trackingS,q[1],-q[0]*trackingS+q[2]*trackingC];
  const R=turn(r),U=turn(u),D=turn(d);return [R[0],U[0],D[0],R[1],U[1],D[1],R[2],U[2],D[2]]
  }return [r[0],u[0],d[0],r[1],u[1],d[1],r[2],u[2],d[2]]};
