@@ -486,7 +486,7 @@ function encodeManualPath(path){return String(path).split('/').map(encodeURIComp
 async function manualFileUrl(path){await token();const r=await request('/storage/v1/object/sign/'+MANUAL_BUCKET+'/'+encodeManualPath(path),{method:'POST',body:JSON.stringify({expiresIn:180})});let signed=r?.signedURL||r?.signedUrl;if(!signed)throw Error('Файл недоступен');const result=signed.startsWith('/object/')?BASE+'/storage/v1'+signed:signed.startsWith('/')?BASE+signed:signed;if(new URL(result).origin!==BASE)throw Error('Некорректный адрес файла');return result}
 async function manualPdfOpen(m,newTab=true){const ext=safeUrl(m.pdf_url);if(!m.pdf_object_path){if(ext){if(newTab)window.open(ext,'_blank','noopener');else window.top.location.assign(ext)}return}let tab=null;if(newTab){try{tab=window.open('about:blank','_blank');if(tab)tab.opener=null}catch{}}try{const u=await manualFileUrl(m.pdf_object_path);if(tab)tab.location.href=u;else window.top.location.assign(u)}catch(e){tab?.close();alert(e.message||'Не удалось открыть PDF')}}
 let model3dActive=false,model3dStage='distributor',model3dSelection='assembly',model3dChecked=new Set(),model3dViewParts=[],model3dScroll=0,model3dTightScroll=0,model3dViewerFrom='distributor',model3dDialog=null,model3dInstance=null,model3dPromise=null,model3dEpoch=0;
-const model3dCatalog=[
+let model3dCatalog=[
  {id:'assembly',code:'090-006-266',name:'Clutch',preview:0},
  {id:'plate',code:'088-000-192',name:'Clutch Plate Assembly',preview:1},
  {id:'pinion',code:'070-006-686',name:'Pinion Gear Assembly',preview:2},
@@ -639,10 +639,14 @@ const model3dCatalog=[
  {id:'triparmscrew',code:'813-540-082',name:'Screw, Truss Head #10-32 x 1/2',preview:149},
  {id:'triparmlockwasher',code:'957-100-002',name:'Lockwasher, External Tooth #10',preview:150}
 ];
-const model3dParts=model3dCatalog.filter(p=>p.id!=='assembly'),model3dById=id=>model3dCatalog.find(p=>p.id===id),model3dVisible=()=>model3dParts;
+const model3dLocalCatalog=model3dCatalog,model3dById=id=>model3dCatalog.find(p=>p.id===id),model3dVisible=()=>model3dCatalog.filter(p=>p.id!=='assembly');
+// Only public model assets are loaded from this independent repository.
+// The existing authenticated Manuals entry point and club permissions stay local.
+const model3dRemoteBase='https://smart-bowling.github.io/smart-bowling-3d/';
+let model3dBundle=null,model3dOpening=false,model3dLoadedVersion=null,model3dScript=null;
 // Keep the atlas in zero-based catalogue coordinates. Build every tile
 // from the matching viewer selection rather than hand-shifting images.
-const model3dAtlasCols=4,model3dAtlasRows=Math.ceil((Math.max(...model3dCatalog.map(p=>p.preview))+1)/model3dAtlasCols);
+const model3dAtlasCols=4;let model3dAtlasRows=Math.ceil((Math.max(...model3dCatalog.map(p=>p.preview))+1)/model3dAtlasCols);
 function model3dListScroll(stage){return stage==='distributor'?model3dScroll:0}
 const model3dSvg=(path)=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+path+'</svg>';
 const model3dCube=model3dSvg('<path d="m12 3 9 5v8l-9 5-9-5V8Zm0 10 9-5M12 13 3 8m9 5v8"/>');
@@ -650,15 +654,35 @@ const model3dFolder=model3dSvg('<path d="M3 6a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 
 function canModel3d(){return !!session&&!!$('center').value&&canManual('read')}
 function closeModel3dCard(){const d=model3dDialog;if(!d)return;model3dDialog=null;if(d.open)d.close();d.remove()}
 function unloadModel3d(){model3dEpoch++;model3dInstance?.destroy?.();model3dInstance=null;$('content')?.querySelector('.smb3d-root')?.remove();closeModel3dCard();delete $('content').dataset.model3dStage}
-function clearModel3d(){unloadModel3d();model3dActive=false;model3dStage='distributor';model3dSelection='assembly';model3dChecked.clear();model3dViewParts=[];model3dScroll=0;model3dTightScroll=0;model3dViewerFrom='distributor';$('model3dPicker')?.remove()}
+function clearModel3d(){unloadModel3d();model3dOpening=false;model3dActive=false;model3dStage='distributor';model3dSelection='assembly';model3dChecked.clear();model3dViewParts=[];model3dScroll=0;model3dTightScroll=0;model3dViewerFrom='distributor';$('model3dPicker')?.remove()}
+async function fetchModel3dBundle(){
+ const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),7000);
+ try{
+  const req=await fetch(model3dRemoteBase+'latest.json?t='+Date.now(),{cache:'no-store',credentials:'omit',signal:ctl.signal});
+  if(!req.ok)throw Error('3D manifest unavailable');const m=await req.json();
+  if(typeof m.version!=='string'||!/^[a-zA-Z0-9-]{4,80}$/.test(m.version)||!Number.isInteger(m.count)||m.count<1||m.count>2000)throw Error('Invalid 3D manifest');
+  const prefix='releases/'+m.version+'/';
+  for(const [key,suffix] of Object.entries({catalog:'catalog.json',viewer:'js/models-3d.js',atlas:'assets/models3d-preview.webp'})){
+   if(m[key]!==prefix+suffix)throw Error('Invalid 3D path');m[key]=new URL(m[key],model3dRemoteBase).href;
+  }
+  const cr=await fetch(m.catalog,{credentials:'omit',signal:ctl.signal});if(!cr.ok)throw Error('3D catalog unavailable');const parts=await cr.json();
+  if(!Array.isArray(parts)||parts.length!==m.count||!parts.every(p=>p&&typeof p.id==='string'&&/^[a-zA-Z0-9_-]{1,100}$/.test(p.id)&&typeof p.code==='string'&&typeof p.name==='string'&&Number.isInteger(p.preview)&&p.preview>=0&&p.preview<parts.length)||!parts.some(p=>p.id==='assembly')||new Set(parts.map(p=>p.id)).size!==parts.length||new Set(parts.map(p=>p.preview)).size!==parts.length)throw Error('Invalid 3D catalog');
+  return {...m,parts};
+ }catch(e){return null}finally{clearTimeout(timer)}
+}
+function setModel3dBundle(bundle){
+ const version=bundle?.version||'local-v134';
+ if(model3dLoadedVersion!==version){model3dPromise=null;model3dScript?.remove();model3dScript=null;delete window.smbManual3d;model3dLoadedVersion=null}
+ model3dBundle=bundle;model3dCatalog=bundle?.parts||model3dLocalCatalog;
+ model3dAtlasRows=Math.ceil((Math.max(...model3dCatalog.map(p=>p.preview))+1)/model3dAtlasCols);
+}
 function loadModel3d(){
- if(window.smbManual3d)return Promise.resolve(window.smbManual3d);
- if(!model3dPromise)model3dPromise=new Promise((resolve,reject)=>{const tag=document.createElement('script');tag.src='../js/models-3d.js?v=20261228-distinct-trip-arms';tag.onload=()=>window.smbManual3d?resolve(window.smbManual3d):reject(Error('Модуль недоступен'));tag.onerror=()=>{tag.remove();reject(Error('Не удалось открыть 3D-модели'))};document.head.append(tag)}).catch(e=>{model3dPromise=null;throw e});
+ const version=model3dBundle?.version||'local-v134';
+ if(window.smbManual3d&&model3dLoadedVersion===version)return Promise.resolve(window.smbManual3d);
+ if(!model3dPromise)model3dPromise=new Promise((resolve,reject)=>{const tag=document.createElement('script');model3dScript=tag;tag.src=model3dBundle?.viewer||'../js/models-3d.js?v=20261228-distinct-trip-arms';tag.onload=()=>{if(!window.smbManual3d){reject(Error('Модуль недоступен'));return}model3dLoadedVersion=version;resolve(window.smbManual3d)};tag.onerror=()=>{tag.remove();reject(Error('Не удалось открыть 3D-модели'))};document.head.append(tag)}).catch(e=>{model3dPromise=null;throw e});
  return model3dPromise;
 }
-function openModel3d(state=null){
- if(!canModel3d()||settingsActive||orderSchemeOrigin)return false;
- generation++;rememberedMarker=null;selected=null;activeScheme=null;schemes=[];parts=[];searchFocus=null;closeSearch();busy(false);clearModel3d();model3dActive=true;
+function restoreModel3dState(state){
  if(typeof state==='string'&&model3dById(state)){model3dStage='viewer';model3dSelection=state;model3dViewerFrom='distributor'}
  else if(state&&typeof state==='object'){
   model3dStage=state.stage==='viewer'?'viewer':'distributor';
@@ -667,10 +691,19 @@ function openModel3d(state=null){
   model3dSelection=state.selection==='selection'&&model3dViewParts.length>1?'selection':model3dById(state.selection)?state.selection:'assembly';
   model3dScroll=Math.max(0,Number(state.listScroll)||0);model3dTightScroll=Math.max(0,Number(state.tightScroll)||0);model3dViewerFrom='distributor';
  }
- render();$('workspace').scrollTop=model3dListScroll(model3dStage);return true;
+}
+function openModel3d(state=null){
+ if(!canModel3d()||settingsActive||orderSchemeOrigin)return false;
+ generation++;rememberedMarker=null;selected=null;activeScheme=null;schemes=[];parts=[];searchFocus=null;closeSearch();busy(false);clearModel3d();model3dActive=true;model3dOpening=true;
+ const ticket=++model3dEpoch;render();
+ fetchModel3dBundle().then(bundle=>{
+  if(!model3dActive||ticket!==model3dEpoch||!canModel3d())return;
+  setModel3dBundle(bundle);restoreModel3dState(state);model3dOpening=false;delete $('content').dataset.model3dStage;
+  render();$('workspace').scrollTop=model3dListScroll(model3dStage);
+ });return true;
 }
 function model3dNavigate(stage){
- if(!model3dActive||!canModel3d())return;
+ if(!model3dActive||!canModel3d()||model3dOpening)return;
  if(model3dStage==='distributor')model3dScroll=$('workspace').scrollTop;
  
  unloadModel3d();model3dStage=stage==='viewer'?'viewer':'distributor';render();$('workspace').scrollTop=model3dListScroll(stage);
@@ -686,7 +719,7 @@ function model3dOpenViewer(id,selectedIds=[]){
 function model3dLabel(){return model3dSelection==='selection'?'Выбрано '+model3dViewParts.length:model3dSelection==='assembly'?'Clutch':model3dById(model3dSelection)?.code||'3D'}
 function model3dPreview(p){
  const v=node('span','smb3d-preview'),col=p.preview%model3dAtlasCols,row=Math.floor(p.preview/model3dAtlasCols);
- v.style.backgroundImage='url(../assets/models3d-preview.webp?v=20261228-distinct-trip-arms)';
+ v.style.backgroundImage='url('+(model3dBundle?.atlas||'../assets/models3d-preview.webp?v=20261228-distinct-trip-arms')+')';
  v.style.backgroundSize=(model3dAtlasCols*100)+'% '+(model3dAtlasRows*100)+'%';
  v.style.backgroundPosition=(col*100/Math.max(1,model3dAtlasCols-1))+'% '+(row*100/Math.max(1,model3dAtlasRows-1))+'%';
  v.dataset.partId=p.id;v.dataset.previewIndex=String(p.preview);v.setAttribute('aria-hidden','true');return v;
@@ -733,6 +766,7 @@ function renderModel3dCatalog(content){
 function renderModel3d(){
  const content=$('content');
  if(!canModel3d()){clearModel3d();render();return}
+ if(model3dOpening){if(content.dataset.model3dStage!=='loading'){content.dataset.model3dStage='loading';content.className='model3d-catalog';content.replaceChildren(node('div','message','Загрузка 3D-моделей…'))}return}
  if(content.dataset.model3dStage===model3dStage&&(model3dStage!=='viewer'||content.querySelector('.smb3d-root')))return;
  content.dataset.model3dStage=model3dStage;
  if(model3dStage!=='viewer'){renderModel3dCatalog(content);return;}
@@ -1029,7 +1063,7 @@ if(window.parent!==window){
  const clubPicker=node('select');clubPicker.id='embeddedCenter';clubPicker.hidden=true;clubPicker.setAttribute('aria-label','Боулинг-центр');
  let identity=null,loadingShared=false,lastClub=null,restoringPage=false;
  window.smbManualPageMemory={
-  capturePage(){if(!identity||loadingShared||restoringPage||!session)return null;return {model3d:model3dActive?{stage:model3dStage,selection:model3dSelection,checked:[...model3dChecked],viewParts:model3dViewParts,listScroll:model3dStage==='distributor'?$('workspace').scrollTop:model3dScroll,tightScroll:model3dStage==='tightener'?$('workspace').scrollTop:model3dTightScroll,viewerFrom:model3dViewerFrom}:null,manual:selected?String(selected.manual_id):null,scheme:activeScheme?String(activeScheme.scheme_id):null,marker:activeScheme?rememberedMarker:null,origin:orderSchemeOrigin?{source:orderSchemeOrigin.source||'orders',orderId:orderSchemeOrigin.orderId||null,partId:orderSchemeOrigin.partId||null,partNumber:String(orderSchemeOrigin.partNumber||'').slice(0,100)}:null,scroll:$('workspace').scrollTop}},
+  capturePage(){if(!identity||loadingShared||restoringPage||!session||model3dOpening)return null;return {model3d:model3dActive?{stage:model3dStage,selection:model3dSelection,checked:[...model3dChecked],viewParts:model3dViewParts,listScroll:model3dStage==='distributor'?$('workspace').scrollTop:model3dScroll,tightScroll:model3dStage==='tightener'?$('workspace').scrollTop:model3dTightScroll,viewerFrom:model3dViewerFrom}:null,manual:selected?String(selected.manual_id):null,scheme:activeScheme?String(activeScheme.scheme_id):null,marker:activeScheme?rememberedMarker:null,origin:orderSchemeOrigin?{source:orderSchemeOrigin.source||'orders',orderId:orderSchemeOrigin.orderId||null,partId:orderSchemeOrigin.partId||null,partNumber:String(orderSchemeOrigin.partNumber||'').slice(0,100)}:null,scroll:$('workspace').scrollTop}},
   restorePage(x){const a=parent.siteAccount?.();if(!identity||loadingShared||restoringPage||!session||identity!==a?.login||lastClub!==a.active)return false;if(x.model3d&&canModel3d())return openModel3d(x.model3d);const club=$('center').value,m=manuals.find(r=>String(r.manual_id)===String(x.manual)&&r.bowling_center===club);const origin=x.origin?parent.siteRestoreManualOrigin?.(x.origin):null;if(!m&&!origin){$('workspace').scrollTop=Math.max(0,Number(x.scroll)||0);return true}restoringPage=true;(async()=>{try{
   const valid=()=>parent.location.hash==='#manuals'&&identity===a.login&&lastClub===a.active;
   if(origin){await openOrderSchemeTarget(origin);if(!valid())return;const hit=orderSchemeMatches.find(r=>String(r.scheme.scheme_id)===String(x.scheme));if(hit&&String(activeScheme?.scheme_id)!==String(x.scheme))await openPartSearchResult(hit,origin.partNumber)}
