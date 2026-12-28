@@ -634,7 +634,10 @@ const model3dCatalog=[
  {id:'movingrunnersupport',code:'070-006-009',name:'Belt Runner Support Assembly',preview:144},
  {id:'movingrunnerset',code:'806-249-060',name:'Set Screw, Square Head Round Point 1/4-20 x 3/8',preview:145},
  {id:'movingbeltguard',code:'070-006-137',name:'Belt Guard',preview:146},
- {id:'movingguardscrew',code:'810-239-160',name:'Screw, Hex Socket Head #10-24 x 1',preview:147}
+ {id:'movingguardscrew',code:'810-239-160',name:'Screw, Hex Socket Head #10-24 x 1',preview:147},
+ {id:'triparmbearing',code:'000-026-251',name:'Roller Bearing, Threaded (field replacement)',preview:148},
+ {id:'triparmscrew',code:'813-540-082',name:'Screw, Truss Head #10-32 x 1/2',preview:149},
+ {id:'triparmlockwasher',code:'957-100-002',name:'Lockwasher, External Tooth #10',preview:150}
 ];
 const model3dParts=model3dCatalog.filter(p=>p.id!=='assembly'),model3dById=id=>model3dCatalog.find(p=>p.id===id),model3dVisible=()=>model3dParts;
 // Keep the atlas in zero-based catalogue coordinates. Build every tile
@@ -650,7 +653,7 @@ function unloadModel3d(){model3dEpoch++;model3dInstance?.destroy?.();model3dInst
 function clearModel3d(){unloadModel3d();model3dActive=false;model3dStage='distributor';model3dSelection='assembly';model3dChecked.clear();model3dViewParts=[];model3dScroll=0;model3dTightScroll=0;model3dViewerFrom='distributor';$('model3dPicker')?.remove()}
 function loadModel3d(){
  if(window.smbManual3d)return Promise.resolve(window.smbManual3d);
- if(!model3dPromise)model3dPromise=new Promise((resolve,reject)=>{const tag=document.createElement('script');tag.src='../js/models-3d.js?v=20261228-spring-collar-rebuild';tag.onload=()=>window.smbManual3d?resolve(window.smbManual3d):reject(Error('Модуль недоступен'));tag.onerror=()=>{tag.remove();reject(Error('Не удалось открыть 3D-модели'))};document.head.append(tag)}).catch(e=>{model3dPromise=null;throw e});
+ if(!model3dPromise)model3dPromise=new Promise((resolve,reject)=>{const tag=document.createElement('script');tag.src='../js/models-3d.js?v=20261228-trip-arm-roller-rebuild';tag.onload=()=>window.smbManual3d?resolve(window.smbManual3d):reject(Error('Модуль недоступен'));tag.onerror=()=>{tag.remove();reject(Error('Не удалось открыть 3D-модели'))};document.head.append(tag)}).catch(e=>{model3dPromise=null;throw e});
  return model3dPromise;
 }
 function openModel3d(state=null){
@@ -683,7 +686,7 @@ function model3dOpenViewer(id,selectedIds=[]){
 function model3dLabel(){return model3dSelection==='selection'?'Выбрано '+model3dViewParts.length:model3dSelection==='assembly'?'Clutch':model3dById(model3dSelection)?.code||'3D'}
 function model3dPreview(p){
  const v=node('span','smb3d-preview'),col=p.preview%model3dAtlasCols,row=Math.floor(p.preview/model3dAtlasCols);
- v.style.backgroundImage='url(../assets/models3d-preview.webp?v=20261228-spring-collar-rebuild)';
+ v.style.backgroundImage='url(../assets/models3d-preview.webp?v=20261228-trip-arm-roller-rebuild)';
  v.style.backgroundSize=(model3dAtlasCols*100)+'% '+(model3dAtlasRows*100)+'%';
  v.style.backgroundPosition=(col*100/Math.max(1,model3dAtlasCols-1))+'% '+(row*100/Math.max(1,model3dAtlasRows-1))+'%';
  v.dataset.partId=p.id;v.dataset.previewIndex=String(p.preview);v.setAttribute('aria-hidden','true');return v;

@@ -4054,33 +4054,95 @@ function fcKeyHole(x,z,R){
  const b=fastMap(tightParts.tightroller.slice(),q=>[q[0]-p[0]+fcX,q[1]-p[1]+fcY,q[2]-p[2]+fcZ],n=>n);
  fcAdd('fc-front-pulley','tightroller',b,'moving-front-pulley',[-42,0,-36]);
 }
-// Trip arms with four small freely rotating rollers, cast root boss,
-// actual pivot bore and tapered integral strengthening ribs. The 10
-// pin arm has the triangular upright carrying the linkage ball stud.
-const fcArmY=[53,154.4],fcArmRolls=[[-704,132.0],[-716,134.5],[-728,137.2],[-740,141.0]];
-for(let i=0;i<2;i++){
- const y=fcArmY[i],s=i?-1:1,arm=i?'fronttripleft':'fronttripright';
- const P=[[-743,138.6],[-745,142.1],[-741,145.1],[-734,143.1],[-719,139.5],[-704,136.2],[-691,134.8],[-688,134.7]];
- if(!i)P.push([-684,150.0],[-680,150.3],[-677.5,146.1],[-682.6,136.5]);
- else P.push([-684,136.1],[-679,133.9]);
- P.push([-677,130],[-679,124.9],[-684,121.9],[-690,124],[-699,127],[-715,130.2],[-735,135.8]);
- const H=[fcKeyHole(fcX,fcZ,fcShaftR+.1),...(!i?[castCircle(-680,145.5,1.85,64)]:[])];
- // Root and roller axle holes are cut in the cast plate.
- const b=fcPlate(roundContour(P,1.1),H,y-2.4,y+2.4,fcCast,.36);
- b.push(...fcPlate(castCircle(fcX,fcZ,7.3,80),[fcKeyHole(fcX,fcZ,fcShaftR+.1)],y-3.6,y+3.6,fcCast,.30));
- // Long narrow cast ridge on outer face (raised above web, tapered ends).
- const ridge=[[-739,141],[-730,138.9],[-715,134.9],[-697,130.7],[-688,128.4],[-687,130.4],[-697,132.8],[-715,136.7],[-730,140.8]];
- b.push(...fcShape(ridge,[],Math.min(y-s*4.1,y-s*2.05),Math.max(y-s*4.1,y-s*2.05),fcCast,.38));
- for(let j=0;j<fcArmRolls.length;j++){
-  const [x,z]=fcArmRolls[j],cy=y+s*5.8;
-  // OEM photos: pale nylon tire, dark circular metal center and fixing screw.
-  // The four rollers are part of the trip arm assembly article.
-  b.push(...fcRingY(x,cy,z,5.05,2.35,5.75,[.88,.87,.80],[.81,.80,.76],.56));
-  b.push(...fcRingY(x,cy,z,2.34,1.28,5.5,fcMach,fcMach,.13));
-  b.push(...fcRingY(x,cy,z,1.27,0,8.2,fcDark,fcMach,.14));
-  b.push(...fcRingY(x,cy+s*3.1,z,2.45,0,.75,fcMach,fcMach,.16));
+// 070006016/015 OEM service photo, 400-088-121 fig 6-7, and
+// 400-088-012B field-replacement parts. Silver ribbed castings with
+// four METAL track bearings on the distal portion. Bearing 000026251,
+// #10-32 truss screw 813540082 and external tooth washer 957100002
+// are separately selectable, actual service components (not nylon).
+const fcArmY=[53,154.4],fcArmRolls=[72,97,122,147].map(u=>[fcX-u,fcZ+.17*u+5.7]);
+const fcTripR=.875*fastIn/2,fcTripThread=.190*fastIn/2,fcTripPitch=fastIn/32,
+ fcTripRoot=fcTripThread-.61*fcTripPitch;
+function fcTripBearing(){
+ const B=[],silver=[.70,.72,.74],mach=[.79,.81,.82],shadow=[.23,.24,.25],
+  R=fcTripR,rim=5.93,inner=5.68;
+ // Crowned, rounded steel outer race, no painted nylon tire.
+ const profile=[[-2.50,R-1.25],[-2.26,R-.65],[-1.60,R-.23],[-.75,R],[.75,R],[1.60,R-.23],[2.26,R-.65],[2.50,R-1.25]];
+ for(let k=0;k<profile.length-1;k++)cylinder(B,profile[k][1],profile[k+1][1],profile[k][0],profile[k+1][0],silver);
+ cylinder(B,rim,rim,-2.50,2.50,mach,true);
+ annulus(B,R-1.25,rim,-2.50,mach,false);annulus(B,R-1.25,rim,2.50,mach,true);
+ // dark separation ring between the stationary threaded center and rotating outer race.
+ cylinder(B,rim-.025,rim-.025,-2.05,2.05,shadow,true);
+ annulus(B,rim-.025,inner,-1.60,shadow,false);annulus(B,rim-.025,inner,1.60,shadow,true);
+ // Raised concentric hub at the rear, as visible on reverse-side product photo.
+ cylinder(B,3.15,3.40,-3.90,-3.62,mach);cylinder(B,3.40,3.40,-3.62,-2.60,mach);
+ cylinder(B,3.40,inner,-2.60,-2.20,mach);cylinder(B,inner,inner,-2.20,1.65,mach);
+ annulus(B,3.15,fcTripThread+.12,-3.90,mach,false);
+ ringSurface(B,-3.90,1.65,(y,a)=>Math.max(fcTripThread+.055-Math.min(y+3.90,1.65-y)*1.4,
+   fastThreadRadius(y,a,fcTripPitch,-3.90,fcTripRoot+.07,fcTripThread+.07)),silver,120,72,true);
+ // Front inner plate contains a genuine diametral driver slot interrupted
+ // by its threaded bore. The two side walls and two slot floors are solid.
+ const w=.47,ri=fcTripThread+.07,ao=Math.asin(w/inner),ai=Math.asin(w/ri),
+  lo=1.65,hi=2.36;
+ for(const h of [0,PI]){
+  const oa=h+ao,ob=h+PI-ao,ia=h+ai,ib=h+PI-ai;
+  cylinder(B,inner,inner,lo,hi,mach,false,oa,ob);
+  cylinder(B,ri,ri,lo,hi,mach,true,ia,ib);
+  for(let j=0;j<72;j++){const u=j/72,v=(j+1)/72;quad(B,pos(ri,ia+(ib-ia)*u,hi),pos(inner,oa+(ob-oa)*u,hi),pos(inner,oa+(ob-oa)*v,hi),pos(ri,ia+(ib-ia)*v,hi),mach,[0,1,0]);}
+  const k=Math.cos(h),X=(r,z)=>k*Math.sqrt(r*r-z*z);
+  for(const sign of [-1,1]){const z=sign*w;quad(B,[X(ri,z),lo,z],[X(inner,z),lo,z],[X(inner,z),hi,z],[X(ri,z),hi,z],mach,[0,0,-sign]);}
+  for(let j=0;j<24;j++){const z=-w+2*w*j/24,Z=-w+2*w*(j+1)/24;quad(B,[X(ri,z),lo,z],[X(inner,z),lo,z],[X(inner,Z),lo,Z],[X(ri,Z),lo,Z],mach,[0,1,0]);}
  }
- fcAdd('fc-trip-arm-'+i,arm,b,'moving-front-arms',[0,i?65:-65,5]);
+ return B;
+}
+function fcTripScrew(){
+ const B=[],steel=[.68,.71,.74],mach=[.77,.80,.83],r=fcTripThread,
+  L=.5*fastIn,head=3.65,w=.47,l=1.72;
+ const recess=a=>Math.max(Math.min(l/Math.max(.00001,Math.abs(Math.cos(a))),w/Math.max(.00001,Math.abs(Math.sin(a)))),Math.min(w/Math.max(.00001,Math.abs(Math.cos(a))),l/Math.max(.00001,Math.abs(Math.sin(a)))));
+ cylinder(B,2.35,3.04,-1.68,-1.42,mach);cylinder(B,3.04,head,-1.42,-.55,mach);cylinder(B,head,head-.19,-.55,0,steel);
+ radialFace(B,-1.68,recess,()=>2.35,mach,144,false);
+ ringSurface(B,-1.68,-.76,(y,a)=>recess(a)*(1-.35*(y+1.68)/.92),steel,8,72,true);
+ radialFace(B,-.76,()=>0,a=>.65*recess(a),steel,144,false);
+ annulus(B,head-.19,r,0,mach,true);
+ fastMaleThread(B,0,L,fcTripRoot,r,fcTripPitch,0,steel);
+ annulus(B,fcTripRoot,0,L,steel,true);return B;
+}
+function fcTripLockwasher(){
+ const P=[],R=3.12,rr=2.48,N=10;
+ // Ten external radial teeth; one continuous #10 through bore.
+ for(let k=0;k<N;k++)for(const [t,r] of [[-.37,rr],[-.22,R],[.22,R],[.37,rr]]){const a=TAU*(k+t)/N;P.push([r*Math.cos(a),r*Math.sin(a)]);}
+ return fcPlate(P,[castCircle(0,0,fcTripThread+.10,72)],0,.48,[.65,.68,.71],.055);
+}
+const fcTripWheel=fcTripBearing(),fcTripBolt=fcTripScrew(),fcTripWasher=fcTripLockwasher();
+for(let i=0;i<2;i++){
+ const y=fcArmY[i],s=i?-1:1,arm=i?'fronttripleft':'fronttripright',G=[...fcNested,arm],
+       toWorld=([u,v])=>[fcX-u,fcZ+.34*u-v],
+       move=[0,i?65:-65,5],whole={stage:'moving-front-arms',off:move,onlyGroup:true};
+ // Long, curved cast spine and distal raised web. The flat rear tang
+ // exists on 016; 015 has the triangular vertical cable-stud ear.
+ const Q=[[-19,-1.8],[-18,1.8],[-13,4.0],[-8,4.8],[-6,5.8],[-1,6.6],[9,7.5]];
+ Q.push([32,10.7],[58,15.7],[87,20.6],[113,24.9],[138,30.2],[151,30.7],[156,27.5],[157,21.5],[153,15.3],[149,13.7],[123,9.25],[97,4.9],[72,.9],[65,1.8],[61,5.8],[54,5.9],[32,2.9],[12,-.6],[5,-5.7],[-1,-6.4],[-7,-4.9],[-13,-3.1]);
+ const P=roundContour(Q.map(toWorld),1.35),
+ H=[fcKeyHole(fcX,fcZ,fcShaftR+.1),...fcArmRolls.map(([x,z])=>castCircle(x,z,fcTripThread+.13,64))];
+ const b=fcPlate(P,H,y-2.30,y+2.30,fcCast,.44);
+ // The 10-pin RH casting alone has the factory upright ball-stud ear.
+ // Keep the existing cable attachment axis independent of the web.
+ if(!i)b.push(...fcPlate(roundContour([[-690,132.9],[-691,141.0],[-687,148.8],[-683.5,150.8],[-679,149.9],[-677,146.0],[-680.5,140.2],[-685.2,134.0]],1.2),[castCircle(-680,145.5,1.85,64)],y-2.30,y+2.30,fcCast,.35));
+ // Root boss coaxial with the original 070006014 shaft/key.
+ for(const d of [-1,1])b.push(...fcPlate(castCircle(fcX,fcZ,6.75,80),[fcKeyHole(fcX,fcZ,fcShaftR+.1)],Math.min(y+d*2.25,y+d*3.75),Math.max(y+d*2.25,y+d*3.75),fcCast,.24));
+ // Rounded cast longitudinal rib transitions into the thick tapered
+ // web on the rear, without covering the four drilled roller seats.
+ const ridge=[[8,4.6],[20,5.5],[45,9.6],[72,14.3],[98,18.9],[124,23.7],[144,28.3],[150,26.9],[144,24.3],[123,19.8],[98,15.4],[72,10.8],[45,6.2],[20,2.2],[9,2.1]].map(toWorld);
+ for(const d of [-1,1])b.push(...fcPlate(roundContour(ridge,.90),[],Math.min(y+d*2.18,y+d*3.65),Math.max(y+d*2.18,y+d*3.65),fcCast,.56));
+ fcAdd('fc-trip-arm-'+i,arm,b,'moving-front-arms',move,G,[whole]);
+ const mount=(geo,x,Y,z)=>fcTransform(geo.slice(),[x,Y,z],[0,s,0],[1,0,0],[0,0,s]);
+ for(let j=0;j<fcArmRolls.length;j++){
+  const [x,z]=fcArmRolls[j];
+  // Rear hub seats directly against the casting; screw and external
+  // washer enter the threaded bearing center from the opposite face.
+  fcAdd('fc-trip-bearing-'+i+'-'+j,'triparmbearing',mount(fcTripWheel,x,y+s*6.20,z),'moving-front-roller-bearings',[0,s*(13+j*2),0],G,[whole]);
+  fcAdd('fc-trip-screw-'+i+'-'+j,'triparmscrew',mount(fcTripBolt,x,y-s*2.78,z),'moving-front-roller-screws',[0,-s*(19+j*2),0],G,[whole]);
+  fcAdd('fc-trip-washer-'+i+'-'+j,'triparmlockwasher',mount(fcTripWasher,x,y-s*2.78,z),'moving-front-roller-washers',[0,-s*(10+j*1.5),0],G,[whole]);
+ }
 }
 // Clamp studs 070-006-116: a cross-milled concave transverse saddle
 // grips the pivot shaft, while the lower 1/4-20 thread takes a Keps nut.
@@ -4259,7 +4321,10 @@ const frontCarriageCatalog=[
  {id:'movingrunnersupport',code:'070-006-009',name:'Belt Runner Support Assembly'},
  {id:'movingrunnerset',code:'806-249-060',name:'Set Screw, Square Head Round Point 1/4-20 x 3/8'},
  {id:'movingbeltguard',code:'070-006-137',name:'Belt Guard'},
- {id:'movingguardscrew',code:'810-239-160',name:'Screw, Hex Socket Head #10-24 x 1'}
+ {id:'movingguardscrew',code:'810-239-160',name:'Screw, Hex Socket Head #10-24 x 1'},
+ {id:'triparmbearing',code:'000-026-251',name:'Roller Bearing, Threaded (field replacement)'},
+ {id:'triparmscrew',code:'813-540-082',name:'Screw, Truss Head #10-32 x 1/2'},
+ {id:'triparmlockwasher',code:'957-100-002',name:'Lockwasher, External Tooth #10'}
 ];
 
 
@@ -4337,8 +4402,8 @@ const distributorExtraParents=new Set(distributorExtraSpecs.flatMap(p=>p.groups|
 const distributorExtraModes=new Set([...distributorExtraById,...distributorExtraParents]);
 // Each group has a conservative independent removal phase. Modules
 // provide ordered waypoints for items that require a two-axis exit.
-const distributorExtraStageOrder=["external-drive-release", "external-drive-pins", "external-drive-clip", "external-drive-joint", "external-drive-balls", "external-drive-washers", "external-drive-spacers", "external-drive-dowel", "external-drive-body", "belt-pin", "belt-lacing", "belt-remove", "linear-spring", "tele-link", "tele-link-nut", "trip-release", "trip-withdraw", "trip-rod", "moving-carriage-slide", "moving-front-guard-nuts", "moving-front-guard-screws", "moving-front-guard", "moving-guides", "moving-runner-screws", "moving-runner", "moving-front-ball-nut", "moving-front-ball-stud", "moving-front-clamp-nuts", "moving-front-clamps", "moving-front-bumpers", "moving-front-arms", "moving-front-keys", "moving-front-pivot", "moving-front-sleeve", "moving-front-pulley", "moving-rear-hardware", "moving-rear-link", "moving-rear-rollers", "moving-rear-rocker", "moving-rear-spring", "moving-rear-collar", "moving-rear-shaft", "moving-rear-tube", "moving-rear-pulley", "moving-tube-pins", "moving-front-cast", "moving-tubes", "moving-rear", "drive-link-nut", "drive-link", "drive-retainers", "drive-follower-nut", "drive-follower", "drive-circlips", "drive-bearings", "drive-arm", "drive-clamp", "cam-nut", "cam-washer", "cam-gear", "tele-post-nut", "tele-post", "tele-follower-nuts", "tele-followers", "tele-retainer-nut", "tele-spacer-outer", "tele-arm", "tele-spacer-inner", "extra-hardware", "extra-strip"];
-const distributorExtraStageWeights={"external-drive-release": 1.2, "external-drive-pins": 0.65, "external-drive-clip": 0.65, "external-drive-joint": 0.65, "external-drive-balls": 0.65, "external-drive-washers": 0.65, "external-drive-spacers": 0.65, "external-drive-dowel": 0.65, "external-drive-body": 0.65, "belt-pin": 0.65, "belt-lacing": 0.65, "belt-remove": 1.2, "linear-spring": 0.65, "tele-link": 0.65, "trip-cable-unhook": 0.65, "trip-pivot-fasteners": 0.65, "trip-withdraw": 1.2, "trip-unit-release": 1.2, "trip-pivot-strip": 0.65, "trip-rod-fasteners": 0.65, "trip-rod-strip": 1.2, "moving-carriage-slide": 1.2, "moving-front-guard-nuts": 0.65, "moving-front-guard-screws": 0.65, "moving-front-guard": 0.65, "moving-guides": 1.2, "moving-runner-screws": 0.65, "moving-runner": 1.2, "moving-front-ball-nut": 0.65, "moving-front-ball-stud": 0.65, "moving-front-clamp-nuts": 0.65, "moving-front-clamps": 0.65, "moving-front-bumpers": 0.65, "moving-front-arms": 0.65, "moving-front-keys": 0.65, "moving-front-pivot": 0.65, "moving-front-sleeve": 0.65, "moving-front-pulley": 0.65, "moving-rear-hardware": 0.65, "moving-rear-link": 0.65, "moving-rear-rollers": 0.65, "moving-rear-rocker": 0.65, "moving-rear-spring": 0.65, "moving-rear-collar": 0.65, "moving-rear-shaft": 0.65, "moving-rear-tube": 0.65, "moving-rear-pulley": 0.65, "moving-tube-pins": 0.65, "moving-front-cast": 1.2, "moving-tubes": 1.2, "moving-rear": 1.2, "drive-link": 0.65, "drive-retainers": 0.65, "drive-follower": 0.65, "drive-circlips": 0.65, "drive-bearings": 0.65, "drive-arm": 1.2, "cam-retainers": 0.65, "cam-gear": 1.2, "tele-post": 0.65, "tele-followers": 0.65, "tele-retainers": 0.65, "tele-arm": 1.2, "extra-hardware": 0.65, "extra-strip": 0.65};
+const distributorExtraStageOrder=["external-drive-release", "external-drive-pins", "external-drive-clip", "external-drive-joint", "external-drive-balls", "external-drive-washers", "external-drive-spacers", "external-drive-dowel", "external-drive-body", "belt-pin", "belt-lacing", "belt-remove", "linear-spring", "tele-link", "tele-link-nut", "trip-release", "trip-withdraw", "trip-rod", "moving-carriage-slide", "moving-front-guard-nuts", "moving-front-guard-screws", "moving-front-guard", "moving-guides", "moving-runner-screws", "moving-runner", "moving-front-ball-nut", "moving-front-ball-stud", "moving-front-clamp-nuts", "moving-front-clamps", "moving-front-bumpers", "moving-front-arms", "moving-front-roller-screws", "moving-front-roller-washers", "moving-front-roller-bearings", "moving-front-keys", "moving-front-pivot", "moving-front-sleeve", "moving-front-pulley", "moving-rear-hardware", "moving-rear-link", "moving-rear-rollers", "moving-rear-rocker", "moving-rear-spring", "moving-rear-collar", "moving-rear-shaft", "moving-rear-tube", "moving-rear-pulley", "moving-tube-pins", "moving-front-cast", "moving-tubes", "moving-rear", "drive-link-nut", "drive-link", "drive-retainers", "drive-follower-nut", "drive-follower", "drive-circlips", "drive-bearings", "drive-arm", "drive-clamp", "cam-nut", "cam-washer", "cam-gear", "tele-post-nut", "tele-post", "tele-follower-nuts", "tele-followers", "tele-retainer-nut", "tele-spacer-outer", "tele-arm", "tele-spacer-inner", "extra-hardware", "extra-strip"];
+const distributorExtraStageWeights={"external-drive-release": 1.2, "external-drive-pins": 0.65, "external-drive-clip": 0.65, "external-drive-joint": 0.65, "external-drive-balls": 0.65, "external-drive-washers": 0.65, "external-drive-spacers": 0.65, "external-drive-dowel": 0.65, "external-drive-body": 0.65, "belt-pin": 0.65, "belt-lacing": 0.65, "belt-remove": 1.2, "linear-spring": 0.65, "tele-link": 0.65, "trip-cable-unhook": 0.65, "trip-pivot-fasteners": 0.65, "trip-withdraw": 1.2, "trip-unit-release": 1.2, "trip-pivot-strip": 0.65, "trip-rod-fasteners": 0.65, "trip-rod-strip": 1.2, "moving-carriage-slide": 1.2, "moving-front-guard-nuts": 0.65, "moving-front-guard-screws": 0.65, "moving-front-guard": 0.65, "moving-guides": 1.2, "moving-runner-screws": 0.65, "moving-runner": 1.2, "moving-front-ball-nut": 0.65, "moving-front-ball-stud": 0.65, "moving-front-clamp-nuts": 0.65, "moving-front-clamps": 0.65, "moving-front-bumpers": 0.65, "moving-front-arms": 0.65, "moving-front-roller-screws": 0.65, "moving-front-roller-washers": 0.65, "moving-front-roller-bearings": 0.8, "moving-front-keys": 0.65, "moving-front-pivot": 0.65, "moving-front-sleeve": 0.65, "moving-front-pulley": 0.65, "moving-rear-hardware": 0.65, "moving-rear-link": 0.65, "moving-rear-rollers": 0.65, "moving-rear-rocker": 0.65, "moving-rear-spring": 0.65, "moving-rear-collar": 0.65, "moving-rear-shaft": 0.65, "moving-rear-tube": 0.65, "moving-rear-pulley": 0.65, "moving-tube-pins": 0.65, "moving-front-cast": 1.2, "moving-tubes": 1.2, "moving-rear": 1.2, "drive-link": 0.65, "drive-retainers": 0.65, "drive-follower": 0.65, "drive-circlips": 0.65, "drive-bearings": 0.65, "drive-arm": 1.2, "cam-retainers": 0.65, "cam-gear": 1.2, "tele-post": 0.65, "tele-followers": 0.65, "tele-retainers": 0.65, "tele-arm": 1.2, "extra-hardware": 0.65, "extra-strip": 0.65};
 const distributorPostClutchStage=k=>/^(drive-|cam-|tele-)/.test(k)&&k!=='tele-link'&&k!=='tele-link-nut';
 function distributorMoves(s){const m=s.moves||[];return m.some(p=>p.stage===(s.stage||'extra-strip'))?m:[...m,s]}
 function distributorExtraMotion(s,q){
@@ -4444,7 +4509,7 @@ function mount(root,options={}){
  const validMode=m=>m==='selection'&&selectedSet.size?'selection':modelOptions.some(x=>x.id===m)?m:'assembly';
  let mode=validMode(options.selection),spread=0,zoom=1,activeView='iso',disposed=false,panMode=false;
  const tightPerspective=()=>mode==='tightener'||tightIds.includes(mode)||mode==='selection'&&[...selectedSet].every(id=>id==='tightener'||tightIds.includes(id));
- const castingPerspective=()=>{const link=mode==='tightlink',d=unit(mode==='rockerspringcollar'?[.45,.96,.65]:mode==='rockerweld'?[.65,.92,.22]:mode==='shaftrollpin'?[.7,.45,.9]:mode==='shaftring'?[.4,-.85,.5]:mode==='carriagepin'?[.45,-.55,.9]:link?[.17,.985,.85]:mode==='tightbracket'?[-.882,.472,1.35]:mode==='frontsupport'?[-.83,.56,.8]:mode==='funnel7'?[-.60,.56,1.0]:['rearrunner','runnerleft','runnerright','beltrunner','funnel10'].includes(mode)?[-.60,-.56,1.0]:mode==='tripbracket'?[-.38,-.86,.75]:mode==='castclosed'?[-.68,-.48,-1.10]:mode==='castopen'?[-.68,-.48,1.10]:['castthrust','castwasher','castringlarge','castringsmall'].includes(mode)?[-.70,-.68,1.0]:[-.70,-.68,tightPerspective()?.50:.23]);let r=unit(cross(mode==='rockerspringcollar'?[1,0,0]:[0,0,1],d)),u=unit(cross(d,r));if(mode==='rockerweld'){r=r.map(x=>-x);u=u.map(x=>-x)}if(link){const old=r;r=u.map(x=>-x);u=old}if(mode==='tightbracket'){const a=12*PI/180,R=r.map(x=>-x),U=u.map(x=>-x);r=R.map((x,i)=>x*Math.cos(a)+U[i]*Math.sin(a));u=U.map((x,i)=>x*Math.cos(a)-R[i]*Math.sin(a))}if(mode==='tightbracket'){
+ const castingPerspective=()=>{const link=mode==='tightlink',d=unit(mode==='fronttripleft'?[.28,-.92,.52]:mode==='fronttripright'?[-.28,.92,.52]:mode==='triparmbearing'?[.55,.92,.64]:mode==='rockerspringcollar'?[.45,.96,.65]:mode==='rockerweld'?[.65,.92,.22]:mode==='shaftrollpin'?[.7,.45,.9]:mode==='shaftring'?[.4,-.85,.5]:mode==='carriagepin'?[.45,-.55,.9]:link?[.17,.985,.85]:mode==='tightbracket'?[-.882,.472,1.35]:mode==='frontsupport'?[-.83,.56,.8]:mode==='funnel7'?[-.60,.56,1.0]:['rearrunner','runnerleft','runnerright','beltrunner','funnel10'].includes(mode)?[-.60,-.56,1.0]:mode==='tripbracket'?[-.38,-.86,.75]:mode==='castclosed'?[-.68,-.48,-1.10]:mode==='castopen'?[-.68,-.48,1.10]:['castthrust','castwasher','castringlarge','castringsmall'].includes(mode)?[-.70,-.68,1.0]:[-.70,-.68,tightPerspective()?.50:.23]);let r=unit(cross(mode==='rockerspringcollar'?[1,0,0]:[0,0,1],d)),u=unit(cross(d,r));if(mode==='rockerweld'||mode==='fronttripleft'){r=r.map(x=>-x);u=u.map(x=>-x)}if(link){const old=r;r=u.map(x=>-x);u=old}if(mode==='tightbracket'){const a=12*PI/180,R=r.map(x=>-x),U=u.map(x=>-x);r=R.map((x,i)=>x*Math.cos(a)+U[i]*Math.sin(a));u=U.map((x,i)=>x*Math.cos(a)-R[i]*Math.sin(a))}if(mode==='tightbracket'){
  const turn=q=>[q[0]*trackingC+q[2]*trackingS,q[1],-q[0]*trackingS+q[2]*trackingC];
  const R=turn(r),U=turn(u),D=turn(d);return [R[0],U[0],D[0],R[1],U[1],D[1],R[2],U[2],D[2]]
  }return [r[0],u[0],d[0],r[1],u[1],d[1],r[2],u[2],d[2]]};
