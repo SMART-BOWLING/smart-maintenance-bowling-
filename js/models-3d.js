@@ -2927,6 +2927,7 @@ const externalDriveCatalog=[
 for(const v of externalDriveExtra)v.geo=new Float32Array(v.geo);
 return {externalDriveExtra,externalDriveCatalog};
 })();
+const rearRockerBallCenter=[-273,36.6,92];
 const {rearCarriageExtra,rearCarriageCatalog}=(()=>{
 // Rear moving carriage, Fig. 6-8 (400-088-121). Actual bushing tube
 // length 7-7/64", remaining unlabelled dimensions fit the illustrated
@@ -3088,7 +3089,7 @@ function rcSocketDrills(B,C,side=false){
  rcRing(B,C,A,88.9,hi,3.46,0,rcSteel,.17);
  rcG('rc-shaft','rockershaft',B,'moving-rear-shaft',[0,190,0]);
 }
-const rcRollCenters=[[-294.29,52.5,85.58],[-297.71,52.5,66.62]],rcBall=[-265,26,85.5];
+const rcRollCenters=[[-294.29,52.5,85.58],[-297.71,52.5,66.62]],rcBall=rearRockerBallCenter;
 {
  // 070006661: OEM photo and section 6-8 show a stamped D-shaped
  // plate, broad central clearance for the special nut, two separate
@@ -3098,7 +3099,7 @@ const rcRollCenters=[[-294.29,52.5,85.58],[-297.71,52.5,66.62]],rcBall=[-265,26,
        rx=27.3,rz=28.2,chord=rcX+17.6,
        a=Math.acos((chord-cx)/rx),P=[];
  for(let k=0;k<=96;k++){const t=a+(TAU-2*a)*k/96;P.push([cx+rx*Math.cos(t),cz+rz*Math.sin(t)]);}
- const B=rcPlate(P,[[rcX,rcZ,8.8],[rcX+11.5,rcZ-18.7,3.15],[rcX+12.0,rcZ+24.0,1.65]],plateLo,plateHi,rcBlack,.45);
+ const B=rcPlate(P,[[rcX,rcZ,8.8],[rcX+11.5,rcZ-18.7,3.15],[rcX+12.0,rcZ+24.0,1.83]],plateLo,plateHi,rcBlack,.45);
  for(const [x,y,z] of rcRollCenters){
   const center=[x,plateHi,z],shoulderTop=y-3.75-plateHi;
   // Weld bead/collar, raised bearing shoulder, straight journal and
@@ -3142,15 +3143,30 @@ const rcRollCenters=[[-294.29,52.5,85.58],[-297.71,52.5,66.62]],rcBall=[-265,26,
  rcG('rc-specialnut','specialrockernut',rcAx(B,[rcX,0,rcZ]),'moving-rear-hardware',[0,-32,0]);
 }
 {
- const A=[-285,68],C=[-265,85.5],L=Math.hypot(C[0]-A[0],C[1]-A[1]),T=[(C[0]-A[0])/L,(C[1]-A[1])/L],V=[-T[1],T[0]],P=[],r=4.9,t=Math.asin(1.65/r),add=(u,v)=>P.push(A.map((x,i)=>x+u*T[i]+v*V[i]));
- // Two rounded eyes and the narrow stamped connecting strip, not an
- // extruded pill. The second eye follows the same outer contour.
- for(let j=0;j<=48;j++){const a=t+(TAU-2*t)*j/48;add(r*Math.cos(a),r*Math.sin(a))}
- for(let j=0;j<=48;j++){const a=Math.PI+t+(TAU-2*t)*j/48;add(L+r*Math.cos(a),r*Math.sin(a))}
- const B=rcPlate(P,[[...A,3.38],[...C,1.82]],30.2,32.2,rcBlack,.32);
+ // 070006029: original AMF & Bowl-Easy photographs and exploded
+ // view 6-8 show a slender, symmetric connecting bar with two equal
+ // full-size eyes, gently flared neck and rounded transitions.
+ // The first eye fits the special nut journal; the ball stud actually
+ // attaches to the separate small hole of the D-shaped rocker plate.
+ const A=[rcX,rcZ],T=unit([20,17.5]),V=[-T[1],T[0]],L=42.0,
+       C=[A[0]+L*T[0],A[1]+L*T[1]],
+       Reye=5.35,bore=3.56,neck=1.68,t=.60,P=[];
+ const add=(u,v)=>P.push([A[0]+u*T[0]+v*V[0],A[1]+u*T[1]+v*V[1]]);
+ const x=Reye*Math.cos(t),z=Reye*Math.sin(t);
+ const blend=(a,b,c,d)=>{for(let j=1;j<=12;j++){const q=j/12,k=1-q;add(k*k*k*a[0]+3*k*k*q*b[0]+3*k*q*q*c[0]+q*q*q*d[0],k*k*k*a[1]+3*k*k*q*b[1]+3*k*q*q*c[1]+q*q*q*d[1]);}};
+ for(let j=0;j<=72;j++){const q=t+(TAU-2*t)*j/72;add(Reye*Math.cos(q),Reye*Math.sin(q));}
+ blend([x,-z],[x+.7,-z+1.0],[6.6,-neck],[8.1,-neck]);
+ add(L-8.1,-neck);
+ blend([L-8.1,-neck],[L-6.6,-neck],[L-x-.7,-z+1.0],[L-x,-z]);
+ for(let j=1;j<=72;j++){const q=PI+t+(TAU-2*t)*j/72;add(L+Reye*Math.cos(q),Reye*Math.sin(q));}
+ blend([L-x,z],[L-x-.7,z-1.0],[L-6.6,neck],[L-8.1,neck]);
+ add(8.1,neck);
+ blend([8.1,neck],[6.6,neck],[x+.7,z-1.0],[x,z]);
+ P.pop(); // closed by rcPlate
+ const B=rcPlate(P,[[...A,bore],[...C,bore]],30.2,31.75,rcBlack,.20);
  rcG('rc-link','rockerlink',B,'moving-rear-link',[0,-46,0]);
  // 090004110 ball stud: machined spherical head, wrench shoulder,
- // #10-32 male threaded end mounted in upper link eye, protrudes outwards.
+ // #10-32 male threaded end enters the small rocker plate hole.
  const D=[],ballR=2.45,brass=[.60,.53,.34],edge=[.72,.65,.47],pitch=fastIn/32,tr=.190*fastIn/2,root=tr-.61*pitch;
  for(let j=0;j<36;j++){
   const a=-Math.PI/2+Math.PI*j/36,b=-Math.PI/2+Math.PI*(j+1)/36;
@@ -3163,8 +3179,8 @@ const rcRollCenters=[[-294.29,52.5,85.58],[-297.71,52.5,66.62]],rcBall=[-265,26,
  annulus(D,R-.3,1.9,2.8,edge,false);annulus(D,R-.3,tr,4.2,edge,true);
  fastMaleThread(D,4.2,4.2+.44*fastIn,root,tr,pitch,4.2,brass);
  rcG('rc-ball','rockerballstud',rcAx(D,rcBall),'moving-rear-hardware',[0,-38,0]);
- const nut=fastFlexNut(root,tr,pitch,4.2-(32.2-26));
- rcG('rc-flexnut','flexnut1032',rcAx(nut,[-265,32.2,85.5]),'moving-rear-hardware',[0,36,0]);
+ const nut=fastFlexNut(root,tr,pitch,4.2-(43.25-rcBall[1]));
+ rcG('rc-flexnut','flexnut1032',rcAx(nut,[rcBall[0],43.25,rcBall[2]]),'moving-rear-hardware',[0,36,0]);
 }
 {
  const B=[],C=[rcX,0,rcZ],r=6.1;
@@ -3439,7 +3455,7 @@ const tripRodGeometry=(()=>{
  // photo shows slender bare wire and two crimped adjustable ends, not
  // a thick black Bowden sheath. The two sockets register to the ball
  // studs of the front trip arm and rear D-shaped rocker arm respectively.
- const f=[-680,48.4,145.5],r=[-265,26,85.5],cable=[],toR=norm(f,r),toF=toR.map(x=>-x);
+ const f=[-680,48.4,145.5],r=rearRockerBallCenter.slice(),cable=[],toR=norm(f,r),toF=toR.map(x=>-x);
  // Each socket has an actual blind cup on the ball stud, with opening
  // toward +Y. Terminal shaft projects along the local cable direction.
  function connector(ball,dir,ballR){
