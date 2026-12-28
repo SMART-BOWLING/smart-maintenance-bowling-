@@ -3191,17 +3191,45 @@ const rcRollCenters=rearRockerRollCenters,rcBall=rearRockerBallCenter;
  rcG('rc-flexnut','flexnut1032',rcAx(nut,[rcBall[0],43.25,rcBall[2]]),'moving-rear-hardware',[0,36,0]);
 }
 {
- const B=[],C=[rcX,0,rcZ],r=6.1;
- rcRing(B,C,[0,1,0],170.0,178.9,r,3.55,rcBlack,.25);
- // Spring-collar crown has four opposed narrow slots to seat tang.
- for(let j=0;j<4;j++){
-  const a=j*TAU/4+.10,b=(j+1)*TAU/4-.10,D=[];
-  cylinder(D,r,r,178.9,185.4,rcBlack,false,a,b);
-  cylinder(D,3.55,3.55,178.9,185.4,rcBlack,true,a,b);
-  annulus(D,r,3.55,185.4,rcBlack,true,a,b);
-  for(const t of [a,b])quad(D,pos(3.55,t,178.9),pos(r,t,178.9),pos(r,t,185.4),pos(3.55,t,185.4),rcBlack);
-  rcAppend(B,rcAx(D,C));
+ // 070006019 spring collar: user supplied original nylon sleeve
+ // photograph shows exactly two diametrically opposed shallow, straight
+ // slots on one end, smooth uninterrupted cylinder and continuous bore.
+ const B=[],C=[rcX,0,rcZ],ro=6.1,ri=3.55,
+       lo=167.1,base=180.8,hi=185.4,w=1.10,col=[.89,.87,.73],D=[];
+ const ao=Math.asin(w/ro),ai=Math.asin(w/ri),N=96;
+ // Full-length body up to the slot floors; no annular seam or fake cap.
+ cylinder(D,ro-.28,ro,lo,lo+.28,col);
+ cylinder(D,ro,ro,lo+.28,base,col);
+ cylinder(D,ri+.20,ri,lo,lo+.20,col,true);
+ cylinder(D,ri,ri,lo+.20,base,col,true);
+ annulus(D,ro-.28,ri+.20,lo,col,false);
+ // Two semicircular crown sectors. Different inner/outer arc angles
+ // produce genuinely parallel slot walls instead of radial wedges.
+ for(const h of [0,PI]){
+  const oa=h+ao,ob=h+PI-ao,ia=h+ai,ib=h+PI-ai;
+  cylinder(D,ro,ro,base,hi,col,false,oa,ob);
+  cylinder(D,ri,ri,base,hi,col,true,ia,ib);
+  for(let j=0;j<N;j++){
+   const u=j/N,v=(j+1)/N;
+   quad(D,pos(ri,ia+(ib-ia)*u,hi),pos(ro,oa+(ob-oa)*u,hi),
+      pos(ro,oa+(ob-oa)*v,hi),pos(ri,ia+(ib-ia)*v,hi),col,[0,1,0]);
+  }
  }
+ // Two floors with cylindrical boundary arcs, and four parallel side
+ // walls. A spring tang passes through the -X slot as illustrated.
+ for(const h of [0,PI]){
+  const xo=Math.cos(h)*Math.sqrt(ro*ro-w*w),xi=Math.cos(h)*Math.sqrt(ri*ri-w*w);
+  for(const sign of [-1,1]){
+   const z=sign*w,n=[0,0,-sign];
+   quad(D,[xi,base,z],[xo,base,z],[xo,hi,z],[xi,hi,z],col,n);
+  }
+  for(let j=0;j<32;j++){
+   const z0=-w+2*w*j/32,z1=-w+2*w*(j+1)/32,k=Math.cos(h);
+   const X=(r,z)=>k*Math.sqrt(r*r-z*z);
+   quad(D,[X(ri,z0),base,z0],[X(ro,z0),base,z0],[X(ro,z1),base,z1],[X(ri,z1),base,z1],col,[0,1,0]);
+  }
+ }
+ rcAppend(B,rcAx(D,C));
  rcG('rc-collar','rockerspringcollar',B,'moving-rear-collar',[0,66,0]);
  const P=[],turns=10,startY=171.5,endY=190.0,cr=7.4;
  P.push([rcX-10.1,157.9,rcZ-4.8],[rcX-10.1,161.5,rcZ-5.4],[rcX-8.7,startY-1.9,rcZ-4.8],[rcX-cr,startY,rcZ]);
@@ -4416,7 +4444,7 @@ function mount(root,options={}){
  const validMode=m=>m==='selection'&&selectedSet.size?'selection':modelOptions.some(x=>x.id===m)?m:'assembly';
  let mode=validMode(options.selection),spread=0,zoom=1,activeView='iso',disposed=false,panMode=false;
  const tightPerspective=()=>mode==='tightener'||tightIds.includes(mode)||mode==='selection'&&[...selectedSet].every(id=>id==='tightener'||tightIds.includes(id));
- const castingPerspective=()=>{const link=mode==='tightlink',d=unit(mode==='rockerweld'?[.65,.92,.22]:mode==='shaftrollpin'?[.7,.45,.9]:mode==='shaftring'?[.4,-.85,.5]:mode==='carriagepin'?[.45,-.55,.9]:link?[.17,.985,.85]:mode==='tightbracket'?[-.882,.472,1.35]:mode==='frontsupport'?[-.83,.56,.8]:mode==='funnel7'?[-.60,.56,1.0]:['rearrunner','runnerleft','runnerright','beltrunner','funnel10'].includes(mode)?[-.60,-.56,1.0]:mode==='tripbracket'?[-.38,-.86,.75]:mode==='castclosed'?[-.68,-.48,-1.10]:mode==='castopen'?[-.68,-.48,1.10]:['castthrust','castwasher','castringlarge','castringsmall'].includes(mode)?[-.70,-.68,1.0]:[-.70,-.68,tightPerspective()?.50:.23]);let r=unit(cross([0,0,1],d)),u=unit(cross(d,r));if(mode==='rockerweld'){r=r.map(x=>-x);u=u.map(x=>-x)}if(link){const old=r;r=u.map(x=>-x);u=old}if(mode==='tightbracket'){const a=12*PI/180,R=r.map(x=>-x),U=u.map(x=>-x);r=R.map((x,i)=>x*Math.cos(a)+U[i]*Math.sin(a));u=U.map((x,i)=>x*Math.cos(a)-R[i]*Math.sin(a))}if(mode==='tightbracket'){
+ const castingPerspective=()=>{const link=mode==='tightlink',d=unit(mode==='rockerspringcollar'?[.45,.96,.65]:mode==='rockerweld'?[.65,.92,.22]:mode==='shaftrollpin'?[.7,.45,.9]:mode==='shaftring'?[.4,-.85,.5]:mode==='carriagepin'?[.45,-.55,.9]:link?[.17,.985,.85]:mode==='tightbracket'?[-.882,.472,1.35]:mode==='frontsupport'?[-.83,.56,.8]:mode==='funnel7'?[-.60,.56,1.0]:['rearrunner','runnerleft','runnerright','beltrunner','funnel10'].includes(mode)?[-.60,-.56,1.0]:mode==='tripbracket'?[-.38,-.86,.75]:mode==='castclosed'?[-.68,-.48,-1.10]:mode==='castopen'?[-.68,-.48,1.10]:['castthrust','castwasher','castringlarge','castringsmall'].includes(mode)?[-.70,-.68,1.0]:[-.70,-.68,tightPerspective()?.50:.23]);let r=unit(cross(mode==='rockerspringcollar'?[1,0,0]:[0,0,1],d)),u=unit(cross(d,r));if(mode==='rockerweld'){r=r.map(x=>-x);u=u.map(x=>-x)}if(link){const old=r;r=u.map(x=>-x);u=old}if(mode==='tightbracket'){const a=12*PI/180,R=r.map(x=>-x),U=u.map(x=>-x);r=R.map((x,i)=>x*Math.cos(a)+U[i]*Math.sin(a));u=U.map((x,i)=>x*Math.cos(a)-R[i]*Math.sin(a))}if(mode==='tightbracket'){
  const turn=q=>[q[0]*trackingC+q[2]*trackingS,q[1],-q[0]*trackingS+q[2]*trackingC];
  const R=turn(r),U=turn(u),D=turn(d);return [R[0],U[0],D[0],R[1],U[1],D[1],R[2],U[2],D[2]]
  }return [r[0],u[0],d[0],r[1],u[1],d[1],r[2],u[2],d[2]]};
