@@ -2927,8 +2927,9 @@ const externalDriveCatalog=[
 for(const v of externalDriveExtra)v.geo=new Float32Array(v.geo);
 return {externalDriveExtra,externalDriveCatalog};
 })();
-const rearRockerBallCenter=[-273,36.6,92];
-const rearRockerRollCenters=[[-294.29,48.5,85.58],[-297.71,52.5,66.62]];
+const rearRockerBallCenter=[-273.5,36.6,49.3];
+// Seen from the pin side, with the straight chord at the right, -Z is UP.
+const rearRockerRollCenters=[[-294.29,52.5,85.58],[-297.71,48.5,66.62]];
 const {rearCarriageExtra,rearCarriageCatalog}=(()=>{
 // Rear moving carriage, Fig. 6-8 (400-088-121). Actual bushing tube
 // length 7-7/64", remaining unlabelled dimensions fit the illustrated
@@ -3100,9 +3101,9 @@ const rcRollCenters=rearRockerRollCenters,rcBall=rearRockerBallCenter;
        rx=27.3,rz=28.2,chord=rcX+17.6,
        a=Math.acos((chord-cx)/rx),P=[];
  for(let k=0;k<=96;k++){const t=a+(TAU-2*a)*k/96;P.push([cx+rx*Math.cos(t),cz+rz*Math.sin(t)]);}
- const B=rcPlate(P,[[rcX,rcZ,8.8],[rcX+11.5,rcZ-18.7,3.15],[rcX+12.0,rcZ+24.0,1.83]],plateLo,plateHi,rcBlack,.45);
+ const B=rcPlate(P,[[rcX,rcZ,8.8],[rcX+11.5,rcZ-18.7,1.83],[rcX+12.0,rcZ+24.0,3.15]],plateLo,plateHi,rcBlack,.45);
  for(const [x,y,z] of rcRollCenters){
-  const center=[x,plateHi,z],shoulderTop=y-3.75-plateHi,upper=z>rcZ+8;
+  const center=[x,plateHi,z],shoulderTop=y-3.75-plateHi,upper=z<rcZ+8;
   // OEM drawing detail: upper pin is shorter, with only a small
   // collar; lower pin projects farther and has a broad, long step.
   // Both have the same journal diameter and an actual circlip groove.
@@ -4415,7 +4416,7 @@ function mount(root,options={}){
  const validMode=m=>m==='selection'&&selectedSet.size?'selection':modelOptions.some(x=>x.id===m)?m:'assembly';
  let mode=validMode(options.selection),spread=0,zoom=1,activeView='iso',disposed=false,panMode=false;
  const tightPerspective=()=>mode==='tightener'||tightIds.includes(mode)||mode==='selection'&&[...selectedSet].every(id=>id==='tightener'||tightIds.includes(id));
- const castingPerspective=()=>{const link=mode==='tightlink',d=unit(mode==='rockerweld'?[-.67,.85,.30]:mode==='shaftrollpin'?[.7,.45,.9]:mode==='shaftring'?[.4,-.85,.5]:mode==='carriagepin'?[.45,-.55,.9]:link?[.17,.985,.85]:mode==='tightbracket'?[-.882,.472,1.35]:mode==='frontsupport'?[-.83,.56,.8]:mode==='funnel7'?[-.60,.56,1.0]:['rearrunner','runnerleft','runnerright','beltrunner','funnel10'].includes(mode)?[-.60,-.56,1.0]:mode==='tripbracket'?[-.38,-.86,.75]:mode==='castclosed'?[-.68,-.48,-1.10]:mode==='castopen'?[-.68,-.48,1.10]:['castthrust','castwasher','castringlarge','castringsmall'].includes(mode)?[-.70,-.68,1.0]:[-.70,-.68,tightPerspective()?.50:.23]);let r=unit(cross([0,0,1],d)),u=unit(cross(d,r));if(link){const old=r;r=u.map(x=>-x);u=old}if(mode==='tightbracket'){const a=12*PI/180,R=r.map(x=>-x),U=u.map(x=>-x);r=R.map((x,i)=>x*Math.cos(a)+U[i]*Math.sin(a));u=U.map((x,i)=>x*Math.cos(a)-R[i]*Math.sin(a))}if(mode==='tightbracket'){
+ const castingPerspective=()=>{const link=mode==='tightlink',d=unit(mode==='rockerweld'?[.65,.92,.22]:mode==='shaftrollpin'?[.7,.45,.9]:mode==='shaftring'?[.4,-.85,.5]:mode==='carriagepin'?[.45,-.55,.9]:link?[.17,.985,.85]:mode==='tightbracket'?[-.882,.472,1.35]:mode==='frontsupport'?[-.83,.56,.8]:mode==='funnel7'?[-.60,.56,1.0]:['rearrunner','runnerleft','runnerright','beltrunner','funnel10'].includes(mode)?[-.60,-.56,1.0]:mode==='tripbracket'?[-.38,-.86,.75]:mode==='castclosed'?[-.68,-.48,-1.10]:mode==='castopen'?[-.68,-.48,1.10]:['castthrust','castwasher','castringlarge','castringsmall'].includes(mode)?[-.70,-.68,1.0]:[-.70,-.68,tightPerspective()?.50:.23]);let r=unit(cross([0,0,1],d)),u=unit(cross(d,r));if(mode==='rockerweld'){r=r.map(x=>-x);u=u.map(x=>-x)}if(link){const old=r;r=u.map(x=>-x);u=old}if(mode==='tightbracket'){const a=12*PI/180,R=r.map(x=>-x),U=u.map(x=>-x);r=R.map((x,i)=>x*Math.cos(a)+U[i]*Math.sin(a));u=U.map((x,i)=>x*Math.cos(a)-R[i]*Math.sin(a))}if(mode==='tightbracket'){
  const turn=q=>[q[0]*trackingC+q[2]*trackingS,q[1],-q[0]*trackingS+q[2]*trackingC];
  const R=turn(r),U=turn(u),D=turn(d);return [R[0],U[0],D[0],R[1],U[1],D[1],R[2],U[2],D[2]]
  }return [r[0],u[0],d[0],r[1],u[1],d[1],r[2],u[2],d[2]]};
