@@ -1720,6 +1720,18 @@ function runKeps(origin){
  }
  return B;
 }
+// 070006116: machined side relief on a round pin, not a notch in its end.
+function clampStudMesh(col=fastSteel){
+ const B=[],r=runThreadMajor,L=18.542,lo=-6.5,join=3.5,hi=lo+L,
+  chord=y=>{const q=(y-(lo+4.8))/4.7;return r-1.12*Math.sqrt(Math.max(0,1-q*q))},
+  outer=(y,a)=>Math.min(r,chord(y)/Math.max(.00001,Math.cos(a)));
+ const profile=(y,a)=>Math.min(outer(y,a),r-.18+Math.max(0,y-lo)*1.8);
+ ringSurface(B,lo,join,profile,col,60,96);
+ radialFace(B,lo,()=>0,a=>profile(lo,a),fastMach,96,false);
+ fastMaleThread(B,join,hi,runThreadRoot,r,runThreadPitch,join,col);
+ annulus(B,runThreadRoot,0,hi,fastMach,true);
+ return B;
+}
 function runStover(origin){
  return hexNutMesh({bottom:0,height:.219*fastIn,acrossFlats:7/16*fastIn,
   pitch:runThreadPitch,minorRadius:runThreadRoot+.075,majorRadius:runThreadMajor+.075,
@@ -1730,10 +1742,12 @@ function runAxis(b,x,y,z,dir=1){return fastMap(b,p=>[x+dir*p[0],y+dir*p[1],z+p[2
 // narrow waisted stem and rounded retaining shoulder. Rubber black.
 // local y=0 is the seating underside and the barbed stem extends +y.
 function runBumper(){
- const B=[],rub=[.18,.185,.19],r=3.18,neck=2.36,cap=4.8,H=1.45;
+ const B=[],rub=[.18,.185,.19],r=2.36,cap=4.8,H=1.45;
+ // OEM narrow retaining stem above the broad, thin molded head.
  const P=[[0,-H],[cap-.42,-H],[cap-.12,-H+.18],[cap,-H+.45],
-   [cap,-.24],[cap-.24,0],[r,0],[r,1.65],[r+.26,3.3],[r+.16,4.9],
-   [neck+.12,7.0],[neck,9.3],[neck-.2,9.5],[0,9.5]];
+   [cap,-.24],[cap-.24,0],[r+.20,0],[r,.55],[r,4.9],
+   [r+.58,5.25],[r+.63,5.65],[r+.35,6.25],
+   [r-.12,8.8],[r-.35,9.3],[r-.62,9.5],[0,9.5]];
  for(let j=0;j<P.length-1;j++){const [R,y]=P[j],[S,Y]=P[j+1];
   if(Math.abs(y-Y)<1e-8)annulus(B,Math.max(R,S),Math.min(R,S),y,rub,j>5);
   else cylinder(B,R,S,y,Y,rub)}
@@ -3065,14 +3079,8 @@ function rcSocketDrills(B,C,side=false){
 // OEM 070006116 machined clamp stud: half-flat at the lower nose and
 // threaded upper stem. Front casting uses the same article.
 {
- const B=[],C=[rcX+8,145.35,rcZ],axis=[0,0,-1],r=2.35;
- // OEM stud has a true milled sloping crescent flat on the shank.
- const D=[],rad=(y,a)=>Math.min(r,(.85+1.50*Math.min(1,Math.max(0,(y+3.2)/6.5)))/Math.max(.0001,Math.cos(a)));
- ringSurface(D,-4.6,4.5,rad,rcSteel,24,96);
- radialFace(D,-4.6,()=>0,a=>rad(-4.6,a),rcSteel,96,false);
- rcAppend(B,rcAx(D,C,axis));
- const thread=[];fastMaleThread(thread,4.5,11.2,runThreadRoot,runThreadMajor,runThreadPitch,4.5,rcSteel); // adapted below if helper signature differs
- rcAppend(B,rcAx(thread,C,axis));
+ const C=[rcX+8,145.35,rcZ],axis=[0,0,-1];
+ const B=rcAx(fastMap(clampStudMesh(rcSteel),p=>[-p[0],p[1],-p[2]],n=>[-n[0],n[1],-n[2]]),C,axis);
  rcG('rc-clamp','clampstud',B,'moving-rear-hardware',[0,0,38],true);
  rcG('rc-keps','funnelkeps',rcAx(runKeps(0),[C[0],C[1],C[2]-5.8],axis),'moving-rear-hardware',[0,0,-51],true);
  rcG('rc-bumper','tripbumper',rcAx(runBumper(),[rcX+7,156.2,rcZ-9],[-1,0,0]),'moving-rear-hardware',[32,0,0],true);
@@ -3970,35 +3978,45 @@ for(let i=0;i<2;i++){
   fcAdd('fc-tube-pin-'+i+'-'+j,'shaftrollpin',pin,'moving-tube-pins',fcV.map(v=>v*(j===0?35:31)),fcGroup);
  }
 }
-// The cast bridge lies behind the front pulley; the two longitudinal
-// sockets have the same drill centers as the installed hardened tubes.
-// A transverse pivot tube passes through separate coaxial end lugs.
+// 070006055 cast bridge: OEM photo and fig 6-7 show asymmetric
+// reinforced end cheeks, two thin outward ears and two integral
+// mounting eyes along a narrow raised web. Keep all existing bore axes.
 {
- const b=[];
+ const b=[],z=fcTubeZ(-675);
+ const flat=(P,H,z,Z,bev=.38)=>fcTransform(fcShape(P,H,z,Z,fcCast,bev),[0,0,0],[0,0,1],[1,0,0],[0,1,0]);
  for(let i=0;i<2;i++){
-  const y=fcYY[i],z=fcTubeZ(-675),s=i?1:-1;
+  const y=fcYY[i],d=i?1:-1;
   b.push(...fcTransform(fcDrilled(6.65,fcTubeR+.08,18/fcCos,[0],fcPinR+.095,fcCast,fcMach),[-675,y,z],fcT,fcV,[0,1,0]));
-  // Pivot tube bearing lugs exterior to the belt width. The back web
-  // bridges the two socket housings without obstructing either bore.
   b.push(...fcRingY(fcX,y,fcZ,8.8,5.92,10.2,fcCast,fcMach,.60));
-  // Offset rib connects the two cast lobes on the outboard face only.
-  const a=y+s*4.9,d=y+s*7.7;
-  b.push(...fcShape([[-680,z+5],[-675,z+6.5],[-666,z+4],[-666,z+13],[-677,z+14],[-684,z+7]],[],Math.min(a,d),Math.max(a,d),fcCast,.32));
-  // Flat top eye and underside rubber-buffer mounting bosses.
-  for(const [x,Y] of [[-667,y+s*4.5],[-675,y-s*8.3]])
-   b.push(...fcRingZ(x,Y,z+9,4.9,2.35,5.0,fcCast,fcMach,.35));
+  // Tapered outer cheek joins the two separate tubular seats without blocking either bore.
+  b.push(...fcShape([[-682,z+5],[-676,z+6.5],[-667,z+4],[-663,z+11],[-665,z+14],[-675,z+15],[-684,z+9]],[],
+    Math.min(y+d*5.05,y+d*8.4),Math.max(y+d*5.05,y+d*8.4),fcCast,.65));
+  const Y=y-d*8.3,ey=-675;
+  // Integrated horizontal bumper eye. The drilled open bore continues
+  // through the entire flat ear, with a light rounded lip.
+  const earP=[[-681,y-d*3.2],[-679,Y-d*4.0],[-675,Y-d*5.0],[-670,Y-d*3.5],[-669,Y+d*3],[-668,y-d*2.2]];
+  b.push(...flat(earP,[[ey,Y,2.44]],z+6.5,z+10.35,.34));
+  b.push(...fcRingZ(ey,Y,z+10.85,3.9,2.44,1.0,fcCast,fcMach,.24));
+  // The side with the clamp has a real raised drilled collar; opposite
+  // end has a lighter web ear, as in the casting photographs.
+  const cx=fcX+4.8, cy=y, cz=fcZ-2.9;
+  if(i){
+   b.push(...fcRingZ(cx,cy,cz,4.45,runThreadMajor+.12,6.5,fcCast,fcMach,.42));
+   b.push(...flat([[cx+3.1,cy-3.4],[-665,cy-4],[-664,cy+4],[cx+3.1,cy+3.4]],[],cz-2.8,cz+2.8,.40));
+  } else {
+   b.push(...flat([[-673,y-9.2],[-667,y-9.6],[-663,y-6],[-662,y-1],[-667,y+2],[-671,y-2]],
+     [[-667,y-4.5,2.35]],z+8.3,z+12.15,.45));
+  }
  }
- // Shallow ribbed cross member, beam behind the cylindrical pulley.
- const beamY=(fcYY[0]+fcYY[1])/2,beamL=fcYY[1]-fcYY[0]-5;
- const beamH=[76,95,112,131.4].map(y=>[-666,y,1.88]);
- const beamP=(a,b)=>[[a,beamY-beamL/2],[b,beamY-beamL/2],[b,beamY+beamL/2],[a,beamY+beamL/2]];
- const beamLayer=(a,c,z,Z)=>fcTransform(fcShape(beamP(a,c),beamH,z,Z,fcCast,.22),[0,0,0],[0,0,1],[1,0,0],[0,1,0]);
- b.push(...beamLayer(-668.5,-663,117,133));
- b.push(...beamLayer(-671,-662,117.5,120.0));
- b.push(...beamLayer(-671,-662,130.5,133));
- for(const y of [76,95,112,131.4]){
-  b.push(...fcRingZ(-666,y,133.5,4.3,1.88,3.0,fcCast,fcMach,.32));
- }
+ // Channel-shaped cast crossbar, two integral upper mounting bosses;
+ // its end blocks blend into the curved cheeks.
+ const lo=fcYY[0]-2.5,hi=fcYY[1]+2.5;
+ const Q=[[-671,lo+3],[-668,lo],[-662,lo+1],[-661,lo+6],[-663,hi-5],[-666,hi],[-670,hi-2]];
+ const H=[[-666,95,1.88],[-666,112,1.88]];
+ b.push(...flat(Q,H,130.15,133,.35));
+ b.push(...flat([[-668.5,lo+3],[-664.3,lo+3],[-664.3,hi-3],[-668.5,hi-3]],H,119.5,130.2,.18));
+ b.push(...flat([[-671,lo+3],[-662,lo+3],[-662,hi-3],[-671,hi-3]],H,117.5,119.7,.38));
+ for(const y of [95,112])b.push(...fcRingZ(-666,y,133.65,3.45,1.88,1.7,fcCast,fcMach,.26));
  fcAdd('fc-casting','frontcarriagecasting',b,'moving-front-cast',[-38,0,6.84]);
 }
 // 070-006-021 black steel hollow sleeve; bronze inserts and the
@@ -4010,8 +4028,10 @@ const fcSleeveLo=57,fcSleeveHi=150.4,fcShaftR=3.52;
  for(const y of [fcSleeveLo+2.65,fcSleeveHi-2.65])b.push(...fcRingY(fcX,y,fcZ,ri,fcShaftR+.07,5.3,fcBronze,fcBronze,.17));
  fcAdd('fc-transverse-sleeve','frontcarriagesleeve',b,'moving-front-sleeve',[0,155,0]);
 }
-const fcKeyHalf=.09375*fastIn/2,fcKeyRad=.50*fastIn/2,fcKeyOuter=fcShaftR+.8,
- fcKeyCentre=fcKeyOuter+fcKeyRad-.215*fastIn,fcKeyCY=[52.55,154.85];
+const fcKeyHalf=.09375*fastIn/2,fcKeyRad=.50*fastIn/2,
+ fcKeySeat=Math.sqrt(fcShaftR**2-fcKeyHalf**2),fcKeyOuter=fcKeySeat+.042*fastIn,
+ fcKeyCentre=fcKeyOuter+fcKeyRad-.194*fastIn,fcKeyLength=.531*fastIn,
+ fcKeyCY=[52.55,154.85];
 function fcKeyHole(x,z,R){
  const a=Math.asin(fcKeyHalf/R),P=[[x+Math.sqrt(R*R-fcKeyHalf*fcKeyHalf),z+fcKeyHalf]];
  for(let j=1;j<=64;j++){const t=a+(TAU-2*a)*j/64;P.push([x+R*Math.cos(t),z+R*Math.sin(t)])}
@@ -4041,9 +4061,12 @@ function fcKeyHole(x,z,R){
  annulus(b,R-.25,0,lo,fcMach,false);annulus(b,R-.25,0,hi,fcMach,true);
  fcAdd('fc-pivot-shaft','frontpivotshaft',fcTransform(b,[fcX,0,fcZ],[0,1,0],[1,0,0],[0,0,1]),'moving-front-pivot',[0,-152,0]);
  for(let i=0;i<2;i++){
-  const y=fcKeyCY[i],lim=Math.acos((fcKeyCentre-fcKeyOuter)/fcKeyRad),P=[];
-  for(let j=0;j<=36;j++){const t=-lim+2*lim*j/36;P.push([fcX+fcKeyCentre-fcKeyRad*Math.cos(t),y+fcKeyRad*Math.sin(t)])}
-  const k=fcPlate(P,[],-fcKeyHalf,fcKeyHalf,fcDark,.10);
+  const y=fcKeyCY[i],lim=Math.acos((fcKeyCentre-fcKeySeat)/fcKeyRad),P=[];
+  for(let j=0;j<=48;j++){const t=-lim+2*lim*j/48;P.push([fcX+fcKeyCentre-fcKeyRad*Math.cos(t),y+fcKeyRad*Math.sin(t)])}
+  // Hi-Pro: two anti-rock feet outside the curved cutter seat.
+  P.push([fcX+fcKeySeat,y+fcKeyLength/2],[fcX+fcKeyOuter,y+fcKeyLength/2-.15],
+    [fcX+fcKeyOuter,y-fcKeyLength/2+.15],[fcX+fcKeySeat,y-fcKeyLength/2]);
+  const k=fcPlate(P,[],-fcKeyHalf,fcKeyHalf,fcDark,.065);
   fcAdd('fc-pivot-key-'+i,'frontpivotkey',fcTransform(k,[0,0,fcZ],[0,0,1],[1,0,0],[0,1,0]),'moving-front-keys',[17,0,0]);
  }
 }
@@ -4144,32 +4167,13 @@ for(let i=0;i<2;i++){
   fcAdd('fc-trip-washer-'+i+'-'+j,'triparmlockwasher',mount(fcTripWasher,x,y-s*2.78,z),'moving-front-roller-washers',[0,-s*(10+j*1.5),0],G,[whole]);
  }
 }
-// Clamp studs 070-006-116: a cross-milled concave transverse saddle
-// grips the pivot shaft, while the lower 1/4-20 thread takes a Keps nut.
-function fcClampStud(){
- const b=[],r=runThreadMajor,R=fcShaftR+.1,L=11.5,h=4.8,
-  cut=a=>{const x=r*Math.cos(a);return Math.sqrt(R*R-x*x)-R};
- ringSurface(b,-h,0,(y,a)=>r,fcDark,2,96);
- // Saddle at the unthreaded end: concave half-cylinder rather than flat.
- for(let j=0;j<96;j++){
-  const a=j*TAU/96,c=(j+1)*TAU/96;
-  quad(b,pos(r,a,0),pos(r,c,0),pos(r,c,h+cut(c)),pos(r,a,h+cut(a)),fcDark);
- }
- const N=50;
- for(let i=0;i<N;i++){
-  const x=-r+2*r*i/N,X=-r+2*r*(i+1)/N,zz=Math.sqrt(Math.max(0,r*r-x*x)),ZZ=Math.sqrt(Math.max(0,r*r-X*X)),
-   y=h+Math.sqrt(R*R-x*x)-R,Y=h+Math.sqrt(R*R-X*X)-R;
-  quad(b,[x,y,-zz],[X,Y,-ZZ],[X,Y,ZZ],[x,y,zz],fcMach);
- }
- fastMaleThread(b,-L,-h,runThreadRoot,r,runThreadPitch,-h,fcDark);
- annulus(b,runThreadRoot,0,-L,fcMach,false);
- return b;
-}
+// Same OEM clamp stud as on the rear casting. The relief faces the
+// transverse pivot shaft; the threaded end points toward the Keps nut.
 // One clamp stud on the RH/LH arms and one on the cast support lug
 // as visible in OEM drawing; the two arm keys still drive the shaft.
 for(const [j,y] of [[0,53],[1,154.4],[2,145.35]]){
  const x=fcX+4.8,z=fcZ-2.9;
- const b=fcTransform(fcClampStud(),[x,y,z],[0,0,1],[1,0,0],[0,-1,0]);
+ const b=fcTransform(clampStudMesh(fcDark),[x,y,z],[0,0,-1],[-1,0,0],[0,-1,0]);
  fcAdd('fc-clamp-'+j,'clampstud',b,'moving-front-clamps',[0,0,33]);
  const nut=fcTransform(runKeps(-4.8+6.5),[x,y,z-6.5],[0,0,-1],[1,0,0],[0,1,0]);
  fcAdd('fc-clamp-nut-'+j,'funnelkeps',nut,'moving-front-clamp-nuts',[0,0,-28]);
@@ -4189,10 +4193,14 @@ for(const [i,y] of fcYY.entries()){
   if(c>PI/2-.55)break;
   cylinder(b,ballR*Math.cos(a),ballR*Math.cos(c),ballR*Math.sin(a),ballR*Math.sin(c),brass);
  }
- cylinder(b,1.46,1.25,1.74,2.3,brass);cylinder(b,1.25,1.9,2.3,3.0,brass);
+ const neckStart=ballR*Math.sin(PI/2-9*PI/48);
+ const neckR=ballR*Math.cos(PI/2-9*PI/48);
+ cylinder(b,neckR,1.08,neckStart,2.45,brass);
+ cylinder(b,1.08,1.12,2.45,2.88,brass);
+ cylinder(b,1.12,1.9,2.88,3.35,brass);
  const hexR=.3125*fastIn/Math.sqrt(3);
- ringSurface(b,3.0,5.1,(y,a)=>Math.min(polyR(a,hexR,6),hexR-.30+Math.min(y-3,5.1-y)*1.9),brass,10,96);
- annulus(b,hexR-.30,1.9,3.0,edge,false);annulus(b,hexR-.30,r,5.1,edge,true);
+ ringSurface(b,3.35,5.1,(y,a)=>Math.min(polyR(a,hexR,6),hexR-.30+Math.min(y-3.35,5.1-y)*1.9),brass,10,96);
+ annulus(b,hexR-.30,1.9,3.35,edge,false);annulus(b,hexR-.30,r,5.1,edge,true);
  fastMaleThread(b,5.1,5.1+.56*fastIn,root,r,pitch,5.1,brass);
  const x=-680,z=145.5;
  fcAdd('fc-ball-stud','ballstudfront',fcTransform(b,[x,y0,z],[0,1,0],[1,0,0],[0,0,1]),'moving-front-ball-stud',[0,-30,0]);
@@ -4509,7 +4517,7 @@ function mount(root,options={}){
  const validMode=m=>m==='selection'&&selectedSet.size?'selection':modelOptions.some(x=>x.id===m)?m:'assembly';
  let mode=validMode(options.selection),spread=0,zoom=1,activeView='iso',disposed=false,panMode=false;
  const tightPerspective=()=>mode==='tightener'||tightIds.includes(mode)||mode==='selection'&&[...selectedSet].every(id=>id==='tightener'||tightIds.includes(id));
- const castingPerspective=()=>{const link=mode==='tightlink',d=unit(mode==='fronttripleft'?[.28,-.92,.52]:mode==='fronttripright'?[-.28,.92,.52]:mode==='triparmbearing'?[.55,.92,.64]:mode==='rockerspringcollar'?[.45,.96,.65]:mode==='rockerweld'?[.65,.92,.22]:mode==='shaftrollpin'?[.7,.45,.9]:mode==='shaftring'?[.4,-.85,.5]:mode==='carriagepin'?[.45,-.55,.9]:link?[.17,.985,.85]:mode==='tightbracket'?[-.882,.472,1.35]:mode==='frontsupport'?[-.83,.56,.8]:mode==='funnel7'?[-.60,.56,1.0]:['rearrunner','runnerleft','runnerright','beltrunner','funnel10'].includes(mode)?[-.60,-.56,1.0]:mode==='tripbracket'?[-.38,-.86,.75]:mode==='castclosed'?[-.68,-.48,-1.10]:mode==='castopen'?[-.68,-.48,1.10]:['castthrust','castwasher','castringlarge','castringsmall'].includes(mode)?[-.70,-.68,1.0]:[-.70,-.68,tightPerspective()?.50:.23]);let r=unit(cross(mode==='rockerspringcollar'?[1,0,0]:[0,0,1],d)),u=unit(cross(d,r));if(mode==='rockerweld'||mode==='fronttripleft'){r=r.map(x=>-x);u=u.map(x=>-x)}if(link){const old=r;r=u.map(x=>-x);u=old}if(mode==='tightbracket'){const a=12*PI/180,R=r.map(x=>-x),U=u.map(x=>-x);r=R.map((x,i)=>x*Math.cos(a)+U[i]*Math.sin(a));u=U.map((x,i)=>x*Math.cos(a)-R[i]*Math.sin(a))}if(mode==='tightbracket'){
+ const castingPerspective=()=>{const link=mode==='tightlink',d=unit(mode==='frontcarriagecasting'?[-.75,-.65,1.05]:mode==='frontpivotshaft'?[.95,-.32,.45]:mode==='frontpivotkey'?[.65,-.45,.9]:mode==='clampstud'?[-.95,-.45,.45]:mode==='flexnut1032'?[.55,.95,.6]:mode==='ballstudfront'?[.60,-.22,.65]:mode==='fronttripleft'?[.28,-.92,.52]:mode==='fronttripright'?[-.28,.92,.52]:mode==='triparmbearing'?[.55,.92,.64]:mode==='rockerspringcollar'?[.45,.96,.65]:mode==='rockerweld'?[.65,.92,.22]:mode==='shaftrollpin'?[.7,.45,.9]:mode==='shaftring'?[.4,-.85,.5]:mode==='carriagepin'?[.45,-.55,.9]:link?[.17,.985,.85]:mode==='tightbracket'?[-.882,.472,1.35]:mode==='frontsupport'?[-.83,.56,.8]:mode==='funnel7'?[-.60,.56,1.0]:['rearrunner','runnerleft','runnerright','beltrunner','funnel10'].includes(mode)?[-.60,-.56,1.0]:mode==='tripbracket'?[-.38,-.86,.75]:mode==='castclosed'?[-.68,-.48,-1.10]:mode==='castopen'?[-.68,-.48,1.10]:['castthrust','castwasher','castringlarge','castringsmall'].includes(mode)?[-.70,-.68,1.0]:[-.70,-.68,tightPerspective()?.50:.23]);let r=unit(cross(mode==='rockerspringcollar'?[1,0,0]:[0,0,1],d)),u=unit(cross(d,r));if(mode==='rockerweld'||mode==='fronttripleft'){r=r.map(x=>-x);u=u.map(x=>-x)}if(link){const old=r;r=u.map(x=>-x);u=old}if(mode==='tightbracket'){const a=12*PI/180,R=r.map(x=>-x),U=u.map(x=>-x);r=R.map((x,i)=>x*Math.cos(a)+U[i]*Math.sin(a));u=U.map((x,i)=>x*Math.cos(a)-R[i]*Math.sin(a))}if(mode==='tightbracket'){
  const turn=q=>[q[0]*trackingC+q[2]*trackingS,q[1],-q[0]*trackingS+q[2]*trackingC];
  const R=turn(r),U=turn(u),D=turn(d);return [R[0],U[0],D[0],R[1],U[1],D[1],R[2],U[2],D[2]]
  }return [r[0],u[0],d[0],r[1],u[1],d[1],r[2],u[2],d[2]]};
