@@ -3266,108 +3266,134 @@ const tripRodGeometry=(()=>{
   }
   return B
  }
- // Actual rod tube: .375 diameter blackened long shell, cap at front,
- // separate reduced pin with canonical two 90-deg rounded turns. Its
- // front journal passes through the existing 701710098 bearing on the
- // fixed front-support casting at the exact bearing axis.
- const rearRod=rodPoint(28.3),rodEnd=rodPoint(-385),rodL=Math.hypot(...sub(rodEnd,rearRod));
+ // The 6-5 drawing and OEM photographs show a straight steel tube,
+ // a keyed rear nose and a short two-bend crank at the opposite end.
+ // Keep the established carriage/roller axes; the cast linkage and
+ // swept terminal dimensions are visual, not measured OEM dimensions.
+ const Xd=[1,0,0],xpivot=10.4,bearingOD=.628*fastIn/2,bearingID=.375*fastIn/2,
+   rodHubO=rodPoint(9.5),rodHubL=8.6,rodBodyO=V(rodHubO,A,rodHubL),
+   keySeat=V(rodHubO,A,3.0),keyLen=rodHubL-3.0,
+   rodEnd=rodPoint(-385),rodL=Math.hypot(...sub(rodEnd,rodBodyO));
  const rod=[];
- append(rod,turning([[2.44,0],[rodR-.18,0],[rodR,.23],[rodR,rodL-.25],[rodR-.18,rodL],[0,rodL],[0,18.8],[2.44,18.8],[2.44,0]],steel,rearRod,A,steelFace));
- append(rod,turning([[2.44,0],[3.7,0],[3.95,.3],[3.95,1.8],[3.75,2.1],[2.4,2.1],[2.44,0]],steelFace,rodPoint(24),A));
- append(rod,closeSolid(V(rodEnd,A,-3.8),A,4.5,3.95,steelFace,.22));
- // The rod endpoint uses the actual front-bearing axis, so the final
- // journal is coaxial even though the rod itself follows carriage slope.
- const dogStart=rodPoint(-383.4),dog1=rodPoint(-391.8),
-   jStart=V(frontP,frontA,-9.0),jMid=V(frontP,frontA,-5.0),jEnd=V(frontP,frontA,6.7);
- const bend=[dogStart,dog1,[dog1[0]-2,frontP[1],dog1[2]+.7],jStart,jMid,jEnd];
- append(rod,swept(rounded(bend,3.0),2.70,steel,56));
+ // The keyed end seats in the casting with two planar mating flats.
+ // Both keyed sections use the same orientation and clearance.
+ const keyed=(r,flat,a)=>Math.min(r,flat/Math.max(.0001,Math.abs(Math.sin(a))));
+ const keyOuter=a=>keyed(3.28,2.92,a),keyInner=a=>keyed(3.35,2.99,a);
+ const keyB=[];
+ ringSurface(keyB,-keyLen,0,(_,a)=>keyOuter(a),steelFace,1,96);
+ ringSurface(keyB,-keyLen,0,()=>2.37,steel,1,72,true);
+ radialFace(keyB,-keyLen,()=>2.37,keyOuter,steelFace,96,false);
+ radialFace(keyB,0,()=>2.37,keyOuter,steelFace,96,true);
+ append(rod,aligned(keyB,rodBodyO,A));
+ append(rod,turning([[2.37,0],[4.02,0],[4.12,.27],[4.12,1.67],[3.82,1.95],[rodR,1.95],[rodR,rodL-.38],[rodR-.18,rodL],[0,rodL],[0,18.8],[2.37,18.8],[2.37,0]],steel,rodBodyO,A,steelFace));
+ // Visible pressed end sleeve. The journal is one continuous round
+ // crank with two filleted corners, not a set of overlapping rods.
+ append(rod,turning([[2.72,0],[3.53,0],[3.88,.36],[3.88,1.65],[3.57,2.0],[2.72,2.0],[2.72,0]],steelFace,V(rodEnd,A,-1.55),A));
+ const elbow1=rodPoint(-395.0),elbow2=V(frontP,frontA,-11.1),
+   journalEnd=V(frontP,frontA,6.7);
+ append(rod,swept(rounded([V(rodEnd,A,-1.25),elbow1,elbow2,journalEnd],3.1,18),2.70,steel,48));
+ // Two retaining-pin ends in the terminal sleeve, as in 6-5.
+ for(const x of [-377.7,-382.0]){
+   const c=rodPoint(x),q=V(c,[0,-1,0],rodR-.035);
+   append(rod,closeSolid(q,[0,-1,0],.12,.46,black,.045));
+ }
  add('trip-stop-rod','tripstoprod',grp,rod,'trip-rod-strip',[0,-76,28]);
- // 070006685: turned cylindrical pivot tube with true through bore.
- // Bushing's interior fits pivot's .375 OD; pivot fits screw shank.
- const pOrigin=[35.2,P[1],P[2]],Xd=[1,0,0],xpivot=10.4;
- add('trip-link-pivot','trippivot',[],ring(pOrigin,Xd,xpivot,rodR-.025,2.43,steel,.22,mach),'trip-pivot-strip',[60,0,0]);
- const pivotB=[];
- append(pivotB,ring([35.25,P[1],P[2]],Xd,10.23,5.42,4.57,black,.26,bronze));
- // The black carrier has a bronze inner sleeve/rim; keep separate
- // material surfaces concentric to the pivot rather than painting a hole.
- append(pivotB,ring([35.04,P[1],P[2]],Xd,10.67,4.55,rodR+.055,bronze,.16,bronze));
- append(pivotB,ring([44.86,P[1],P[2]],Xd,.83,5.74,4.52,black,.18));
+ // The separate 6-4 pivot stays concentric with the 6-5 bearing.
+ const pOrigin=[35.2,P[1],P[2]];
+ add('trip-link-pivot','trippivot',[],ring(pOrigin,Xd,xpivot,bearingID-.025,2.43,steel,.22,mach),'trip-pivot-strip',[60,0,0]);
+ // 701712097: black cylindrical body, bronze bore, lip and serrated
+ // retaining rim, with the nominal .375 ID and .628 OD.
+ const pivotB=[],bushStart=[35.22,P[1],P[2]],bushL=10.37;
+ append(pivotB,ring(bushStart,Xd,bushL,bearingOD-.08,4.67,black,.18,black));
+ append(pivotB,ring([35.15,P[1],P[2]],Xd,bushL+.12,4.66,bearingID+.04,bronze,.12,bronze));
+ const rim=turning([[4.68,0],[bearingOD,0],[bearingOD+.24,.15],[bearingOD+.24,.62],[bearingOD,.80],[4.68,.80],[4.68,0]],black,[44.85,P[1],P[2]],Xd);
+ append(pivotB,rim);
+ // Fine serrations are geometric, not a painted texture.
+ for(let i=0;i<64;i++){
+  const a=i*TAU/64,u=[0,Math.cos(a),Math.sin(a)],v=[0,-Math.sin(a),Math.cos(a)];
+  const c=[45.22,P[1]+(bearingOD+.16)*u[1],P[2]+(bearingOD+.16)*u[2]],
+    f=(dr,dt,dx)=>c.map((n,k)=>n+u[k]*dr+v[k]*dt+(k===0?dx:0));
+  quad(pivotB,f(0,-.12,-.25),f(.13,0,-.25),f(.13,0,.25),f(0,-.12,.25),black);
+  quad(pivotB,f(.13,0,-.25),f(0,.12,-.25),f(0,.12,.25),f(.13,0,.25),black);
+ }
  add('trip-bearing','tripbronze',grp,pivotB,'trip-rod-strip',[63,0,0]);
- // Cast support photo: stepped asymmetric link with two axial eyes,
- // curved bridge and an offset central mounting ear; the tiny stop boss
- // near the pivot lands against the existing rubber bumper.
+ // 090006665, rebuilt from the real silver casting. It has a straight
+ // broad web with a distinct stepped return, two open axial bosses and
+ // a separate center mounting lug, not a sinuous link.
  const castB=[];
- append(castB,ring([35.23,P[1],P[2]],Xd,10.36,7.08,5.45,cast,.65,mach));
- const rodHubO=rodPoint(31.5),rodHubL=11.6;
- // Rod enters from front; rear face has a genuine screw opening, with
- // recessed shoulder rather than a filled decorative cylinder.
- append(castB,turning([[2.5,0],[5.63,0],[6.03,.65],[6.03,rodHubL-.65],
- [5.38,rodHubL],[rodR+.12,rodHubL],[rodR+.12,2.9],[2.5,2.9],[2.5,0]],cast,rodHubO,A,mach));
- // Sweep a tapered bridge using rounded, reinforced cheeks. Cross
- // sections are cut outside both open bores, merging tangentially into
- // the housing outer walls. Offset across X is visible in OEM casting.
- const bridge=[
-  {p:[40.4,39.45,23.6],w:5.6,h:5.75},
-  {p:[42.8,41.0,22.6],w:5.9,h:5.65},
-  {p:[41.1,44.5,21.5],w:5.1,h:5.05},
-  {p:[37.7,47.0,19.0],w:4.7,h:4.75},
-  {p:[32.8,47.6,17.7],w:4.65,h:4.65},
-  {p:[28.7,48.2,17.45],w:4.65,h:4.55}
+ append(castB,ring([35.22,P[1],P[2]],Xd,10.38,7.55,bearingOD+.055,cast,.52,mach));
+ // Keyed socket at the rod end. The outside of the small terminal lug
+ // is rounded; the through hole and two flats are open from the back.
+ const lug=[];
+ const lugOuter=a=>5.52/Math.pow(Math.pow(Math.abs(Math.cos(a)),4)+Math.pow(Math.abs(Math.sin(a)),4),.25);
+ ringSurface(lug,0,rodHubL,(_,a)=>lugOuter(a),cast,1,96);
+ ringSurface(lug,0,3.0,()=>2.53,mach,1,72,true);
+ ringSurface(lug,3.0,rodHubL,(_,a)=>keyInner(a),mach,1,96,true);
+ radialFace(lug,0,()=>2.53,lugOuter,mach,96,false);
+ radialFace(lug,3.0,()=>2.53,keyInner,mach,96,false);
+ radialFace(lug,rodHubL,keyInner,lugOuter,mach,96,true);
+ append(castB,aligned(lug,rodHubO,A));
+ // Web with square shoulders, broad reinforcing rib and an authentic
+ // folded return toward the offset rod socket. Rounded rectangular
+ // sections are interpolated only at the two cast bends.
+ const web=[
+  // The casting spans along the distributor: the two nearly parallel
+  // axial eyes are longitudinally offset, as shown by 6-4 and OEM photo.
+  [44.5,42.25,24.65,5.0,5.2],
+  [41.6,42.45,25.30,5.4,5.4],
+  [37.0,43.65,27.20,5.7,5.5],
+  [33.1,44.15,28.40,5.7,5.5],
+  [27.0,45.65,28.50,5.7,5.5],
+  [19.0,47.55,28.50,5.7,5.5],
+  [12.8,48.9,28.50,5.7,5.5],
+  [10.8,50.25,27.95,5.8,5.5],
+  [8.9,51.55,27.15,5.8,4.6],
+  [6.9,52.5,27.0,5.6,3.6],
+  [5.1,52.5,26.85,5.6,3.6]
  ];
- // Smooth bridge sweep (dense Catmull-Rom interpolation) maintains
- // the round casting fillets rather than faceted adjoining prisms.
- const nodes=bridge.map(q=>[...q.p,q.w,q.h]),smooth=[];
- for(let i=0;i+1<nodes.length;i++){
-  const a=nodes[Math.max(0,i-1)],b=nodes[i],c=nodes[i+1],d=nodes[Math.min(nodes.length-1,i+2)];
-  for(let k=0;k<12;k++){
-   const t=k/12,t2=t*t,t3=t*t*t;
-   smooth.push(b.map((v,j)=>.5*((2*v)+(-a[j]+c[j])*t+(2*a[j]-5*v+4*c[j]-d[j])*t2+(-a[j]+3*v-3*c[j]+d[j])*t3)));
-  }
- }
- smooth.push(nodes.at(-1));
- const crossShape=q=>Array.from({length:48},(_,j)=>{
-  let a=j*TAU/48,c=Math.cos(a),s=Math.sin(a),sx=Math.sign(c),sz=Math.sign(s);
-  // Rounded rectangular rather than simple round beam.
-  return [q[0]+q[3]*.5*sx*Math.pow(Math.abs(c),.45),q[1],q[2]+q[4]*.5*sz*Math.pow(Math.abs(s),.45)]
+ const webShape=q=>Array.from({length:40},(_,j)=>{
+  const a=j*TAU/40,c=Math.cos(a),t=Math.sin(a);
+  return [q[0],q[1]+q[3]*.5*Math.sign(c)*Math.pow(Math.abs(c),.28),q[2]+q[4]*.5*Math.sign(t)*Math.pow(Math.abs(t),.28)]
  });
- const rings=smooth.map(crossShape),Nring=48;
- function bridgeN(i,j){
-  const i0=Math.max(0,i-1),i1=Math.min(rings.length-1,i+1),j0=(j+Nring-1)%Nring,j1=(j+1)%Nring;
-  let n=unit(cross(sub(rings[i1][j],rings[i0][j]),sub(rings[i][j1],rings[i][j0])));
-  const p=rings[i][j],c=smooth[i];if(dot(n,[p[0]-c[0],0,p[2]-c[2]])<0)n=n.map(x=>-x);return n
- }
- for(let i=0;i+1<rings.length;i++)for(let j=0;j<Nring;j++){const k=(j+1)%Nring;quad(castB,rings[i][j],rings[i][k],rings[i+1][k],rings[i+1][j],cast,bridgeN(i,j),bridgeN(i,k),bridgeN(i+1,k),bridgeN(i+1,j))}
- for(let t of [0,rings.length-1])for(let j=0;j<Nring;j++)tri(castB,smooth[t].slice(0,3),rings[t][j],rings[t][(j+1)%Nring],cast);
- // Blade mounting ear: genuine drilled eye with material root taper.
- const earY=42.45,earZ=19.95,earP=[earY,earZ];
- const earPoly=[[37.0,22.0],[38.5,25.0],[43.4,26.1],[47.1,23.9],[48.0,19.3],
- [46.3,15.0],[42.1,13.65],[38.1,15.55],[36.85,19.1]];
+ const wr=web.map(webShape);
+ const webN=(i,j)=>{
+  const i0=Math.max(0,i-1),i1=Math.min(wr.length-1,i+1),j0=(j+39)%40,j1=(j+1)%40;
+  let n=unit(cross(sub(wr[i1][j],wr[i0][j]),sub(wr[i][j1],wr[i][j0])));
+  const q=wr[i][j],c=web[i];if(dot(n,[0,q[1]-c[1],q[2]-c[2]])<0)n=n.map(x=>-x);return n;
+ };
+ for(let i=0;i+1<wr.length;i++)for(let j=0;j<40;j++){const k=(j+1)%40;quad(castB,wr[i][j],wr[i][k],wr[i+1][k],wr[i+1][j],cast,webN(i,j),webN(i,k),webN(i+1,k),webN(i+1,j))}
+ for(const i of [0,wr.length-1])for(let j=0;j<40;j++)tri(castB,web[i].slice(0,3),wr[i][j],wr[i][(j+1)%40],cast);
+ // The OEM central lug has a broad rectangular root merging with
+ // the web and a rounded D shaped end; hole is truly through.
+ const earY=37.5,earZ=19.95,earP=[earY,earZ],earNear=24.3,earFar=31.15;
+ const earPoly=[[32.65,24.9],[33.8,27.25],[44.8,28.6],[47.0,26.4],
+ [46.9,23.9],[44.1,21.2],[42.0,18.3],[40.2,15.25],[37.4,14.3],[34.6,15.4],[32.35,18.35]];
  const earAt=mainCasting.length;
- castFace([roundContour(earPoly,.65),castCircle(earY,earZ,2.63,64)],28.25,35.1,cast,.45);
+ castFace([roundContour(earPoly,.72),castCircle(earY,earZ,2.58,64)],earNear,earFar,cast,.4);
  append(castB,fastMap(mainCasting.splice(earAt),p=>[p[1],p[0],p[2]],n=>[n[1],n[0],n[2]]));
- // Small integral contact land, with curved underside resting above
- // the short bracket's rubber bumper. Never blocks pivot/rod bores.
- append(castB,closeSolid([48.2,40.5,21.20],[0,0,1],4.75,2.1,cast,.45));
- // Narrow rounded shoulder connecting that little post to the main web.
- append(castB,swept(rounded([[42.1,42.3,24.1],[45.2,43.1,24.25],[48.2,40.5,24.25]],1.8),1.75,cast,36));
+ // Cast-in raised root joins the side lug to the straight web without
+ // obstructing the drilled hole. Integral bumper-contact boss.
+ const rootAt=mainCasting.length;
+ castFace([roundContour([[40.35,26.1],[46.8,26.1],[46.8,29.1],[40.35,29.1]],.42)],30.8,32.8,cast,.2);
+ append(castB,fastMap(mainCasting.splice(rootAt),p=>[p[1],p[0],p[2]],n=>[n[1],n[0],n[2]]));
+ append(castB,closeSolid([48.2,40.5,21.2],[0,0,1],4.75,2.1,cast,.40));
+ append(castB,swept(rounded([[43.8,42.0,24.5],[46.5,41.8,24.5],[48.2,40.5,24.25]],1.0),1.85,cast,24));
  add('trip-support-casting','tripcasting',grp,castB,'trip-rod-strip',[86,-25,0]);
- // Black stamped fork blade. True U-notch, rounded tips and real
- // mounting bore. One prong rises above the sheet plane; the formed
- // (not detached) prong has a continuous rounded transition.
- const P2=[[47.9,22.7],[45.9,25.2],[24.8,24.85],[20.5,24.7],[13.2,25.1],[8.3,24.6],
- [7.55,22.7],[7.6,19.8],[9.0,18.8],[14.7,18.95],[17.0,17.9],[17.1,16.1],
- [14.4,14.9],[8.9,14.9],[7.6,13.5],[7.8,10.9],[9.1,9.75],[18.55,9.65],
- [23.1,11.25],[45.35,14.7],[48.0,17.3]];
+ // 070006691 is a stamped flat fork: round rectangular bolt pad,
+ // two rounded prongs separated by a real U slot, one folded outward
+ // smoothly. Maintain the stop location at the clutch.
+ const P2=[[48.1,26.6],[38.0,26.6],[25.0,25.6],[17.2,25.7],[9.75,25.7],
+ [7.5,24.7],[7.5,21.0],[8.7,19.6],[15.75,19.6],[18.75,18.65],
+ [19.8,16.75],[18.75,14.85],[15.75,13.85],[8.7,13.85],[7.5,12.65],
+ [7.5,9.5],[9.35,8.4],[18.8,8.7],[25.3,10.3],[38.0,11.55],[47.9,13.05],[49.0,15.0],[49.0,24.4]];
  let at=mainCasting.length;
- const cut=roundContour(P2,.85),dense=[];
- for(let i=0;i<cut.length;i++){const p=cut[i],q=cut[(i+1)%cut.length],n=Math.ceil(dist2(p,q)/.75);for(let j=0;j<n;j++)dense.push(mix(p,q,j/n))}
- castFace([dense,castCircle(earY,earZ,2.64,56)],26.56,28.18,blade,.19);
+ const cut=roundContour(P2.map(([y,z])=>[7.5+(y-7.5)*(earY-7.5)/(42.45-7.5),z]),1.05),dense=[];
+ for(let i=0;i<cut.length;i++){const p=cut[i],q=cut[(i+1)%cut.length],n=Math.max(1,Math.ceil(dist2(p,q)/.6));for(let j=0;j<n;j++)dense.push(mix(p,q,j/n))}
+ castFace([dense,castCircle(earY,earZ,2.64,56)],earNear-1.9,earNear,blade,.20);
  const bladeB=mainCasting.splice(at);
- // Warp upper prong only. The bend begins before the U opening and
- // has a monotone, radiused S profile (photo shows two tip heights).
  const bendX=(y,z)=>{
-  const t=Math.max(0,Math.min(1,(25-y)/12.0)),q=Math.max(0,Math.min(1,(z-17.3)/3.5));
-  return 3.7*t*t*(3-2*t)*q*q*(3-2*q);
+  const t=Math.max(0,Math.min(1,(25-y)/14.0)),q=Math.max(0,Math.min(1,(z-17.5)/3.6));
+  return 3.45*t*t*(3-2*t)*q*q*(3-2*q);
  };
  for(let i=0;i<bladeB.length;i+=9){
   const y=bladeB[i],x=bladeB[i+1],z=bladeB[i+2],nx=bladeB[i+4],ny=bladeB[i+3],nz=bladeB[i+5],e=.01;
@@ -3376,11 +3402,14 @@ const tripRodGeometry=(()=>{
   bladeB[i]=x+bendX(y,z);bladeB[i+1]=y;bladeB[i+3]=n[0];bladeB[i+4]=n[1];bladeB[i+5]=n[2];
  }
  add('trip-arm-stop-blade','tripblade',grp,bladeB,'trip-rod-strip',[-52,-48,12]);
- // Exact Fig 6-5 hardware: 3/4-inch screw and Stover lock nut for
- // blade; 1-inch hex screw at the other eye, into existing rod bore.
- const Bs=runScrew(.75,.75),Bseat=[26.56,earY,earZ];
+ // 3/4" blade bolt passes through blade, cast lug and locknut.
+ // Keep the lug's nut face as OEM 35.1: the root extension is only
+ // above that face (the head and nut have visible seating surfaces).
+ const Bs=runScrew(.75,.75),Bseat=[earNear-1.9,earY,earZ],bladeNutSeat=earFar;
  add('trip-blade-hex','guidebolt',grp,aligned(Bs.geo,Bseat,Xd),'trip-rod-fasteners',[-43,0,0]);
- add('trip-blade-nut','tightnut',grp,aligned(runStover(Bs.origin-(35.1-Bseat[0])),[35.1,earY,earZ],Xd),'trip-rod-fasteners',[44,0,0]);
+ add('trip-blade-nut','tightnut',grp,aligned(runStover(Bs.origin-(bladeNutSeat-Bseat[0])),[bladeNutSeat,earY,earZ],Xd),'trip-rod-fasteners',[44,0,0]);
+ // The 1" screw inserts from the opposite face of the keyed socket
+ // and threads into the tube's rear nose; not transverse to the rod.
  const Rs=runScrew(1,1);
  add('trip-rod-hex','frontbolt',grp,aligned(Rs.geo,rodHubO,A),'trip-rod-fasteners',[48,0,-8.6]);
  // Fig 6-4 pivot bolt, washer and Stover nut (mounting assembly
@@ -3439,23 +3468,25 @@ const tripRodGeometry=(()=>{
   'trip-pivot-washer':[[0,[0,0,0]],[.18,[0,0,0]],[.36,[34,0,0]],[1,[34,0,0]]],
   'trip-pivot-hex':[[0,[0,0,0]],[.36,[0,0,0]],[.64,[-48,0,0]],[1,[-48,0,0]]],
   'trip-link-pivot':[[0,[0,0,0]],[.64,[0,0,0]],[1,[60,0,0]]],
-  'trip-blade-nut':[[0,[0,0,0],0],[.13,[4.2,0,0],-2.5*TAU],[.23,[44,0,0],-2.5*TAU],[1,[44,0,0],-2.5*TAU]],
-  'trip-blade-hex':[[0,[0,0,0]],[.13,[0,0,0]],[.25,[-43,0,0]],[1,[-43,0,0]]],
-  'trip-rod-hex':[[0,[0,0,0]],[.10,[0,0,0]],[.34,[48,0,-8.64]],[1,[48,0,-8.64]]],
-  'trip-arm-stop-blade':[[0,[0,0,0]],[.25,[0,0,0]],[.33,[-20,0,0]],[.48,[-52,-48,12]],[1,[-52,-48,12]]],
-  'trip-stop-rod':[[0,[0,0,0]],[.35,[0,0,0]],[.52,[14,0,-4.82]],[.70,[14,-38,-4.82]],[1,[0,-76,28]]],
-  'trip-support-casting':[[0,[0,0,0]],[.35,[0,0,0]],[.52,[14,0,-4.82]],[.70,[14,-38,-4.82]],[1,[86,-25,0]]],
-  'trip-bearing':[[0,[0,0,0]],[.35,[0,0,0]],[.52,[14,0,-4.82]],[.70,[14,-38,-4.82]],[1,[149,-25,0]]]
+  'trip-blade-nut':[[0,[0,0,0],0],[.13,[4.2,0,0],-2.5*TAU],[.23,[36,0,0],-2.5*TAU],[1,[36,0,0],-2.5*TAU]],
+  'trip-blade-hex':[[0,[0,0,0]],[.13,[0,0,0]],[.27,[-35,0,0]],[1,[-35,0,0]]],
+  'trip-rod-hex':[[0,[0,0,0]],[.10,[0,0,0]],[.30,[38,0,-6.84]],[1,[38,0,-6.84]]],
+  'trip-arm-stop-blade':[[0,[0,0,0]],[.27,[0,0,0]],[.36,[-12,0,0]],[.50,[-45,-42,12]],[1,[-45,-42,12]]],
+  'trip-stop-rod':[[0,[0,0,0]],[.30,[0,0,0]],[.49,[-21,0,3.78]],[.66,[-21,-55,3.78]],[1,[-21,-76,28]]],
+  'trip-support-casting':[[0,[0,0,0]],[.72,[0,0,0]],[1,[40,-25,-5]]],
+  'trip-bearing':[[0,[0,0,0]],[.50,[0,0,0]],[.65,[32,0,0]],[.80,[32,45,0]],[1,[65,45,0]]]
+
  };
  for(const item of parts){
   item.waypoints=W[item.key];
   item.stage=(item.key.startsWith('trip-pivot-')||item.key==='trip-link-pivot'||item.key==='trip-cable')?'trip-release':'trip-rod';
   item.off=item.waypoints.at(-1)[1];
+  if(item.groups.includes('triprod'))item.moves=[{stage:'trip-withdraw',onlyGroup:true,waypoints:[[0,[0,0,0]],[.42,[14,0,-4.82]],[1,[14,-38,-4.82]]]}];
   if(['frontbolt','guidebolt','tightnut','runnerwasher'].includes(item.id))item.standalone=false;
   if(item.key==='trip-pivot-nut'){item.axis=Xd;item.pivot=nutSeat}
-  if(item.key==='trip-blade-nut'){item.axis=Xd;item.pivot=[35.1,earY,earZ]}
+  if(item.key==='trip-blade-nut'){item.axis=Xd;item.pivot=[bladeNutSeat,earY,earZ]}
  }
- return {parts,interfaces:{P,frontP,frontA,rodR,rodLine:rodPoint(-296),rollers:[[-294.29,52.5,85.58],[-297.71,52.5,66.62]],earP,bladePlaneX:[26.56,31.88],ballCenters:[f,r],bladeSuggestedPhase:52}};
+ return {parts,interfaces:{P,frontP,frontA,rodR,rodLine:rodPoint(-296),rollers:[[-294.29,52.5,85.58],[-297.71,52.5,66.62]],earP,bladePlaneX:[earNear-1.9,earNear+3.45],ballCenters:[f,r],bladeSuggestedPhase:52}};
 })();
 const tripRodExtra=tripRodGeometry.parts;
 
@@ -4238,8 +4269,8 @@ const distributorExtraParents=new Set(distributorExtraSpecs.flatMap(p=>p.groups|
 const distributorExtraModes=new Set([...distributorExtraById,...distributorExtraParents]);
 // Each group has a conservative independent removal phase. Modules
 // provide ordered waypoints for items that require a two-axis exit.
-const distributorExtraStageOrder=["external-drive-release", "external-drive-pins", "external-drive-clip", "external-drive-joint", "external-drive-balls", "external-drive-washers", "external-drive-spacers", "external-drive-dowel", "external-drive-body", "belt-pin", "belt-lacing", "belt-remove", "linear-spring", "tele-link", "tele-link-nut", "trip-release", "trip-rod", "moving-carriage-slide", "moving-front-guard-nuts", "moving-front-guard-screws", "moving-front-guard", "moving-guides", "moving-runner-screws", "moving-runner", "moving-front-ball-nut", "moving-front-ball-stud", "moving-front-clamp-nuts", "moving-front-clamps", "moving-front-bumpers", "moving-front-arms", "moving-front-keys", "moving-front-pivot", "moving-front-sleeve", "moving-front-pulley", "moving-rear-hardware", "moving-rear-link", "moving-rear-rollers", "moving-rear-rocker", "moving-rear-spring", "moving-rear-collar", "moving-rear-shaft", "moving-rear-tube", "moving-rear-pulley", "moving-tube-pins", "moving-front-cast", "moving-tubes", "moving-rear", "drive-link-nut", "drive-link", "drive-retainers", "drive-follower-nut", "drive-follower", "drive-circlips", "drive-bearings", "drive-arm", "drive-clamp", "cam-nut", "cam-washer", "cam-gear", "tele-post-nut", "tele-post", "tele-follower-nuts", "tele-followers", "tele-retainer-nut", "tele-spacer-outer", "tele-arm", "tele-spacer-inner", "extra-hardware", "extra-strip"];
-const distributorExtraStageWeights={"external-drive-release": 1.2, "external-drive-pins": 0.65, "external-drive-clip": 0.65, "external-drive-joint": 0.65, "external-drive-balls": 0.65, "external-drive-washers": 0.65, "external-drive-spacers": 0.65, "external-drive-dowel": 0.65, "external-drive-body": 0.65, "belt-pin": 0.65, "belt-lacing": 0.65, "belt-remove": 1.2, "linear-spring": 0.65, "tele-link": 0.65, "trip-cable-unhook": 0.65, "trip-pivot-fasteners": 0.65, "trip-unit-release": 1.2, "trip-pivot-strip": 0.65, "trip-rod-fasteners": 0.65, "trip-rod-strip": 1.2, "moving-carriage-slide": 1.2, "moving-front-guard-nuts": 0.65, "moving-front-guard-screws": 0.65, "moving-front-guard": 0.65, "moving-guides": 1.2, "moving-runner-screws": 0.65, "moving-runner": 1.2, "moving-front-ball-nut": 0.65, "moving-front-ball-stud": 0.65, "moving-front-clamp-nuts": 0.65, "moving-front-clamps": 0.65, "moving-front-bumpers": 0.65, "moving-front-arms": 0.65, "moving-front-keys": 0.65, "moving-front-pivot": 0.65, "moving-front-sleeve": 0.65, "moving-front-pulley": 0.65, "moving-rear-hardware": 0.65, "moving-rear-link": 0.65, "moving-rear-rollers": 0.65, "moving-rear-rocker": 0.65, "moving-rear-spring": 0.65, "moving-rear-collar": 0.65, "moving-rear-shaft": 0.65, "moving-rear-tube": 0.65, "moving-rear-pulley": 0.65, "moving-tube-pins": 0.65, "moving-front-cast": 1.2, "moving-tubes": 1.2, "moving-rear": 1.2, "drive-link": 0.65, "drive-retainers": 0.65, "drive-follower": 0.65, "drive-circlips": 0.65, "drive-bearings": 0.65, "drive-arm": 1.2, "cam-retainers": 0.65, "cam-gear": 1.2, "tele-post": 0.65, "tele-followers": 0.65, "tele-retainers": 0.65, "tele-arm": 1.2, "extra-hardware": 0.65, "extra-strip": 0.65};
+const distributorExtraStageOrder=["external-drive-release", "external-drive-pins", "external-drive-clip", "external-drive-joint", "external-drive-balls", "external-drive-washers", "external-drive-spacers", "external-drive-dowel", "external-drive-body", "belt-pin", "belt-lacing", "belt-remove", "linear-spring", "tele-link", "tele-link-nut", "trip-release", "trip-withdraw", "trip-rod", "moving-carriage-slide", "moving-front-guard-nuts", "moving-front-guard-screws", "moving-front-guard", "moving-guides", "moving-runner-screws", "moving-runner", "moving-front-ball-nut", "moving-front-ball-stud", "moving-front-clamp-nuts", "moving-front-clamps", "moving-front-bumpers", "moving-front-arms", "moving-front-keys", "moving-front-pivot", "moving-front-sleeve", "moving-front-pulley", "moving-rear-hardware", "moving-rear-link", "moving-rear-rollers", "moving-rear-rocker", "moving-rear-spring", "moving-rear-collar", "moving-rear-shaft", "moving-rear-tube", "moving-rear-pulley", "moving-tube-pins", "moving-front-cast", "moving-tubes", "moving-rear", "drive-link-nut", "drive-link", "drive-retainers", "drive-follower-nut", "drive-follower", "drive-circlips", "drive-bearings", "drive-arm", "drive-clamp", "cam-nut", "cam-washer", "cam-gear", "tele-post-nut", "tele-post", "tele-follower-nuts", "tele-followers", "tele-retainer-nut", "tele-spacer-outer", "tele-arm", "tele-spacer-inner", "extra-hardware", "extra-strip"];
+const distributorExtraStageWeights={"external-drive-release": 1.2, "external-drive-pins": 0.65, "external-drive-clip": 0.65, "external-drive-joint": 0.65, "external-drive-balls": 0.65, "external-drive-washers": 0.65, "external-drive-spacers": 0.65, "external-drive-dowel": 0.65, "external-drive-body": 0.65, "belt-pin": 0.65, "belt-lacing": 0.65, "belt-remove": 1.2, "linear-spring": 0.65, "tele-link": 0.65, "trip-cable-unhook": 0.65, "trip-pivot-fasteners": 0.65, "trip-withdraw": 1.2, "trip-unit-release": 1.2, "trip-pivot-strip": 0.65, "trip-rod-fasteners": 0.65, "trip-rod-strip": 1.2, "moving-carriage-slide": 1.2, "moving-front-guard-nuts": 0.65, "moving-front-guard-screws": 0.65, "moving-front-guard": 0.65, "moving-guides": 1.2, "moving-runner-screws": 0.65, "moving-runner": 1.2, "moving-front-ball-nut": 0.65, "moving-front-ball-stud": 0.65, "moving-front-clamp-nuts": 0.65, "moving-front-clamps": 0.65, "moving-front-bumpers": 0.65, "moving-front-arms": 0.65, "moving-front-keys": 0.65, "moving-front-pivot": 0.65, "moving-front-sleeve": 0.65, "moving-front-pulley": 0.65, "moving-rear-hardware": 0.65, "moving-rear-link": 0.65, "moving-rear-rollers": 0.65, "moving-rear-rocker": 0.65, "moving-rear-spring": 0.65, "moving-rear-collar": 0.65, "moving-rear-shaft": 0.65, "moving-rear-tube": 0.65, "moving-rear-pulley": 0.65, "moving-tube-pins": 0.65, "moving-front-cast": 1.2, "moving-tubes": 1.2, "moving-rear": 1.2, "drive-link": 0.65, "drive-retainers": 0.65, "drive-follower": 0.65, "drive-circlips": 0.65, "drive-bearings": 0.65, "drive-arm": 1.2, "cam-retainers": 0.65, "cam-gear": 1.2, "tele-post": 0.65, "tele-followers": 0.65, "tele-retainers": 0.65, "tele-arm": 1.2, "extra-hardware": 0.65, "extra-strip": 0.65};
 const distributorPostClutchStage=k=>/^(drive-|cam-|tele-)/.test(k)&&k!=='tele-link'&&k!=='tele-link-nut';
 function distributorMoves(s){const m=s.moves||[];return m.some(p=>p.stage===(s.stage||'extra-strip'))?m:[...m,s]}
 function distributorExtraMotion(s,q){
