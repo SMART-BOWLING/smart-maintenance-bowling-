@@ -1191,31 +1191,37 @@ function arcballDelta(a,b){
 }
 
 const upperIds=['funnel10','funnel7','rearrunner','funnelbolt','funnelwasher','funnelkeps','tripbracket','tripbumper','tripspacer','tripbolt','runnerleft','runnerright','beltrunner','runnerouter','runnerinner','runnerbolt','runnerwasher'];
-// Instruction viewer: the already removed clutch, as in the service diagram.
-// Original meshes and spring/drive-plate motions, with each removal occupying
-// its own interval. The distributor shaft and hitch belong to the machine.
+// Service animation: remove complete, serviceable articles only.
+// The bronze pressed bushing and geared steel body are one pinion assembly.
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const ease=t=>{t=clamp(t,0,1);return t*t*(3-2*t)};
-const stageNames=['Пружина','Гайка','Наружная шайба','Ведущий диск','Регулировочный червяк','Фрикционный диск','Внутренняя шайба','Упорная шайба','Втулка привода','Бронзовая втулка','Шестерня'];
+const stageNames=['Пружина и фиксатор','Гайка','Наружная шайба','Ведущий диск','Регулировочный червяк','Фрикционный диск','Внутренняя шайба','Вал','Упорная шайба','Втулка привода','Шестерня в сборе'];
 const stageCount=stageNames.length;
-const meshes=[plate,bracket,screws,pinionSteel,pinionBronze,driveSleeve,frictionDisc,clutchWasher,drivePlate,worm,clutchWasher,null,nut,thrustWasher];
+const meshes=[plate,bracket,screws,pinionSteel,pinionBronze,driveSleeve,frictionDisc,clutchWasher,drivePlate,worm,clutchWasher,null,nut,thrustWasher,mainShaft,shaftRollPin,shaftRing,hitchPin];
 const thread0=clutchThreadPose(0);
 function poses(v){
  const q=clamp(v,0,1)*stageCount,step=i=>clamp(q-i,0,1),done=i=>ease(step(i));
- const p=meshes.map((data,i)=>({data,dy:i===10?washer2Seat:0,angle:i===8?thread0.angle:i===11?PI:i===12?nutInitialAngle:0}));
- // Spring: original key lift, release of torsion, and actual withdrawal
- // through the two slots; only after release does the spring travel away.
- const springQ=step(0),release=Math.min(springQ/.72,1),sp=springMotion(.18*release);
- p[11].spring=[sp.relaxed,sp.lift,sp.detach];p[11].dy=sp.offset-120*ease((springQ-.72)/.28);
+ const p=meshes.map((data,i)=>({data,dx:0,dy:i===10?washer2Seat:0,dz:0,angle:i===8?thread0.angle:i===11?PI:i===12?nutInitialAngle:0}));
+ // First release the retaining clip radially, then use the original
+ // spring-key lift, unwinding, and hook withdrawal from the two slots.
+ const springQ=step(0),hitchPull=ease(springQ/.12),hitchAway=ease((springQ-.12)/.15),release=clamp((springQ-.27)/.53,0,1),sp=springMotion(.18*release);
+ p[17].dx=87.5*hitchPull;p[17].dy=-310*hitchAway;
+ p[11].spring=[sp.relaxed,sp.lift,sp.detach];p[11].dy=sp.offset-257*ease((springQ-.80)/.20);
  // Nut unwinds alone before the washer comes off.
- const nutQ=step(1),turn=ease(nutQ/.55);p[12].dy=-nutTravel*turn-(115-nutTravel)*ease((nutQ-.55)/.45);p[12].angle=nutInitialAngle+TAU*nutTravel/nutPitch*turn;
- p[10].dy=washer2Seat-100*done(2);
- // Preserve the old helical engagement path. The drive plate alone rotates
- // off its worm, then parks; the worm does not move until the following step.
- const driveQ=step(3),thread=clutchThreadPose(ease(driveQ/.65));p[8].angle=thread.angle;p[8].dy=thread.relative+(-72+27)*ease((driveQ-.65)/.35);
- p[9].dy=-46*done(4);p[6].dy=-32*done(5);p[7].dy=-20*done(6);
- // The other side is stripped from the outside inward, one article at a time.
- p[13].dy=125*done(7);p[5].dy=105*done(8);p[4].dy=58*done(9);p[3].dy=15*done(10);
+ const nutQ=step(1),turn=ease(nutQ/.55);p[12].dy=-nutTravel*turn-(222-nutTravel)*ease((nutQ-.55)/.45);p[12].angle=nutInitialAngle+TAU*nutTravel/nutPitch*turn;
+ p[10].dy=washer2Seat-183*done(2);
+ // Preserve helical engagement: only the drive plate rotates off its worm.
+ const driveQ=step(3),thread=clutchThreadPose(ease(driveQ/.65));p[8].angle=thread.angle;p[8].dy=thread.relative+(-146+27)*ease((driveQ-.65)/.35);
+ p[9].dy=-100*done(4);p[6].dy=-68*done(5);p[7].dy=-38*done(6);
+ // Withdraw the shaft axially until its threaded nose clears the sleeve and
+ // washer. Only then park the entire shaft, including its pin and circlip,
+ // on a parallel line away from the other articles.
+ const sh=step(7),pull=ease(sh/.46),away=ease((sh-.46)/.24),park=ease((sh-.70)/.30);
+ const shaftY=85*pull-146.65*park,shaftX=105*Math.cos(.35)*away,shaftZ=-105*Math.sin(.35)*away;
+ for(const i of [14,15,16]){p[i].dx=shaftX;p[i].dy=shaftY;p[i].dz=shaftZ}
+ // Strip the remaining serviceable articles from the positive side.
+ p[13].dy=140*done(8);p[5].dy=100*done(9);
+ p[3].dy=p[4].dy=35*done(10); // 070-006-686: housing and pressed bushing always together, exactly the same transform.
  return p;
 }
 function pack(data){
@@ -1239,35 +1245,35 @@ function mount(root,options={}){
  const parts=meshes.map((data,i)=>{if(!data)return {b:gl.createBuffer(),count:0};let b=buffers.get(data);if(!b){b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,pack(data),gl.STATIC_DRAW);buffers.set(data,b)}return {b,count:data.length/9}});
  const bounds=data=>{const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];for(let i=0;i<data.length;i+=9)for(let k=0;k<3;k++){lo[k]=Math.min(lo[k],data[i+k]);hi[k]=Math.max(hi[k],data[i+k])}return {lo,hi}};
  const ranges=meshes.map(data=>data?bounds(data):null);
- const initial=()=>matMul(axisRot([0,0,1],PI*0.62),rotation(-.35,.30));
- let orientation=initial(),zoom=1,progress=0,frame=0,disposed=false,springCache='',springRange={lo:[0,0,0],hi:[0,0,0]},pan=[0,0],panMode=false;
+ const initial=(progress=0)=>{const t=ease(progress*4);return matMul(axisRot([0,0,1],PI*(-.444+.085*t)),rotation(-.35,-.77+.45*t))};
+ let orientation=initial(),zoom=1,progress=0,frame=0,disposed=false,springCache='',springRange={lo:[0,0,0],hi:[0,0,0]},pan=[0,0],panMode=false,autoView=true;
  function render(){if(disposed||frame)return;frame=requestAnimationFrame(()=>{frame=0;if(disposed||!cv.isConnected)return;
   const dpr=Math.min(window.devicePixelRatio||1,2),w=Math.max(1,Math.round(cv.clientWidth*dpr)),h=Math.max(1,Math.round(cv.clientHeight*dpr));if(w<2||h<2)return;
   const state=poses(progress),spring=state[11],key=spring.spring.map(x=>x.toFixed(4)).join(':');
   if(key!==springCache){springCache=key;const data=springGeometry(...spring.spring).vertices;springRange=bounds(data);gl.bindBuffer(gl.ARRAY_BUFFER,parts[11].b);gl.bufferData(gl.ARRAY_BUFFER,pack(data),gl.DYNAMIC_DRAW);parts[11].count=data.length/9}
-  let lo=Infinity,hi=-Infinity;for(let i=0;i<state.length;i++){const r=i===11?springRange:ranges[i];lo=Math.min(lo,r.lo[1]+state[i].dy);hi=Math.max(hi,r.hi[1]+state[i].dy)}
-  const focus=(hi+lo)/2,span=[0,0];
-  // Fit the silhouette in the actual card/window aspect, not just the shaft length.
-  // Use conservative posed box corners, so a part never falls outside the initial view.
-  for(let i=0;i<state.length;i++){const r=i===11?springRange:ranges[i],p=state[i],cs=Math.cos(p.angle),sn=Math.sin(p.angle);for(const x of [r.lo[0],r.hi[0]])for(const y0 of [r.lo[1],r.hi[1]])for(const z of [r.lo[2],r.hi[2]]){const X=x*cs-z*sn,Y=y0+p.dy-focus,Z=x*sn+z*cs;for(let k=0;k<2;k++)span[k]=Math.max(span[k],Math.abs(orientation[k]*X+orientation[k+3]*Y+orientation[k+6]*Z))}}
-  const scale=.88/Math.max(1,span[0]/(w/h),span[1])*zoom,wp=viewToWorld(orientation,[pan[0]/scale,pan[1]/scale,0]);
+  // Frame the actual projected exploded layout, including the separately
+  // parked shaft. The model stays in view in the inline card and full screen.
+  const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
+  for(let i=0;i<state.length;i++){const r=i===11?springRange:ranges[i],p=state[i],cs=Math.cos(p.angle),sn=Math.sin(p.angle);for(const x of [r.lo[0],r.hi[0]])for(const y of [r.lo[1],r.hi[1]])for(const z of [r.lo[2],r.hi[2]]){const X=x*cs-z*sn+p.dx,Y=y+p.dy,Z=x*sn+z*cs+p.dz;for(let k=0;k<3;k++){const v=orientation[k]*X+orientation[k+3]*Y+orientation[k+6]*Z;lo[k]=Math.min(lo[k],v);hi[k]=Math.max(hi[k],v)}}}
+  const focus=viewToWorld(orientation,lo.map((x,k)=>(x+hi[k])/2));
+  const scale=.88/Math.max(1,(hi[0]-lo[0])/(2*w/h),(hi[1]-lo[1])/2)*zoom,wp=viewToWorld(orientation,[pan[0]/scale,pan[1]/scale,0]);
   if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}gl.viewport(0,0,w,h);gl.clearColor(.953,.959,.966,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);
   gl.uniformMatrix3fv(uniforms.rot,false,new Float32Array(orientation));gl.uniform1f(uniforms.aspect,w/h);gl.uniform1f(uniforms.scale,scale);gl.uniform1f(uniforms.depthRange,1350);
   gl.uniform3f(uniforms.partScale,1,1,1);gl.uniform3f(uniforms.partCenter,0,0,0);gl.uniform3f(uniforms.partAxis,0,-1,0);gl.uniform3f(uniforms.partPivot,0,0,0);gl.uniform1f(uniforms.partMatte,0);
-  for(let i=0;i<parts.length;i++){const {b,count}=parts[i],{dy,angle}=state[i];gl.uniform1f(uniforms.partAngle,angle);gl.uniform3f(uniforms.offset,wp[0],dy-focus+wp[1],wp[2]);gl.bindBuffer(gl.ARRAY_BUFFER,b);for(const [j,type,normalized,offset] of [[0,gl.FLOAT,false,0],[1,gl.BYTE,true,12],[2,gl.UNSIGNED_BYTE,true,16]]){gl.enableVertexAttribArray(attrs[j]);gl.vertexAttribPointer(attrs[j],3,type,normalized,20,offset)}gl.drawArrays(gl.TRIANGLES,0,count)}
+  for(let i=0;i<parts.length;i++){const {b,count}=parts[i],{dx,dy,dz,angle}=state[i];gl.uniform1f(uniforms.partAngle,angle);gl.uniform3f(uniforms.offset,dx-focus[0]+wp[0],dy-focus[1]+wp[1],dz-focus[2]+wp[2]);gl.bindBuffer(gl.ARRAY_BUFFER,b);for(const [j,type,normalized,offset] of [[0,gl.FLOAT,false,0],[1,gl.BYTE,true,12],[2,gl.UNSIGNED_BYTE,true,16]]){gl.enableVertexAttribArray(attrs[j]);gl.vertexAttribPointer(attrs[j],3,type,normalized,20,offset)}gl.drawArrays(gl.TRIANGLES,0,count)}
  })}
  const points=new Map();
  const gesture=()=>{const [a,b]=points.values();return a&&b?{d:Math.hypot(a.x-b.x,a.y-b.y),x:(a.x+b.x)/2,y:(a.y+b.y)/2}:null};
  const zoomTo=z=>{zoom=clamp(z,.5,8);render()};
  function panBy(dx,dy){const h=Math.max(1,cv.getBoundingClientRect().height);pan[0]+=2*dx/h;pan[1]-=2*dy/h;render()}
  cv.addEventListener('pointerdown',e=>{if(points.size>=2)return;cv.setPointerCapture(e.pointerId);points.set(e.pointerId,{x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,button:e.button,time:Date.now(),multi:points.size>0});if(points.size===2)for(const p of points.values())p.multi=true});
- cv.addEventListener('pointermove',e=>{const p=points.get(e.pointerId);if(!p)return;const old={...p},g=gesture();p.x=e.clientX;p.y=e.clientY;if(points.size===1){if(panMode||p.button===1||p.button===2||e.shiftKey)panBy(p.x-old.x,p.y-old.y);else{const r=cv.getBoundingClientRect(),m=arcballDelta(arcballPoint(old.x,old.y,r),arcballPoint(p.x,p.y,r));if(m)orientation=ortho(matMul(m,orientation));render()}}else{const next=gesture();if(g&&next){panBy(next.x-g.x,next.y-g.y);if(g.d>10&&next.d>10)zoomTo(zoom*next.d/g.d)}}});
+ cv.addEventListener('pointermove',e=>{const p=points.get(e.pointerId);if(!p)return;const old={...p},g=gesture();p.x=e.clientX;p.y=e.clientY;if(points.size===1){if(panMode||p.button===1||p.button===2||e.shiftKey)panBy(p.x-old.x,p.y-old.y);else{const r=cv.getBoundingClientRect(),m=arcballDelta(arcballPoint(old.x,old.y,r),arcballPoint(p.x,p.y,r));if(m){orientation=ortho(matMul(m,orientation));autoView=false;}render()}}else{const next=gesture();if(g&&next){panBy(next.x-g.x,next.y-g.y);if(g.d>10&&next.d>10)zoomTo(zoom*next.d/g.d)}}});
  for(const event of ['pointerup','pointercancel','lostpointercapture'])cv.addEventListener(event,e=>{const p=points.get(e.pointerId);points.delete(e.pointerId);if(event==='pointerup'&&p&&!p.multi&&!panMode&&(p.button===0||p.button===undefined)&&Math.hypot(p.x-p.sx,p.y-p.sy)<6&&Date.now()-p.time<350)options.onTap?.()});
  cv.addEventListener('contextmenu',e=>e.preventDefault());
  cv.addEventListener('wheel',e=>{e.preventDefault();zoomTo(zoom*Math.exp(-e.deltaY*.0015))},{passive:false});
- cv.addEventListener('keydown',e=>{const k=e.key;if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','+','-','='].includes(k))return;e.preventDefault();if(k==='+'||k==='=')zoomTo(zoom*1.2);else if(k==='-')zoomTo(zoom/1.2);else{orientation=ortho(matMul(axisRot(k==='ArrowLeft'||k==='ArrowRight'?[0,1,0]:[1,0,0],k==='ArrowLeft'||k==='ArrowDown'?-.12:.12),orientation));render()}});
+ cv.addEventListener('keydown',e=>{const k=e.key;if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','+','-','='].includes(k))return;e.preventDefault();if(k==='+'||k==='=')zoomTo(zoom*1.2);else if(k==='-')zoomTo(zoom/1.2);else{autoView=false;orientation=ortho(matMul(axisRot(k==='ArrowLeft'||k==='ArrowRight'?[0,1,0]:[1,0,0],k==='ArrowLeft'||k==='ArrowDown'?-.12:.12),orientation));render()}});
  const observer=typeof ResizeObserver==='function'?new ResizeObserver(render):null;observer?.observe(cv);window.addEventListener('resize',render);render();
- return {setProgress(v){progress=clamp(Number(v)||0,0,1);render()},resume:render,zoomIn:()=>zoomTo(zoom*1.25),zoomOut:()=>zoomTo(zoom/1.25),setPanMode(v){panMode=!!v;cv.style.cursor=panMode?'move':'grab';return panMode},reset(){orientation=initial();zoom=1;pan=[0,0];render()},destroy(){if(disposed)return;disposed=true;if(frame)cancelAnimationFrame(frame);observer?.disconnect();window.removeEventListener('resize',render);for(const b of buffers.values())gl.deleteBuffer(b);gl.deleteBuffer(parts[11].b);gl.deleteProgram(program);gl.deleteShader(vs);gl.deleteShader(fs);gl.getExtension('WEBGL_lose_context')?.loseContext();cv.remove()}};
+ return {setProgress(v){progress=clamp(Number(v)||0,0,1);if(autoView)orientation=initial(progress);render()},resume:render,zoomIn:()=>zoomTo(zoom*1.25),zoomOut:()=>zoomTo(zoom/1.25),setPanMode(v){panMode=!!v;cv.style.cursor=panMode?'move':'grab';return panMode},reset(){autoView=true;orientation=initial(progress);zoom=1;pan=[0,0];render()},destroy(){if(disposed)return;disposed=true;if(frame)cancelAnimationFrame(frame);observer?.disconnect();window.removeEventListener('resize',render);for(const b of buffers.values())gl.deleteBuffer(b);gl.deleteBuffer(parts[11].b);gl.deleteProgram(program);gl.deleteShader(vs);gl.deleteShader(fs);gl.getExtension('WEBGL_lose_context')?.loseContext();cv.remove()}};
 }
 window.smbInstructionClutch={mount,stageNames};
 })();
