@@ -20,3 +20,15 @@
 #instructionsCrumbs .eq-top-search{flex:1 1 0}#instructionsCrumbs input::-webkit-search-cancel-button{-webkit-appearance:none;display:none}
 body.instructions-loading::after{opacity:1!important;background:var(--smb-loading-tint)!important;backdrop-filter:blur(var(--smb-loading-blur))!important;-webkit-backdrop-filter:blur(var(--smb-loading-blur))!important}
 @media(max-width:650px){.instructions-wrap{padding:10px 8px calc(16px + var(--safe-bottom))}.instruction-list{grid-template-columns:1fr;gap:9px}.instruction-list-card{padding:11px;gap:7px}.instruction-open{gap:8px}.instruction-book{width:34px;height:34px;flex-basis:34px}.instruction-book svg{width:20px;height:20px}.instruction-open strong{font-size:14px}.instruction-row-actions{gap:5px}.instruction-step-card{padding:12px;gap:10px}.instruction-step-text{font-size:15px}.instruction-photo{height:clamp(225px,65vw,340px)}}
+
+/* Read-only model, loaded only after pressing the step-specific 3D button. */
+.instruction-clutch-button{font-size:14px;font-weight:700}
+.instruction-clutch-dialog{max-width:900px}
+.instruction-clutch-dialog .eq-image-toolbar{flex:none}
+.instruction-clutch-area{height:min(72dvh,640px);min-height:160px;position:relative;display:grid;place-items:center;background:#f3f4f6;overflow:hidden}
+.instruction-clutch-canvas{display:block;width:100%;height:100%;min-width:0;min-height:0;touch-action:none;cursor:grab;outline:none}
+.instruction-clutch-canvas:active{cursor:grabbing}
+.instruction-clutch-control{font:600 22px/1 system-ui,sans-serif;touch-action:manipulation}
+.instruction-clutch-control:disabled{opacity:.45}
+.instruction-clutch-status{padding:18px;color:var(--text,#30343b);font-size:15px;text-align:center}
+@media(max-width:480px){.instruction-clutch-dialog .eq-image-controls{gap:4px}.instruction-clutch-dialog .eq-image-toolbar{gap:6px}.instruction-clutch-dialog .eq-image-action{width:34px;height:34px}}
