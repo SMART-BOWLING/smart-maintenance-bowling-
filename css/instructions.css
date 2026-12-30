@@ -21,14 +21,28 @@
 body.instructions-loading::after{opacity:1!important;background:var(--smb-loading-tint)!important;backdrop-filter:blur(var(--smb-loading-blur))!important;-webkit-backdrop-filter:blur(var(--smb-loading-blur))!important}
 @media(max-width:650px){.instructions-wrap{padding:10px 8px calc(16px + var(--safe-bottom))}.instruction-list{grid-template-columns:1fr;gap:9px}.instruction-list-card{padding:11px;gap:7px}.instruction-open{gap:8px}.instruction-book{width:34px;height:34px;flex-basis:34px}.instruction-book svg{width:20px;height:20px}.instruction-open strong{font-size:14px}.instruction-row-actions{gap:5px}.instruction-step-card{padding:12px;gap:10px}.instruction-step-text{font-size:15px}.instruction-photo{height:clamp(225px,65vw,340px)}}
 
-/* Read-only model, loaded only after pressing the step-specific 3D button. */
-.instruction-clutch-button{font-size:14px;font-weight:700}
-.instruction-clutch-dialog{max-width:900px}
-.instruction-clutch-dialog .eq-image-toolbar{flex:none}
-.instruction-clutch-area{height:min(72dvh,640px);min-height:160px;position:relative;display:grid;place-items:center;background:#f3f4f6;overflow:hidden}
+/* The model replaces only this schematic inside the same instruction card. */
+.instruction-clutch-area{position:relative;display:grid;place-items:center;overflow:hidden;width:100%;height:clamp(240px,48vw,500px);border-radius:7px;background:#f3f4f6}
 .instruction-clutch-canvas{display:block;width:100%;height:100%;min-width:0;min-height:0;touch-action:none;cursor:grab;outline:none}
 .instruction-clutch-canvas:active{cursor:grabbing}
-.instruction-clutch-control{font:600 22px/1 system-ui,sans-serif;touch-action:manipulation}
-.instruction-clutch-control:disabled{opacity:.45}
+.instruction-clutch-slot[hidden],.instruction-clutch-area[hidden],.instruction-clutch-slider-row[hidden],.instruction-photo[hidden]{display:none!important}
+.instruction-clutch-tabs{display:flex;gap:5px;align-items:center;flex:none}
+.instruction-clutch-tab{height:var(--smb-action-size,40px);border:0;border-radius:var(--smb-action-radius,8px);padding:0 12px;background:#edf0f4;color:#5f6d7c;font:600 14px system-ui;cursor:pointer;touch-action:manipulation}
+.instruction-clutch-tab[aria-pressed="true"]{background:#e1ece7;color:#356b59}
+.instruction-clutch-slider-row{display:grid;gap:5px;padding:0 2px 4px}
+.instruction-clutch-stage{font-size:13px;color:#576470;text-align:center;min-height:18px}
+.instruction-clutch-slider-line{display:flex;align-items:center;gap:6px}
+.instruction-clutch-slider{min-width:0;flex:1;width:100%;height:32px;margin:0;accent-color:#518273;touch-action:pan-y}
+.instruction-clutch-small:disabled{opacity:.4;cursor:default}
 .instruction-clutch-status{padding:18px;color:var(--text,#30343b);font-size:15px;text-align:center}
-@media(max-width:480px){.instruction-clutch-dialog .eq-image-controls{gap:4px}.instruction-clutch-dialog .eq-image-toolbar{gap:6px}.instruction-clutch-dialog .eq-image-action{width:34px;height:34px}}
+.instruction-clutch-status button{display:block;margin:8px auto 0}
+@media(max-width:650px){.instruction-clutch-area{height:clamp(225px,65vw,340px)}.instruction-clutch-tab{padding:0 10px}.instruction-clutch-slider-line{gap:4px}}
+
+.instruction-clutch-expand{position:absolute;top:7px;right:7px;z-index:1;background:#fff;box-shadow:0 1px 4px #0001}
+.instruction-clutch-dialog{max-width:1000px;height:calc(100dvh - 24px)}
+.instruction-clutch-dialog .instruction-clutch-area{height:auto;flex:1;min-height:0;border-radius:0}
+.instruction-clutch-dialog .instruction-clutch-slider-row{padding:12px}
+.instruction-clutch-dialog .instruction-clutch-expand{display:none}
+.instruction-clutch-dialog .eq-image-action[aria-pressed="true"]{background:#e1ece7;color:#356b59}
+.instruction-clutch-dialog .eq-image-toolbar{flex:none}
+@media(max-width:480px){.instruction-clutch-dialog{height:calc(100dvh - 16px)}.instruction-clutch-dialog .eq-image-controls{gap:4px}}

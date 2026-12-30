@@ -1191,14 +1191,32 @@ function arcballDelta(a,b){
 }
 
 const upperIds=['funnel10','funnel7','rearrunner','funnelbolt','funnelwasher','funnelkeps','tripbracket','tripbumper','tripspacer','tripbolt','runnerleft','runnerright','beltrunner','runnerouter','runnerinner','runnerbolt','runnerwasher'];
-// Only the assembled pose; no explode slider or per-part controls.
+// Instruction viewer: the already removed clutch, as in the service diagram.
+// Original meshes and spring/drive-plate motions, with each removal occupying
+// its own interval. The distributor shaft and hitch belong to the machine.
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
-let cachedParts;
-function assembledParts(){
- if(cachedParts)return cachedParts;
- const q=fullClutchMotion(0),th=clutchThreadPose(0),sp=springGeometry(q.relaxed,q.lift,q.detach);
- const parts=[[plate,0,0],[bracket,0,0],[screws,0,0],[pinionSteel,0,0],[pinionBronze,0,0],[driveSleeve,0,0],[frictionDisc,0,0],[clutchWasher,0,0],[drivePlate,th.relative,th.angle],[worm,0,0],[clutchWasher,washer2Seat,0],[sp.vertices,q.offset,PI],[nut,0,nutInitialAngle],[thrustWasher,0,0],[mainShaft,0,0],[shaftRollPin,0,0],[shaftRing,0,0],[hitchPin,0,0]];
- return cachedParts=parts;
+const ease=t=>{t=clamp(t,0,1);return t*t*(3-2*t)};
+const stageNames=['Пружина','Гайка','Наружная шайба','Ведущий диск','Регулировочный червяк','Фрикционный диск','Внутренняя шайба','Упорная шайба','Втулка привода','Бронзовая втулка','Шестерня'];
+const stageCount=stageNames.length;
+const meshes=[plate,bracket,screws,pinionSteel,pinionBronze,driveSleeve,frictionDisc,clutchWasher,drivePlate,worm,clutchWasher,null,nut,thrustWasher];
+const thread0=clutchThreadPose(0);
+function poses(v){
+ const q=clamp(v,0,1)*stageCount,step=i=>clamp(q-i,0,1),done=i=>ease(step(i));
+ const p=meshes.map((data,i)=>({data,dy:i===10?washer2Seat:0,angle:i===8?thread0.angle:i===11?PI:i===12?nutInitialAngle:0}));
+ // Spring: original key lift, release of torsion, and actual withdrawal
+ // through the two slots; only after release does the spring travel away.
+ const springQ=step(0),release=Math.min(springQ/.72,1),sp=springMotion(.18*release);
+ p[11].spring=[sp.relaxed,sp.lift,sp.detach];p[11].dy=sp.offset-120*ease((springQ-.72)/.28);
+ // Nut unwinds alone before the washer comes off.
+ const nutQ=step(1),turn=ease(nutQ/.55);p[12].dy=-nutTravel*turn-(115-nutTravel)*ease((nutQ-.55)/.45);p[12].angle=nutInitialAngle+TAU*nutTravel/nutPitch*turn;
+ p[10].dy=washer2Seat-100*done(2);
+ // Preserve the old helical engagement path. The drive plate alone rotates
+ // off its worm, then parks; the worm does not move until the following step.
+ const driveQ=step(3),thread=clutchThreadPose(ease(driveQ/.65));p[8].angle=thread.angle;p[8].dy=thread.relative+(-72+27)*ease((driveQ-.65)/.35);
+ p[9].dy=-46*done(4);p[6].dy=-32*done(5);p[7].dy=-20*done(6);
+ // The other side is stripped from the outside inward, one article at a time.
+ p[13].dy=125*done(7);p[5].dy=105*done(8);p[4].dy=58*done(9);p[3].dy=15*done(10);
+ return p;
 }
 function pack(data){
  const count=data.length/9,packed=new ArrayBuffer(count*20),f=new Float32Array(packed),n=new Int8Array(packed),col=new Uint8Array(packed);
@@ -1207,9 +1225,9 @@ function pack(data){
  col[b+16]=Math.round(clamp(data[j+6],0,1)*255);col[b+17]=Math.round(clamp(data[j+7],0,1)*255);col[b+18]=Math.round(clamp(data[j+8],0,1)*255);}
  return new Uint8Array(packed);
 }
-function mount(root){
+function mount(root,options={}){
  const cv=document.createElement('canvas');cv.className='instruction-clutch-canvas';cv.tabIndex=0;
- cv.setAttribute('aria-label','Муфта в сборе. Вращение пальцем, масштаб двумя пальцами или колесом мыши.');
+ cv.setAttribute('aria-label','Муфта. Вращение пальцем, перемещение и масштаб двумя пальцами, нажатие открывает большой просмотр.');
  root.replaceChildren(cv);
  const gl=cv.getContext('webgl',{antialias:true,alpha:false});
  if(!gl)throw Error('WebGL недоступен в этом браузере.');
@@ -1218,28 +1236,34 @@ function mount(root){
  gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);
  const loc=k=>gl.getUniformLocation(program,k),uniforms=Object.fromEntries(['rot','aspect','scale','offset','partAngle','partScale','partCenter','partAxis','partPivot','partMatte','depthRange'].map(k=>[k,loc(k)]));
  const attrs=['p','n','c'].map(k=>gl.getAttribLocation(program,k)),buffers=new Map();
- const parts=assembledParts().map(([data,dy,angle])=>{let b=buffers.get(data);if(!b){b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,pack(data),gl.STATIC_DRAW);buffers.set(data,b)}return {b,count:data.length/9,dy,angle}});
+ const parts=meshes.map((data,i)=>{if(!data)return {b:gl.createBuffer(),count:0};let b=buffers.get(data);if(!b){b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,pack(data),gl.STATIC_DRAW);buffers.set(data,b)}return {b,count:data.length/9}});
+ const bounds=data=>{let lo=Infinity,hi=-Infinity;for(let i=1;i<data.length;i+=9){lo=Math.min(lo,data[i]);hi=Math.max(hi,data[i])}return [lo,hi]};
+ const ranges=meshes.map(data=>data?bounds(data):null);
  const initial=()=>matMul(axisRot([0,0,1],PI/2),rotation(-.35,.83));
- const sp=springGeometry(0,0,0),bottom=Math.min(shaftTip,sp.clipY-springKeyT,nutBottom,hitchY-hitchR,assemblyBottom),top=Math.max(shaftEnd,thrustHigh,sleeveHigh);
- let orientation=initial(),zoom=1,focus=[0,(top+bottom)/2,0],frame=0,disposed=false;
- const initialScale=.016*Math.min(1,100/(100+Math.abs(sp.slide)*1.1),100/(top-bottom));
+ let orientation=initial(),zoom=1,progress=0,frame=0,disposed=false,springCache='',springRange=[0,0],pan=[0,0],panMode=false;
  function render(){if(disposed||frame)return;frame=requestAnimationFrame(()=>{frame=0;if(disposed||!cv.isConnected)return;
   const dpr=Math.min(window.devicePixelRatio||1,2),w=Math.max(1,Math.round(cv.clientWidth*dpr)),h=Math.max(1,Math.round(cv.clientHeight*dpr));if(w<2||h<2)return;
+  const state=poses(progress),spring=state[11],key=spring.spring.map(x=>x.toFixed(4)).join(':');
+  if(key!==springCache){springCache=key;const data=springGeometry(...spring.spring).vertices;springRange=bounds(data);gl.bindBuffer(gl.ARRAY_BUFFER,parts[11].b);gl.bufferData(gl.ARRAY_BUFFER,pack(data),gl.DYNAMIC_DRAW);parts[11].count=data.length/9}
+  let lo=Infinity,hi=-Infinity;for(let i=0;i<state.length;i++){const r=i===11?springRange:ranges[i];lo=Math.min(lo,r[0]+state[i].dy);hi=Math.max(hi,r[1]+state[i].dy)}
+  const focus=(hi+lo)/2,scale=1.58/Math.max(100,hi-lo)*Math.min(1,w/h)*zoom,wp=viewToWorld(orientation,[pan[0]/scale,pan[1]/scale,0]);
   if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}gl.viewport(0,0,w,h);gl.clearColor(.953,.959,.966,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);
-  gl.uniformMatrix3fv(uniforms.rot,false,new Float32Array(orientation));gl.uniform1f(uniforms.aspect,w/h);gl.uniform1f(uniforms.scale,initialScale*Math.min(1,w/h)*zoom);gl.uniform1f(uniforms.depthRange,1350);
+  gl.uniformMatrix3fv(uniforms.rot,false,new Float32Array(orientation));gl.uniform1f(uniforms.aspect,w/h);gl.uniform1f(uniforms.scale,scale);gl.uniform1f(uniforms.depthRange,1350);
   gl.uniform3f(uniforms.partScale,1,1,1);gl.uniform3f(uniforms.partCenter,0,0,0);gl.uniform3f(uniforms.partAxis,0,-1,0);gl.uniform3f(uniforms.partPivot,0,0,0);gl.uniform1f(uniforms.partMatte,0);
-  for(const {b,count,dy,angle} of parts){gl.uniform1f(uniforms.partAngle,angle);gl.uniform3f(uniforms.offset,-focus[0],dy-focus[1],-focus[2]);gl.bindBuffer(gl.ARRAY_BUFFER,b);for(const [i,type,normalized,offset] of [[0,gl.FLOAT,false,0],[1,gl.BYTE,true,12],[2,gl.UNSIGNED_BYTE,true,16]]){gl.enableVertexAttribArray(attrs[i]);gl.vertexAttribPointer(attrs[i],3,type,normalized,20,offset)}gl.drawArrays(gl.TRIANGLES,0,count)}
+  for(let i=0;i<parts.length;i++){const {b,count}=parts[i],{dy,angle}=state[i];gl.uniform1f(uniforms.partAngle,angle);gl.uniform3f(uniforms.offset,wp[0],dy-focus+wp[1],wp[2]);gl.bindBuffer(gl.ARRAY_BUFFER,b);for(const [j,type,normalized,offset] of [[0,gl.FLOAT,false,0],[1,gl.BYTE,true,12],[2,gl.UNSIGNED_BYTE,true,16]]){gl.enableVertexAttribArray(attrs[j]);gl.vertexAttribPointer(attrs[j],3,type,normalized,20,offset)}gl.drawArrays(gl.TRIANGLES,0,count)}
  })}
  const points=new Map();
- const pinch=()=>{const [a,b]=points.values();return a&&b?Math.hypot(a.x-b.x,a.y-b.y):0};
+ const gesture=()=>{const [a,b]=points.values();return a&&b?{d:Math.hypot(a.x-b.x,a.y-b.y),x:(a.x+b.x)/2,y:(a.y+b.y)/2}:null};
  const zoomTo=z=>{zoom=clamp(z,.5,8);render()};
- cv.addEventListener('pointerdown',e=>{if(points.size>=2)return;cv.setPointerCapture(e.pointerId);points.set(e.pointerId,{x:e.clientX,y:e.clientY})});
- cv.addEventListener('pointermove',e=>{const p=points.get(e.pointerId);if(!p)return;const old={...p},d=pinch();p.x=e.clientX;p.y=e.clientY;if(points.size===1){const r=cv.getBoundingClientRect(),m=arcballDelta(arcballPoint(old.x,old.y,r),arcballPoint(p.x,p.y,r));if(m)orientation=ortho(matMul(m,orientation));render()}else{const next=pinch();if(d>10&&next>10)zoomTo(zoom*next/d)}});
- for(const event of ['pointerup','pointercancel','lostpointercapture'])cv.addEventListener(event,e=>points.delete(e.pointerId));
+ function panBy(dx,dy){const h=Math.max(1,cv.getBoundingClientRect().height);pan[0]+=2*dx/h;pan[1]-=2*dy/h;render()}
+ cv.addEventListener('pointerdown',e=>{if(points.size>=2)return;cv.setPointerCapture(e.pointerId);points.set(e.pointerId,{x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,button:e.button,time:Date.now(),multi:points.size>0});if(points.size===2)for(const p of points.values())p.multi=true});
+ cv.addEventListener('pointermove',e=>{const p=points.get(e.pointerId);if(!p)return;const old={...p},g=gesture();p.x=e.clientX;p.y=e.clientY;if(points.size===1){if(panMode||p.button===1||p.button===2||e.shiftKey)panBy(p.x-old.x,p.y-old.y);else{const r=cv.getBoundingClientRect(),m=arcballDelta(arcballPoint(old.x,old.y,r),arcballPoint(p.x,p.y,r));if(m)orientation=ortho(matMul(m,orientation));render()}}else{const next=gesture();if(g&&next){panBy(next.x-g.x,next.y-g.y);if(g.d>10&&next.d>10)zoomTo(zoom*next.d/g.d)}}});
+ for(const event of ['pointerup','pointercancel','lostpointercapture'])cv.addEventListener(event,e=>{const p=points.get(e.pointerId);points.delete(e.pointerId);if(event==='pointerup'&&p&&!p.multi&&!panMode&&(p.button===0||p.button===undefined)&&Math.hypot(p.x-p.sx,p.y-p.sy)<6&&Date.now()-p.time<350)options.onTap?.()});
+ cv.addEventListener('contextmenu',e=>e.preventDefault());
  cv.addEventListener('wheel',e=>{e.preventDefault();zoomTo(zoom*Math.exp(-e.deltaY*.0015))},{passive:false});
  cv.addEventListener('keydown',e=>{const k=e.key;if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','+','-','='].includes(k))return;e.preventDefault();if(k==='+'||k==='=')zoomTo(zoom*1.2);else if(k==='-')zoomTo(zoom/1.2);else{orientation=ortho(matMul(axisRot(k==='ArrowLeft'||k==='ArrowRight'?[0,1,0]:[1,0,0],k==='ArrowLeft'||k==='ArrowDown'?-.12:.12),orientation));render()}});
  const observer=typeof ResizeObserver==='function'?new ResizeObserver(render):null;observer?.observe(cv);window.addEventListener('resize',render);render();
- return {zoomIn:()=>zoomTo(zoom*1.25),zoomOut:()=>zoomTo(zoom/1.25),reset(){orientation=initial();zoom=1;render()},destroy(){if(disposed)return;disposed=true;if(frame)cancelAnimationFrame(frame);observer?.disconnect();window.removeEventListener('resize',render);for(const b of buffers.values())gl.deleteBuffer(b);gl.deleteProgram(program);gl.deleteShader(vs);gl.deleteShader(fs);gl.getExtension('WEBGL_lose_context')?.loseContext();cv.remove()}};
+ return {setProgress(v){progress=clamp(Number(v)||0,0,1);render()},resume:render,zoomIn:()=>zoomTo(zoom*1.25),zoomOut:()=>zoomTo(zoom/1.25),setPanMode(v){panMode=!!v;cv.style.cursor=panMode?'move':'grab';return panMode},reset(){orientation=initial();zoom=1;pan=[0,0];render()},destroy(){if(disposed)return;disposed=true;if(frame)cancelAnimationFrame(frame);observer?.disconnect();window.removeEventListener('resize',render);for(const b of buffers.values())gl.deleteBuffer(b);gl.deleteBuffer(parts[11].b);gl.deleteProgram(program);gl.deleteShader(vs);gl.deleteShader(fs);gl.getExtension('WEBGL_lose_context')?.loseContext();cv.remove()}};
 }
-window.smbInstructionClutch={mount};
+window.smbInstructionClutch={mount,stageNames};
 })();
