@@ -1161,7 +1161,31 @@ shaftRollPin=new Float32Array(shaftRollPin);
 shaftRing=new Float32Array(shaftRing);
 hitchPin=new Float32Array(hitchPin);
 const vertexShader=`attribute vec3 p;attribute vec3 n;attribute vec3 c;uniform mat3 rot;uniform vec3 offset,partScale,partCenter,partAxis,partPivot;uniform float aspect,scale,partAngle,depthRange;varying vec3 normal,color;vec3 turn(vec3 v){float cs=cos(partAngle),sn=sin(partAngle);return v*cs+cross(partAxis,v)*sn+partAxis*dot(partAxis,v)*(1.-cs);}void main(){vec3 pv=partCenter+(p-partCenter)*partScale;vec3 pp=partPivot+turn(pv-partPivot);vec3 nn=turn(n);vec3 v=rot*(pp+offset);normal=rot*nn;color=c;gl_Position=vec4(v.x*scale/aspect,v.y*scale,-v.z/depthRange,1.);}`;
-const fragmentShader=`precision mediump float;uniform float partMatte;varying vec3 normal,color;void main(){vec3 n=normalize(normal);vec3 l=normalize(vec3(-.55,.8,.8));vec3 l2=normalize(vec3(.7,.18,.7));vec3 l3=normalize(vec3(.1,.9,-.65));float d=max(dot(n,l),0.);float f=max(dot(n,l2),0.);float r=max(dot(n,l3),0.);vec3 h=normalize(l+vec3(0.,0.,1.));vec3 h2=normalize(l2+vec3(0.,0.,1.));float spec=.33*pow(max(dot(n,h),0.),28.)+.16*pow(max(dot(n,h2),0.),12.);float fres=pow(1.-max(n.z,0.),3.);spec*=mix(1.,.28,partMatte);fres*=mix(1.,.45,partMatte);vec3 outc=color*(.43+.52*d+.19*f+.14*r)+vec3(spec+.055*fres);gl_FragColor=vec4(clamp(outc,0.,1.),1.);}`;
+// View-space studio lighting rather than a baked highlight: reflections
+// move naturally as the user turns the model. No external texture requests.
+const fragmentShader=`precision mediump float;
+uniform vec3 surface;varying vec3 normal,color;
+void main(){
+ vec3 n=normalize(normal),v=vec3(0.,0.,1.);
+ vec3 l1=normalize(vec3(-.55,.8,.8)),l2=normalize(vec3(.7,.18,.7)),l3=normalize(vec3(.1,.9,-.65));
+ float metal=surface.x,gloss=surface.y,rough=surface.z;
+ float d=max(dot(n,l1),0.),f=max(dot(n,l2),0.),r=max(dot(n,l3),0.);
+ vec3 h1=normalize(l1+v),h2=normalize(l2+v),ref=reflect(-v,n);
+ float power=mix(74.,15.,rough);
+ float s1=pow(max(dot(n,h1),0.),power),s2=pow(max(dot(n,h2),0.),power*.50);
+ // Broad softbox strips in the reflected direction produce a believable
+ // sheen on the polished black cover, sleeve, and silver machined faces.
+ float band=1.-smoothstep(.08,.44,abs(ref.y-.36));
+ float softbox=band*(.40+.60*smoothstep(-.8,.2,ref.x));
+ float strip=(1.-smoothstep(.06,.23,abs(ref.x+.38)))*(.45+.55*smoothstep(-.7,.4,ref.y));
+ float fres=pow(1.-max(n.z,0.),3.);
+ vec3 diffuse=color*(.34+.57*d+.21*f+.13*r);
+ vec3 tint=mix(vec3(.94,.96,1.),mix(color,vec3(.93,.95,.98),.55),metal);
+ vec3 metallic=color*(.32+.36*d+.14*f+.12*r+.26*softbox)+tint*metal*(.11+.15*softbox);
+ vec3 outc=mix(diffuse,metallic,metal)+tint*(.10+.48*gloss)*s1+tint*(.04+.23*gloss)*s2
+  +vec3(gloss*(.11*softbox+.10*strip)+.035*fres);
+ gl_FragColor=vec4(clamp(outc,0.,1.),1.);
+}`;
 function rotation(yaw,pitch){const c=Math.cos(yaw),s=Math.sin(yaw),a=Math.cos(pitch),b=Math.sin(pitch);return [c,b*s,-a*s,0,a,b,s,-b*c,a*c]}
 
 // Column-major rotations: all three camera axes are free, not coupled
@@ -1224,13 +1248,40 @@ function poses(v){
  p[3].dy=p[4].dy=35*done(10); // 070-006-686: housing and pressed bushing always together, exactly the same transform.
  return p;
 }
-function pack(data){
- const count=data.length/9,packed=new ArrayBuffer(count*20),f=new Float32Array(packed),n=new Int8Array(packed),col=new Uint8Array(packed);
+// Natural material colors agreed for the instruction model. The blue
+// worm and blue friction ring are separate shades/finishes. The pinion
+// retains its brass-colored pressed bushing without changing geometry.
+const materials=[
+ {base:[.76,.78,.81],surface:[.94,.88,.24]}, // silver clutch cover
+ {base:null,surface:[.35,.50,.48]}, // original blue retaining bracket
+ {base:[.70,.72,.75],surface:[.9,.80,.29]}, // screws
+ {base:[.64,.66,.69],surface:[.94,.78,.26]}, // steel pinion
+ {base:[.74,.55,.26],surface:[.92,.78,.29]}, // brass bush
+ {base:[.085,.095,.11],surface:[.42,.94,.20]}, // polished black drive sleeve
+ {base:[.20,.35,.55],surface:[.05,.23,.77]}, // satin blue friction ring
+ {base:[.68,.70,.73],surface:[.9,.80,.32]}, // steel washer
+ {base:[.075,.085,.10],surface:[.43,.96,.19]}, // gloss black formed cover
+ {base:[.115,.32,.70],surface:[.08,.55,.44]}, // blue worm
+ {base:[.68,.70,.73],surface:[.9,.80,.32]}, // identical steel washer
+ {base:[.70,.73,.76],surface:[.92,.83,.25]}, // steel spring and key
+ {base:[.65,.68,.71],surface:[.93,.82,.28]}, // steel nut
+ {base:[.70,.72,.75],surface:[.9,.79,.32]}, // steel thrust washer
+ {base:[.59,.62,.65],surface:[.92,.76,.31]}, // steel shaft
+ {base:null,surface:[.8,.60,.35]}, // pin
+ {base:null,surface:[.8,.60,.35]}, // circlip
+ {base:[.73,.75,.77],surface:[.9,.8,.3]} // retaining hitch pin
+];
+function pack(data,part){
+ const count=data.length/9,packed=new ArrayBuffer(count*20),f=new Float32Array(packed),n=new Int8Array(packed),col=new Uint8Array(packed),base=materials[part].base;
+ let avg=0;if(base){for(let j=0;j<data.length;j+=9)avg+=(data[j+6]+data[j+7]+data[j+8])/3;avg=Math.max(.2,avg/count)}
  for(let i=0,j=0;i<count;i++,j+=9){const k=i*5,b=i*20;f[k]=data[j];f[k+1]=data[j+1];f[k+2]=data[j+2];
  n[b+12]=Math.round(clamp(data[j+3],-1,1)*127);n[b+13]=Math.round(clamp(data[j+4],-1,1)*127);n[b+14]=Math.round(clamp(data[j+5],-1,1)*127);
- col[b+16]=Math.round(clamp(data[j+6],0,1)*255);col[b+17]=Math.round(clamp(data[j+7],0,1)*255);col[b+18]=Math.round(clamp(data[j+8],0,1)*255);}
+ const lum=(data[j+6]+data[j+7]+data[j+8])/3,shade=base?clamp(1+(lum-avg)*.72/avg,.60,1.22):1;
+ for(let c=0;c<3;c++)col[b+16+c]=Math.round(clamp(base?base[c]*shade:data[j+6+c],0,1)*255);
+ }
  return new Uint8Array(packed);
 }
+
 function mount(root,options={}){
  const cv=document.createElement('canvas');cv.className='instruction-clutch-canvas';cv.tabIndex=0;
  cv.setAttribute('aria-label','Муфта. Вращение пальцем, перемещение и масштаб двумя пальцами, нажатие открывает большой просмотр.');
@@ -1240,9 +1291,9 @@ function mount(root,options={}){
  const makeShader=(kind,src)=>{const s=gl.createShader(kind);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s};
  const vs=makeShader(gl.VERTEX_SHADER,vertexShader),fs=makeShader(gl.FRAGMENT_SHADER,fragmentShader),program=gl.createProgram();
  gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);
- const loc=k=>gl.getUniformLocation(program,k),uniforms=Object.fromEntries(['rot','aspect','scale','offset','partAngle','partScale','partCenter','partAxis','partPivot','partMatte','depthRange'].map(k=>[k,loc(k)]));
+ const loc=k=>gl.getUniformLocation(program,k),uniforms=Object.fromEntries(['rot','aspect','scale','offset','partAngle','partScale','partCenter','partAxis','partPivot','surface','depthRange'].map(k=>[k,loc(k)]));
  const attrs=['p','n','c'].map(k=>gl.getAttribLocation(program,k)),buffers=new Map();
- const parts=meshes.map((data,i)=>{if(!data)return {b:gl.createBuffer(),count:0};let b=buffers.get(data);if(!b){b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,pack(data),gl.STATIC_DRAW);buffers.set(data,b)}return {b,count:data.length/9}});
+ const parts=meshes.map((data,i)=>{if(!data)return {b:gl.createBuffer(),count:0};let b=buffers.get(data);if(!b){b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,pack(data,i),gl.STATIC_DRAW);buffers.set(data,b)}return {b,count:data.length/9}});
  const bounds=data=>{const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];for(let i=0;i<data.length;i+=9)for(let k=0;k<3;k++){lo[k]=Math.min(lo[k],data[i+k]);hi[k]=Math.max(hi[k],data[i+k])}return {lo,hi}};
  const ranges=meshes.map(data=>data?bounds(data):null);
  const initial=(progress=0)=>{const t=ease(progress*4);return matMul(axisRot([0,0,1],PI*(-.444+.085*t)),rotation(-.35,-.77+.45*t))};
@@ -1250,7 +1301,7 @@ function mount(root,options={}){
  function render(){if(disposed||frame)return;frame=requestAnimationFrame(()=>{frame=0;if(disposed||!cv.isConnected)return;
   const dpr=Math.min(window.devicePixelRatio||1,2),w=Math.max(1,Math.round(cv.clientWidth*dpr)),h=Math.max(1,Math.round(cv.clientHeight*dpr));if(w<2||h<2)return;
   const state=poses(progress),spring=state[11],key=spring.spring.map(x=>x.toFixed(4)).join(':');
-  if(key!==springCache){springCache=key;const data=springGeometry(...spring.spring).vertices;springRange=bounds(data);gl.bindBuffer(gl.ARRAY_BUFFER,parts[11].b);gl.bufferData(gl.ARRAY_BUFFER,pack(data),gl.DYNAMIC_DRAW);parts[11].count=data.length/9}
+  if(key!==springCache){springCache=key;const data=springGeometry(...spring.spring).vertices;springRange=bounds(data);gl.bindBuffer(gl.ARRAY_BUFFER,parts[11].b);gl.bufferData(gl.ARRAY_BUFFER,pack(data,11),gl.DYNAMIC_DRAW);parts[11].count=data.length/9}
   // Frame the actual projected exploded layout, including the separately
   // parked shaft. The model stays in view in the inline card and full screen.
   const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
@@ -1259,8 +1310,8 @@ function mount(root,options={}){
   const scale=.88/Math.max(1,(hi[0]-lo[0])/(2*w/h),(hi[1]-lo[1])/2)*zoom,wp=viewToWorld(orientation,[pan[0]/scale,pan[1]/scale,0]);
   if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}gl.viewport(0,0,w,h);gl.clearColor(.953,.959,.966,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);
   gl.uniformMatrix3fv(uniforms.rot,false,new Float32Array(orientation));gl.uniform1f(uniforms.aspect,w/h);gl.uniform1f(uniforms.scale,scale);gl.uniform1f(uniforms.depthRange,1350);
-  gl.uniform3f(uniforms.partScale,1,1,1);gl.uniform3f(uniforms.partCenter,0,0,0);gl.uniform3f(uniforms.partAxis,0,-1,0);gl.uniform3f(uniforms.partPivot,0,0,0);gl.uniform1f(uniforms.partMatte,0);
-  for(let i=0;i<parts.length;i++){const {b,count}=parts[i],{dx,dy,dz,angle}=state[i];gl.uniform1f(uniforms.partAngle,angle);gl.uniform3f(uniforms.offset,dx-focus[0]+wp[0],dy-focus[1]+wp[1],dz-focus[2]+wp[2]);gl.bindBuffer(gl.ARRAY_BUFFER,b);for(const [j,type,normalized,offset] of [[0,gl.FLOAT,false,0],[1,gl.BYTE,true,12],[2,gl.UNSIGNED_BYTE,true,16]]){gl.enableVertexAttribArray(attrs[j]);gl.vertexAttribPointer(attrs[j],3,type,normalized,20,offset)}gl.drawArrays(gl.TRIANGLES,0,count)}
+  gl.uniform3f(uniforms.partScale,1,1,1);gl.uniform3f(uniforms.partCenter,0,0,0);gl.uniform3f(uniforms.partAxis,0,-1,0);gl.uniform3f(uniforms.partPivot,0,0,0);
+  for(let i=0;i<parts.length;i++){const {b,count}=parts[i],{dx,dy,dz,angle}=state[i];gl.uniform1f(uniforms.partAngle,angle);gl.uniform3f(uniforms.surface,...materials[i].surface);gl.uniform3f(uniforms.offset,dx-focus[0]+wp[0],dy-focus[1]+wp[1],dz-focus[2]+wp[2]);gl.bindBuffer(gl.ARRAY_BUFFER,b);for(const [j,type,normalized,offset] of [[0,gl.FLOAT,false,0],[1,gl.BYTE,true,12],[2,gl.UNSIGNED_BYTE,true,16]]){gl.enableVertexAttribArray(attrs[j]);gl.vertexAttribPointer(attrs[j],3,type,normalized,20,offset)}gl.drawArrays(gl.TRIANGLES,0,count)}
  })}
  const points=new Map();
  const gesture=()=>{const [a,b]=points.values();return a&&b?{d:Math.hypot(a.x-b.x,a.y-b.y),x:(a.x+b.x)/2,y:(a.y+b.y)/2}:null};
