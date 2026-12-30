@@ -36,30 +36,49 @@ let clutchLoad=null,clutchInline=null;
 function disposeClutch(){if(!clutchInline)return;const c=clutchInline;clutchInline=null;c.destroy()}
 function loadClutch(){
  if(window.smbInstructionClutch)return Promise.resolve(window.smbInstructionClutch);
- if(!clutchLoad)clutchLoad=new Promise((resolve,reject)=>{const script=node('script');script.src=new URL('js/instruction-clutch.js?v=20261230-inline-clutch',document.baseURI).href;script.onload=()=>window.smbInstructionClutch?resolve(window.smbInstructionClutch):reject(Error('Модель недоступна'));script.onerror=()=>{script.remove();reject(Error('Не удалось загрузить 3D-модель'))};document.head.append(script)}).catch(e=>{clutchLoad=null;throw e});
+ if(!clutchLoad)clutchLoad=new Promise((resolve,reject)=>{const script=node('script');script.src=new URL('js/instruction-clutch.js?v=20261230-smooth-clutch',document.baseURI).href;script.onload=()=>window.smbInstructionClutch?resolve(window.smbInstructionClutch):reject(Error('Модель недоступна'));script.onerror=()=>{script.remove();reject(Error('Не удалось загрузить 3D-модель'))};document.head.append(script)}).catch(e=>{clutchLoad=null;throw e});
  return clutchLoad;
 }
 function addClutchPhoto(card,s,i){
  const photo=picture(s,i),modelSlot=node('div','instruction-clutch-slot'),area=node('div','instruction-clutch-area'),sliderRow=node('div','instruction-clutch-slider-row'),label=node('div','instruction-clutch-stage','Муфта в сборе'),slider=node('input','instruction-clutch-slider');
- let active=false,alive=true,model=null,loadingModel=false,progress=0,names=[],modal=null,panMode=false;
- slider.type='range';slider.min='0';slider.max='1100';slider.step='1';slider.value='0';slider.disabled=true;slider.setAttribute('aria-label','Поэтапная разборка муфты');sliderRow.hidden=true;modelSlot.hidden=true;
+ let active=true,alive=true,model=null,loadingModel=false,progress=0,targetProgress=0,names=[],modal=null,panMode=false,clutchObserver=null,animation=0,lastDraw=0;
+ slider.type='range';slider.min='0';slider.max='1200';slider.step='1';slider.value='0';slider.disabled=true;slider.setAttribute('aria-label','Поэтапная разборка муфты');sliderRow.hidden=true;modelSlot.hidden=false;photo.hidden=true;area.append(node('div','instruction-clutch-status','Загрузка 3D…'));
  const sbtn=button('instruction-clutch-tab','Схема',()=>switchMode(false)),mbtn=button('instruction-clutch-tab','3D',()=>switchMode(true));
- const tabs=node('div','instruction-clutch-tabs');tabs.setAttribute('role','group');tabs.setAttribute('aria-label','Режим просмотра');tabs.append(sbtn,mbtn);sbtn.setAttribute('aria-pressed','true');mbtn.setAttribute('aria-pressed','false');
+ const tabs=node('div','instruction-clutch-tabs');tabs.setAttribute('role','group');tabs.setAttribute('aria-label','Режим просмотра');tabs.append(sbtn,mbtn);sbtn.setAttribute('aria-pressed','false');mbtn.setAttribute('aria-pressed','true');
  const back=button('instruction-icon instruction-clutch-small','Предыдущий этап',()=>jump(-1),'prevStage'),next=button('instruction-icon instruction-clutch-small','Следующий этап',()=>jump(1),'nextStage'),resetView=button('instruction-icon instruction-clutch-small','Сбросить ракурс',()=>model?.reset(),'resetView');
- const sliderLine=node('div','instruction-clutch-slider-line');sliderLine.append(back,slider,next,resetView);sliderRow.append(label,sliderLine);modelSlot.append(area,sliderRow);card.append(photo,modelSlot);
+ const sliderLine=node('div','instruction-clutch-slider-line');sliderLine.append(back,slider,next,resetView);sliderRow.append(label,sliderLine);modelSlot.append(area);card.append(photo,modelSlot);
  function updateStage(){
   const pos=progress*names.length,step=Math.min(names.length,Math.max(1,Math.ceil(pos-1e-7)));
   const title=progress<=0?'Муфта в сборе':progress>=1?'Муфта разобрана':step+' / '+names.length+' · '+names[step-1];
-  label.textContent=title;slider.setAttribute('aria-valuetext',title);back.disabled=!model||progress<=0;next.disabled=!model||progress>=1;resetView.disabled=!model;
+  label.textContent=title;slider.setAttribute('aria-valuetext',title);back.disabled=!model||targetProgress<=0;next.disabled=!model||targetProgress>=1;resetView.disabled=!model;
  }
- function setProgress(raw){progress=Math.max(0,Math.min(1,raw));slider.value=String(Math.round(progress*1100));model?.setProgress(progress);updateStage()}
- function jump(d){const v=progress*names.length;if(!names.length)return;setProgress((d>0?Math.floor(v+1e-6)+1:Math.ceil(v-1e-6)-1)/names.length)}
- slider.addEventListener('input',()=>setProgress(Number(slider.value)/1100));updateStage();
+ function applyProgress(v,moveThumb){progress=Math.max(0,Math.min(1,v));if(moveThumb)slider.value=String(Math.round(progress*Number(slider.max)));model?.setProgress(progress);updateStage()}
+ function stopAnimation(){if(animation)cancelAnimationFrame(animation);animation=0;targetProgress=progress;slider.value=String(Math.round(progress*Number(slider.max)));updateStage()}
+ function animateTo(raw,byArrow=false){
+  if(!model||!modal)return;const goal=Math.max(0,Math.min(1,raw)),start=progress,distance=Math.abs(goal-start);
+  if(animation)cancelAnimationFrame(animation);animation=0;targetProgress=goal;
+  if(distance<1e-6){applyProgress(goal,true);return}
+  // A step button traverses a whole mechanical operation smoothly instead
+  // of jumping. Manual scrubbing follows the target with bounded speed.
+  const springStep=byArrow&&Math.floor(Math.min(start,goal)*names.length+1e-6)===1;const perStep=springStep?2100:1600;const duration=byArrow?Math.max(perStep,Math.min(6500,distance*names.length*perStep)):Math.max(240,Math.min(6500,240+distance*12000));
+  let since=null;lastDraw=0;updateStage();
+  function tick(now){
+   animation=0;if(!alive||!modal||!model)return;if(since===null)since=now;
+   const t=Math.max(0,Math.min(1,(now-since)/duration)),u=t*t*(3-2*t);
+   // 30fps is sufficient for an exploded view; avoid rebuilding spring
+   // geometry on every display refresh on a phone.
+   if(t===1||!lastDraw||now-lastDraw>=30){lastDraw=now;applyProgress(start+(goal-start)*u,byArrow||t===1)}
+   if(t<1)animation=requestAnimationFrame(tick);else targetProgress=progress;
+  }
+  animation=requestAnimationFrame(tick);
+ }
+ function jump(d){const v=targetProgress*names.length;if(!names.length)return;animateTo((d>0?Math.floor(v+1e-6)+1:Math.ceil(v-1e-6)-1)/names.length,true)}
+ slider.addEventListener('input',()=>animateTo(Number(slider.value)/Number(slider.max)));updateStage();
  function switchMode(value){
-  if(!alive)return;active=value;photo.hidden=value;modelSlot.hidden=!value;sliderRow.hidden=!value;sbtn.setAttribute('aria-pressed',String(!value));mbtn.setAttribute('aria-pressed',String(value));
+  if(!alive)return;active=value;photo.hidden=value;modelSlot.hidden=!value;sbtn.setAttribute('aria-pressed',String(!value));mbtn.setAttribute('aria-pressed',String(value));
   if(!value)return;if(model){model.resume();return}if(loadingModel)return;
-  loadingModel=true;area.replaceChildren(node('div','instruction-clutch-status','Загрузка 3D…'));
-  loadClutch().then(m=>{loadingModel=false;if(!alive||!card.isConnected||!active)return;model=m.mount(area,{onTap:openFull});const expand=button('instruction-icon instruction-clutch-expand','Развернуть 3D',openFull,'expandView');area.append(expand);names=m.stageNames;slider.disabled=false;setProgress(progress)}).catch(e=>{loadingModel=false;if(!alive||!active)return;const msg=node('div','instruction-clutch-status',e.message||'Не удалось открыть 3D-модель');msg.append(button('instruction-clutch-tab','Повторить',()=>switchMode(true)));area.replaceChildren(msg)});
+  clutchObserver?.disconnect();clutchObserver=null;loadingModel=true;area.replaceChildren(node('div','instruction-clutch-status','Загрузка 3D…'));
+  loadClutch().then(m=>{loadingModel=false;if(!alive||!card.isConnected||!active)return;model=m.mount(area,{onTap:openFull});const expand=button('instruction-icon instruction-clutch-expand','Развернуть 3D',openFull,'expandView');area.append(expand);names=m.stageNames;slider.max=String(names.length*100);slider.disabled=false;targetProgress=progress;applyProgress(progress,true)}).catch(e=>{loadingModel=false;if(!alive||!active)return;const msg=node('div','instruction-clutch-status',e.message||'Не удалось открыть 3D-модель');msg.append(button('instruction-clutch-tab','Повторить',()=>switchMode(true)));area.replaceChildren(msg)});
  }
  function openFull(){
   if(!alive||!active||!model||modal)return;closeViewer();
@@ -69,11 +88,14 @@ function addClutchPhoto(card,s,i){
   bar.append(node('strong','','3D — муфта'),group);
   // Move the existing canvas and slider, not a second renderer; retain the
   // chosen angle, zoom and disassembly position on closing the large view.
-  modelSlot.style.minHeight=modelSlot.getBoundingClientRect().height+'px';d.append(bar,area,sliderRow);modal=d;viewer=d;d.setAttribute('aria-label','3D-модель муфты');document.body.append(d);
-  d._onClose=()=>{modal=null;modelSlot.style.minHeight='';modelSlot.append(area,sliderRow);panMode=false;model?.setPanMode(false);model?.resume()};
+  modelSlot.style.minHeight=modelSlot.getBoundingClientRect().height+'px';sliderRow.hidden=false;d.append(bar,area,sliderRow);modal=d;viewer=d;d.setAttribute('aria-label','3D-модель муфты');document.body.append(d);
+  d._onClose=()=>{stopAnimation();modal=null;sliderRow.hidden=true;sliderRow.remove();modelSlot.style.minHeight='';modelSlot.append(area);panMode=false;model?.setPanMode(false);model?.resume()};
   d.addEventListener('cancel',e=>{e.preventDefault();closeViewer()});d.addEventListener('close',()=>{if(viewer===d)closeViewer()});d.showModal();model.resume();
  }
- clutchInline={destroy(){alive=false;if(modal&&viewer===modal)closeViewer();model?.destroy();model=null}};
+ clutchInline={destroy(){alive=false;clutchObserver?.disconnect();stopAnimation();if(modal&&viewer===modal)closeViewer();model?.destroy();model=null}};
+ // Default to 3D but do not load this heavy model on unrelated pages or
+ // until the instruction photo is approaching the visible scroll area.
+ if(typeof IntersectionObserver==='function'){clutchObserver=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting)&&alive&&active)switchMode(true)},{root:host,rootMargin:'300px'});clutchObserver.observe(card)}else requestAnimationFrame(()=>{if(alive&&active)switchMode(true)});
  return tabs;
 }
 function picture(s,i){const b=button('instruction-photo','',()=>openPhoto(s,b.querySelector('img')?.src));b.setAttribute('aria-label','Открыть фото');const missing=()=>{b.classList.remove('smb-photo-pending');b.disabled=true;b.replaceChildren(node('span','instruction-photo-placeholder','Фото недоступно'))};if(!s.photo_public_id){missing();return b}

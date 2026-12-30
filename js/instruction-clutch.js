@@ -1219,7 +1219,7 @@ const upperIds=['funnel10','funnel7','rearrunner','funnelbolt','funnelwasher','f
 // The bronze pressed bushing and geared steel body are one pinion assembly.
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const ease=t=>{t=clamp(t,0,1);return t*t*(3-2*t)};
-const stageNames=['Пружина и фиксатор','Гайка','Наружная шайба','Ведущий диск','Регулировочный червяк','Фрикционный диск','Внутренняя шайба','Вал','Упорная шайба','Втулка привода','Шестерня в сборе'];
+const stageNames=['Скоба','Пружина','Гайка','Наружная шайба','Ведущий диск','Регулировочный червяк','Фрикционный диск','Внутренняя шайба','Вал','Упорная шайба','Втулка привода','Шестерня в сборе'];
 const stageCount=stageNames.length;
 const meshes=[plate,bracket,screws,pinionSteel,pinionBronze,driveSleeve,frictionDisc,clutchWasher,drivePlate,worm,clutchWasher,null,nut,thrustWasher,mainShaft,shaftRollPin,shaftRing,hitchPin];
 const thread0=clutchThreadPose(0);
@@ -1228,24 +1228,25 @@ function poses(v){
  const p=meshes.map((data,i)=>({data,dx:0,dy:i===10?washer2Seat:0,dz:0,angle:i===8?thread0.angle:i===11?PI:i===12?nutInitialAngle:0}));
  // First release the retaining clip radially, then use the original
  // spring-key lift, unwinding, and hook withdrawal from the two slots.
- const springQ=step(0),hitchPull=ease(springQ/.12),hitchAway=ease((springQ-.12)/.15),release=clamp((springQ-.27)/.53,0,1),sp=springMotion(.18*release);
+ const clipQ=step(0),hitchPull=ease(clipQ/.52),hitchAway=ease((clipQ-.52)/.48);
  p[17].dx=87.5*hitchPull;p[17].dy=-310*hitchAway;
- p[11].spring=[sp.relaxed,sp.lift,sp.detach];p[11].dy=sp.offset-257*ease((springQ-.80)/.20);
+ const springQ=step(1),release=clamp(springQ/.72,0,1),sp=springMotion(.18*release);
+ p[11].spring=[sp.relaxed,sp.lift,sp.detach];p[11].dy=sp.offset-257*ease((springQ-.72)/.28);
  // Nut unwinds alone before the washer comes off.
- const nutQ=step(1),turn=ease(nutQ/.55);p[12].dy=-nutTravel*turn-(222-nutTravel)*ease((nutQ-.55)/.45);p[12].angle=nutInitialAngle+TAU*nutTravel/nutPitch*turn;
- p[10].dy=washer2Seat-183*done(2);
+ const nutQ=step(2),turn=ease(nutQ/.55);p[12].dy=-nutTravel*turn-(222-nutTravel)*ease((nutQ-.55)/.45);p[12].angle=nutInitialAngle+TAU*nutTravel/nutPitch*turn;
+ p[10].dy=washer2Seat-183*done(3);
  // Preserve helical engagement: only the drive plate rotates off its worm.
- const driveQ=step(3),thread=clutchThreadPose(ease(driveQ/.65));p[8].angle=thread.angle;p[8].dy=thread.relative+(-146+27)*ease((driveQ-.65)/.35);
- p[9].dy=-100*done(4);p[6].dy=-68*done(5);p[7].dy=-38*done(6);
+ const driveQ=step(4),thread=clutchThreadPose(ease(driveQ/.65));p[8].angle=thread.angle;p[8].dy=thread.relative+(-146+27)*ease((driveQ-.65)/.35);
+ p[9].dy=-100*done(5);p[6].dy=-68*done(6);p[7].dy=-38*done(7);
  // Withdraw the shaft axially until its threaded nose clears the sleeve and
  // washer. Only then park the entire shaft, including its pin and circlip,
  // on a parallel line away from the other articles.
- const sh=step(7),pull=ease(sh/.46),away=ease((sh-.46)/.24),park=ease((sh-.70)/.30);
+ const sh=step(8),pull=ease(sh/.46),away=ease((sh-.46)/.24),park=ease((sh-.70)/.30);
  const shaftY=85*pull-146.65*park,shaftX=105*Math.cos(.35)*away,shaftZ=-105*Math.sin(.35)*away;
  for(const i of [14,15,16]){p[i].dx=shaftX;p[i].dy=shaftY;p[i].dz=shaftZ}
  // Strip the remaining serviceable articles from the positive side.
- p[13].dy=140*done(8);p[5].dy=100*done(9);
- p[3].dy=p[4].dy=35*done(10); // 070-006-686: housing and pressed bushing always together, exactly the same transform.
+ p[13].dy=140*done(9);p[5].dy=100*done(10);
+ p[3].dy=p[4].dy=35*done(11); // 070-006-686: housing and pressed bushing always together, exactly the same transform.
  return p;
 }
 // Natural material colors agreed for the instruction model. The blue
