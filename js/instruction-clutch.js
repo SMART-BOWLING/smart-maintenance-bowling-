@@ -570,12 +570,12 @@ for(const a of [wormA0,wormA1]){
 
 
 // Marking on the outward (short hub) face, in the same area as the manual.
-const markColor=[.085,.09,.095],markA=wormA0+.64,markR=11.2;
+const markColor=[.98,.98,.98],markA=wormA0+.64,markR=11.2,wormMarkStart=worm.length;
 function markP(u,v){
  const r=markR+v,a=markA-u/r;return pos(r,a,wormFlangeY(a,r)-wormFlangeT-.025);
 }
 function markLine(u,v,x,y){
- const l=Math.hypot(x-u,y-v)||1,w=.095,du=-(y-v)*w/l,dv=(x-u)*w/l;
+ const l=Math.hypot(x-u,y-v)||1,w=.12,du=-(y-v)*w/l,dv=(x-u)*w/l;
  quad(worm,markP(u+du,v+dv),markP(x+du,y+dv),markP(x-du,y-dv),markP(u-du,v-dv),markColor,[0,-1,0]);
 }
 const glyphs=[
@@ -584,7 +584,7 @@ const glyphs=[
  [[0,1.65,1.0,1.65],[.5,1.65,.5,0]]
 ];
 for(let j=0;j<3;j++)for(const [x,y,X,Y] of glyphs[j]){
- const u=-2.0+j*1.42;markLine(u+x,y-.7,u+X,Y-.7);
+ const u=-2.0+j*1.42;markLine((u+x)*1.30,(y-.7)*1.30,(u+X)*1.30,(Y-.7)*1.30);
 }
 
 function clutchThreadPose(spread){
@@ -1258,7 +1258,7 @@ const materials=[
  {base:[.64,.66,.69],surface:[.94,.78,.26]}, // steel pinion
  {base:[.74,.55,.26],surface:[.92,.78,.29]}, // brass bush
  {base:[.085,.095,.11],surface:[.42,.94,.20]}, // polished black drive sleeve
- {base:[.20,.35,.55],surface:[.05,.23,.77]}, // satin blue friction ring
+ {base:[.115,.32,.70],surface:[.05,.23,.77]}, // same cobalt blue as worm, satin friction surface
  {base:[.68,.70,.73],surface:[.9,.80,.32]}, // steel washer
  {base:[.075,.085,.10],surface:[.43,.96,.19]}, // gloss black formed cover
  {base:[.115,.32,.70],surface:[.08,.55,.44]}, // blue worm
@@ -1277,7 +1277,7 @@ function pack(data,part){
  for(let i=0,j=0;i<count;i++,j+=9){const k=i*5,b=i*20;f[k]=data[j];f[k+1]=data[j+1];f[k+2]=data[j+2];
  n[b+12]=Math.round(clamp(data[j+3],-1,1)*127);n[b+13]=Math.round(clamp(data[j+4],-1,1)*127);n[b+14]=Math.round(clamp(data[j+5],-1,1)*127);
  const lum=(data[j+6]+data[j+7]+data[j+8])/3,shade=base?clamp(1+(lum-avg)*.72/avg,.60,1.22):1;
- for(let c=0;c<3;c++)col[b+16+c]=Math.round(clamp(base?base[c]*shade:data[j+6+c],0,1)*255);
+ for(let c=0;c<3;c++)col[b+16+c]=Math.round(clamp(part===9&&j>=wormMarkStart?markColor[c]:base?base[c]*shade:data[j+6+c],0,1)*255);
  }
  return new Uint8Array(packed);
 }
