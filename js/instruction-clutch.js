@@ -1237,16 +1237,20 @@ function mount(root,options={}){
  const loc=k=>gl.getUniformLocation(program,k),uniforms=Object.fromEntries(['rot','aspect','scale','offset','partAngle','partScale','partCenter','partAxis','partPivot','partMatte','depthRange'].map(k=>[k,loc(k)]));
  const attrs=['p','n','c'].map(k=>gl.getAttribLocation(program,k)),buffers=new Map();
  const parts=meshes.map((data,i)=>{if(!data)return {b:gl.createBuffer(),count:0};let b=buffers.get(data);if(!b){b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,pack(data),gl.STATIC_DRAW);buffers.set(data,b)}return {b,count:data.length/9}});
- const bounds=data=>{let lo=Infinity,hi=-Infinity;for(let i=1;i<data.length;i+=9){lo=Math.min(lo,data[i]);hi=Math.max(hi,data[i])}return [lo,hi]};
+ const bounds=data=>{const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];for(let i=0;i<data.length;i+=9)for(let k=0;k<3;k++){lo[k]=Math.min(lo[k],data[i+k]);hi[k]=Math.max(hi[k],data[i+k])}return {lo,hi}};
  const ranges=meshes.map(data=>data?bounds(data):null);
- const initial=()=>matMul(axisRot([0,0,1],PI/2),rotation(-.35,.83));
- let orientation=initial(),zoom=1,progress=0,frame=0,disposed=false,springCache='',springRange=[0,0],pan=[0,0],panMode=false;
+ const initial=()=>matMul(axisRot([0,0,1],PI*0.62),rotation(-.35,.30));
+ let orientation=initial(),zoom=1,progress=0,frame=0,disposed=false,springCache='',springRange={lo:[0,0,0],hi:[0,0,0]},pan=[0,0],panMode=false;
  function render(){if(disposed||frame)return;frame=requestAnimationFrame(()=>{frame=0;if(disposed||!cv.isConnected)return;
   const dpr=Math.min(window.devicePixelRatio||1,2),w=Math.max(1,Math.round(cv.clientWidth*dpr)),h=Math.max(1,Math.round(cv.clientHeight*dpr));if(w<2||h<2)return;
   const state=poses(progress),spring=state[11],key=spring.spring.map(x=>x.toFixed(4)).join(':');
   if(key!==springCache){springCache=key;const data=springGeometry(...spring.spring).vertices;springRange=bounds(data);gl.bindBuffer(gl.ARRAY_BUFFER,parts[11].b);gl.bufferData(gl.ARRAY_BUFFER,pack(data),gl.DYNAMIC_DRAW);parts[11].count=data.length/9}
-  let lo=Infinity,hi=-Infinity;for(let i=0;i<state.length;i++){const r=i===11?springRange:ranges[i];lo=Math.min(lo,r[0]+state[i].dy);hi=Math.max(hi,r[1]+state[i].dy)}
-  const focus=(hi+lo)/2,scale=1.58/Math.max(100,hi-lo)*Math.min(1,w/h)*zoom,wp=viewToWorld(orientation,[pan[0]/scale,pan[1]/scale,0]);
+  let lo=Infinity,hi=-Infinity;for(let i=0;i<state.length;i++){const r=i===11?springRange:ranges[i];lo=Math.min(lo,r.lo[1]+state[i].dy);hi=Math.max(hi,r.hi[1]+state[i].dy)}
+  const focus=(hi+lo)/2,span=[0,0];
+  // Fit the silhouette in the actual card/window aspect, not just the shaft length.
+  // Use conservative posed box corners, so a part never falls outside the initial view.
+  for(let i=0;i<state.length;i++){const r=i===11?springRange:ranges[i],p=state[i],cs=Math.cos(p.angle),sn=Math.sin(p.angle);for(const x of [r.lo[0],r.hi[0]])for(const y0 of [r.lo[1],r.hi[1]])for(const z of [r.lo[2],r.hi[2]]){const X=x*cs-z*sn,Y=y0+p.dy-focus,Z=x*sn+z*cs;for(let k=0;k<2;k++)span[k]=Math.max(span[k],Math.abs(orientation[k]*X+orientation[k+3]*Y+orientation[k+6]*Z))}}
+  const scale=.88/Math.max(1,span[0]/(w/h),span[1])*zoom,wp=viewToWorld(orientation,[pan[0]/scale,pan[1]/scale,0]);
   if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}gl.viewport(0,0,w,h);gl.clearColor(.953,.959,.966,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);
   gl.uniformMatrix3fv(uniforms.rot,false,new Float32Array(orientation));gl.uniform1f(uniforms.aspect,w/h);gl.uniform1f(uniforms.scale,scale);gl.uniform1f(uniforms.depthRange,1350);
   gl.uniform3f(uniforms.partScale,1,1,1);gl.uniform3f(uniforms.partCenter,0,0,0);gl.uniform3f(uniforms.partAxis,0,-1,0);gl.uniform3f(uniforms.partPivot,0,0,0);gl.uniform1f(uniforms.partMatte,0);
