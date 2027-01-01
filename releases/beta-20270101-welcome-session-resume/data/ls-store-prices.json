@@ -1,0 +1,357 @@
+{
+  "checked_on": "2026-12-29",
+  "currency": "UAH",
+  "source": "https://ls1.prom.ua/ua/product_list",
+  "entries": [
+    {
+      "sku": "070-001-707",
+      "price_uah": 171.45,
+      "url": "https://ls1.prom.ua/ua/p2115734834-070-001-707.html"
+    },
+    {
+      "sku": "088-004-607",
+      "price_uah": 33303.15,
+      "url": "https://ls1.prom.ua/ua/p2129731982-088-004-607.html"
+    },
+    {
+      "sku": "088-004-606",
+      "price_uah": 33303.15,
+      "url": "https://ls1.prom.ua/ua/p2129734116-088-004-606.html"
+    },
+    {
+      "sku": "809-849-125",
+      "price_uah": 23.85,
+      "url": "https://ls1.prom.ua/ua/p2128665258-809-849-125.html"
+    },
+    {
+      "sku": "090-005-544",
+      "price_uah": 1373.4,
+      "url": "https://ls1.prom.ua/ua/p2128647534-090-005-544.html"
+    },
+    {
+      "sku": "810-249-240",
+      "price_uah": 23.85,
+      "url": "https://ls1.prom.ua/ua/p2128659893-810-249-240.html"
+    },
+    {
+      "sku": "088-004-638",
+      "price_uah": 3090.15,
+      "url": "https://ls1.prom.ua/ua/p2128304935-088-004-638.html"
+    },
+    {
+      "sku": "938-101-015",
+      "price_uah": 68.85,
+      "url": "https://ls1.prom.ua/ua/p2128303761-938-101-015.html"
+    },
+    {
+      "sku": "808-957-120",
+      "price_uah": 61.65,
+      "url": "https://ls1.prom.ua/ua/p2128303201-808-957-120.html"
+    },
+    {
+      "sku": "872-000-602",
+      "price_uah": 13.95,
+      "url": "https://ls1.prom.ua/ua/p2128301232-872-000-602.html"
+    },
+    {
+      "sku": "709-013-068",
+      "price_uah": 68.85,
+      "url": "https://ls1.prom.ua/ua/p2128265205-709-013-068.html"
+    },
+    {
+      "sku": "844-049-002",
+      "price_uah": 27.45,
+      "url": "https://ls1.prom.ua/ua/p2128264541-844-049-002.html"
+    },
+    {
+      "sku": "844-057-002",
+      "price_uah": 13.95,
+      "url": "https://ls1.prom.ua/ua/p2128264041-844-057-002.html"
+    },
+    {
+      "sku": "090-005-640",
+      "price_uah": 185.4,
+      "url": "https://ls1.prom.ua/ua/p2128263066-090-005-640.html"
+    },
+    {
+      "sku": "830-057-002",
+      "price_uah": 27.45,
+      "url": "https://ls1.prom.ua/ua/p2128258133-830-057-002.html"
+    },
+    {
+      "sku": "801-149-100",
+      "price_uah": 23.85,
+      "url": "https://ls1.prom.ua/ua/p2128259995-801-149-100.html"
+    },
+    {
+      "sku": "807-650-050",
+      "price_uah": 17.1,
+      "url": "https://ls1.prom.ua/ua/p2128261363-807-650-050.html"
+    },
+    {
+      "sku": "090-005-629",
+      "price_uah": 171.45,
+      "url": "https://ls1.prom.ua/ua/p2128258830-090-005-629.html"
+    },
+    {
+      "sku": "801-149-127",
+      "price_uah": 23.85,
+      "url": "https://ls1.prom.ua/ua/p2128262056-801-149-127.html"
+    },
+    {
+      "sku": "809-865-245",
+      "price_uah": 20.7,
+      "url": "https://ls1.prom.ua/ua/p2128247958-809-865-245.html"
+    },
+    {
+      "sku": "844-065-002",
+      "price_uah": 13.95,
+      "url": "https://ls1.prom.ua/ua/p2128248464-844-065-002.html"
+    },
+    {
+      "sku": "840-039-002",
+      "price_uah": 27.45,
+      "url": "https://ls1.prom.ua/ua/p2128255232-840-039-002.html"
+    },
+    {
+      "sku": "070-006-282",
+      "price_uah": 68.85,
+      "url": "https://ls1.prom.ua/ua/p2128251316-070-006-282.html"
+    },
+    {
+      "sku": "963-200-002",
+      "price_uah": 13.95,
+      "url": "https://ls1.prom.ua/ua/p2128253939-963-200-002.html"
+    },
+    {
+      "sku": "190-001-490",
+      "price_uah": 137.25,
+      "url": "https://ls1.prom.ua/ua/p2128256028-190-001-490.html"
+    },
+    {
+      "sku": "070-006-277",
+      "price_uah": 1.22,
+      "url": "https://ls1.prom.ua/ua/p2128250480-070-006-277.html"
+    },
+    {
+      "sku": "088-000-022",
+      "price_uah": 1373.4,
+      "url": "https://ls1.prom.ua/ua/p2128247277-088-000-022.html"
+    },
+    {
+      "sku": "919-000-600",
+      "price_uah": 13.95,
+      "url": "https://ls1.prom.ua/ua/p2128256801-919-000-600.html"
+    },
+    {
+      "sku": "844-073-002",
+      "price_uah": 34.2,
+      "url": "https://ls1.prom.ua/ua/p2128247680-844-073-002.html"
+    },
+    {
+      "sku": "808-557-140",
+      "price_uah": 27.45,
+      "url": "https://ls1.prom.ua/ua/p2128257928-808-557-140.html"
+    },
+    {
+      "sku": "088-000-107",
+      "price_uah": 8239.95,
+      "url": "https://ls1.prom.ua/ua/p2123741674-088-000-107.html"
+    },
+    {
+      "sku": "000-029-073",
+      "price_uah": 13.95,
+      "url": "https://ls1.prom.ua/ua/p2123217952-000-029-073.html"
+    },
+    {
+      "sku": "070-007-195",
+      "price_uah": 171.45,
+      "url": "https://ls1.prom.ua/ua/p2121250627-070-007-195.html"
+    },
+    {
+      "sku": "090-005-617",
+      "price_uah": 13.95,
+      "url": "https://ls1.prom.ua/ua/p2121351204-090-005-617.html"
+    },
+    {
+      "sku": "090-005-522",
+      "price_uah": 171.45,
+      "url": "https://ls1.prom.ua/ua/p2121351908-090-005-522.html"
+    },
+    {
+      "sku": "000-025-662",
+      "price_uah": 34.2,
+      "url": "https://ls1.prom.ua/ua/p2121354421-000-025-662.html"
+    },
+    {
+      "sku": "090-005-503",
+      "price_uah": 171.45,
+      "url": "https://ls1.prom.ua/ua/p2121244687-090-005-503.html"
+    },
+    {
+      "sku": "070-006-276",
+      "price_uah": 68.85,
+      "url": "https://ls1.prom.ua/ua/p2121216998-070-006-276.html"
+    },
+    {
+      "sku": "070-006-493",
+      "price_uah": 412.2,
+      "url": "https://ls1.prom.ua/ua/p2121141837-070-006-493.html"
+    },
+    {
+      "sku": "000-021-224",
+      "price_uah": 261,
+      "url": "https://ls1.prom.ua/ua/p2120373417-000-021-224.html"
+    },
+    {
+      "sku": "090-005-662",
+      "price_uah": 412.2,
+      "url": "https://ls1.prom.ua/ua/p2120268999-090-005-662.html"
+    },
+    {
+      "sku": "000-021-204",
+      "price_uah": 171.45,
+      "url": "https://ls1.prom.ua/ua/p2120366916-000-021-204.html"
+    },
+    {
+      "sku": "090-005-663",
+      "price_uah": 1757.7,
+      "url": "https://ls1.prom.ua/ua/p2132350408-090-005-663.html"
+    },
+    {
+      "sku": "913-437-160",
+      "price_uah": 13.95,
+      "url": "https://ls1.prom.ua/ua/p2128602884-913-437-160.html"
+    },
+    {
+      "sku": "913-423-120",
+      "price_uah": 13.95,
+      "url": "https://ls1.prom.ua/ua/p2128599938-913-423-120.html"
+    },
+    {
+      "sku": "000-024-679",
+      "price_uah": 137.25,
+      "url": "https://ls1.prom.ua/ua/p2128597043-000-024-679.html"
+    },
+    {
+      "sku": "070-006-074",
+      "price_uah": 206.1,
+      "url": "https://ls1.prom.ua/ua/p2128596391-070-006-074.html"
+    },
+    {
+      "sku": "913-437-140",
+      "price_uah": 13.95,
+      "url": "https://ls1.prom.ua/ua/p2128594910-913-437-140.html"
+    },
+    {
+      "sku": "090-004-110",
+      "price_uah": 120.15,
+      "url": "https://ls1.prom.ua/ua/p2128593304-090-004-110.html"
+    },
+    {
+      "sku": "919-006-800",
+      "price_uah": 20.7,
+      "url": "https://ls1.prom.ua/ua/p2128591436-919-006-800.html"
+    },
+    {
+      "sku": "070-006-835",
+      "price_uah": 85.95,
+      "url": "https://ls1.prom.ua/ua/p2128586771-070-006-835.html"
+    },
+    {
+      "sku": "835-582-002",
+      "price_uah": 44.55,
+      "url": "https://ls1.prom.ua/ua/p2128331729-835-582-002.html"
+    },
+    {
+      "sku": "070-006-676",
+      "price_uah": 137.25,
+      "url": "https://ls1.prom.ua/ua/p2128311461-070-006-676.html"
+    },
+    {
+      "sku": "088-005-119",
+      "price_uah": 103.05,
+      "url": "https://ls1.prom.ua/ua/p2128306024-088-005-119.html"
+    },
+    {
+      "sku": "070-006-841",
+      "price_uah": 309.15,
+      "url": "https://ls1.prom.ua/ua/p2128244237-070-006-841.html"
+    },
+    {
+      "sku": "908-048-480",
+      "price_uah": 68.85,
+      "url": "https://ls1.prom.ua/ua/p2123577337-908-048-480.html"
+    },
+    {
+      "sku": "722-501-070",
+      "price_uah": 27.45,
+      "url": "https://ls1.prom.ua/ua/p2123576856-722-501-070.html"
+    },
+    {
+      "sku": "070-006-076",
+      "price_uah": 459.9,
+      "url": "https://ls1.prom.ua/ua/p2123217813-070-006-076.html"
+    },
+    {
+      "sku": "070-006-061",
+      "price_uah": 459.9,
+      "url": "https://ls1.prom.ua/ua/p2123217673-070-006-061.html"
+    },
+    {
+      "sku": "070-006-125",
+      "price_uah": 68.85,
+      "url": "https://ls1.prom.ua/ua/p2123216045-070-006-125.html"
+    },
+    {
+      "sku": "070-006-015",
+      "price_uah": 1098.45,
+      "url": "https://ls1.prom.ua/ua/p2120387520-070-006-015.html"
+    },
+    {
+      "sku": "070-006-016",
+      "price_uah": 1098.45,
+      "url": "https://ls1.prom.ua/ua/p2120391296-070-006-016.html"
+    },
+    {
+      "sku": "809-865-165",
+      "price_uah": 20.7,
+      "url": "https://ls1.prom.ua/ua/p2128605429-809-865-165.html"
+    },
+    {
+      "sku": "806-265-160",
+      "price_uah": 20.7,
+      "url": "https://ls1.prom.ua/ua/p2128603565-806-265-160.html"
+    },
+    {
+      "sku": "070-011-032",
+      "price_uah": 82.35,
+      "url": "https://ls1.prom.ua/ua/p2123578893-070-011-032.html"
+    },
+    {
+      "sku": "000-026-032",
+      "price_uah": 68.85,
+      "url": "https://ls1.prom.ua/ua/p2123578411-000-026-031.html"
+    },
+    {
+      "sku": "000-024-661",
+      "price_uah": 1441.8,
+      "url": "https://ls1.prom.ua/ua/p2120401529-000-024-661.html"
+    },
+    {
+      "sku": "VISFLO 19.5 (4.73 liters)",
+      "price_uah": 8044.1,
+      "url": "https://ls1.prom.ua/ua/p2982035492-maslo-visflo-195.html"
+    },
+    {
+      "sku": "LDX Lane Cleaner",
+      "price_uah": 2812.5,
+      "url": "https://ls1.prom.ua/ua/p2088525144-kliner-ldx-lane.html"
+    },
+    {
+      "sku": "LDX Lane Conditioner REV 22",
+      "price_uah": 7542,
+      "url": "https://ls1.prom.ua/ua/p2088532697-maslo-ldx-lane.html"
+    }
+  ]
+}
