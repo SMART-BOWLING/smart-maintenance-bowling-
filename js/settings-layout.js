@@ -2,7 +2,9 @@
 (()=>{'use strict';
 const $=id=>document.getElementById(id);
 const text=(el,value)=>{if(el&&el.textContent!==value)el.textContent=value};
-let bound=null,identity='',lastRoute='';
+let bound=null,identity='',lastRoute='',clubSignature='';
+function setClubExpanded(open){const button=$('clubOpen'),list=$('clubOptions');if(!button||!list)return;open=!!open&&!button.disabled;list.hidden=!open;button.setAttribute('aria-expanded',String(open));}
+function syncClub(account){const button=$('clubOpen'),list=$('clubOptions'),native=$('club');if(!button||!list||!native)return;button.disabled=native.disabled;button.hidden=native.disabled;if(button.disabled)setClubExpanded(false);const clubs=account?.clubs||[],signature=JSON.stringify([clubs,account?.active]);if(signature!==clubSignature){clubSignature=signature;list.replaceChildren(...clubs.map(c=>{const option=document.createElement('button');option.type='button';option.className='smb-club-option';option.dataset.club=c.id;option.setAttribute('aria-pressed',String(c.id===account.active));const label=document.createElement('span');label.textContent=c.name;const check=document.createElement('span');check.className='smb-club-check';check.setAttribute('aria-hidden','true');check.textContent=c.id===account.active?'✓':'';option.append(label,check);option.onclick=()=>{setClubExpanded(false);window.siteSelectClub?.(c.id);};return option;}));}}
 function setVersionsExpanded(open){
  const button=$('settingsVersionsOpen'),content=$('settingsVersionsContent');if(!button||!content)return;
  content.hidden=!open;button.setAttribute('aria-expanded',String(open));
@@ -10,13 +12,13 @@ function setVersionsExpanded(open){
 function sync(account){
  const host=$('siteAccount'),entry=$('menuOrderEntry'),start=$('menuOrderStart'),versions=$('settingsVersionsOpen'),content=$('settingsVersionsContent');
  if(!host||!entry||!start||!versions||!content)return;
- if(bound!==host){bound=host;entry.onclick=()=>{if(!start.disabled&&!start.hidden)start.click()};versions.onclick=()=>setVersionsExpanded(content.hidden);}
+ if(bound!==host){bound=host;clubSignature='';$('clubOpen').onclick=()=>setClubExpanded($('clubOptions').hidden);$('settingsClubRow').onclick=e=>{if(e.target.closest('button,select'))return;setClubExpanded($('clubOptions').hidden);};$('clubOptions').onkeydown=e=>{if(e.key==='Escape'){setClubExpanded(false);$('clubOpen').focus();}};document.addEventListener('click',e=>{if(!$('settingsClubCard')?.contains(e.target))setClubExpanded(false);});const editLane=()=>{const input=$('clubLaneCount');if(!input.disabled){input.focus();try{input.select()}catch{}}};$('laneCountEdit').onclick=editLane;$('laneSettings').querySelector('.lane-setting-row').onclick=e=>{if(!e.target.closest('input,button'))editLane();};entry.onclick=()=>{if(!start.disabled&&!start.hidden)start.click()};versions.onclick=()=>setVersionsExpanded(content.hidden);}
  const who=String(account?.login||'').toLowerCase(),route=location.hash.slice(1);
- if(who!==identity||route!=='settings'&&lastRoute==='settings')setVersionsExpanded(false);
+ if(who!==identity||route!=='settings'&&lastRoute==='settings'){setVersionsExpanded(false);setClubExpanded(false);}
  identity=who;lastRoute=route;
  text($('settingsAccountRole'),account?.profile?.owner?'Главный администратор':'Пользователь');
  const club=$('club');text($('clubCurrentName'),account?.clubs?.find(x=>x.id===account.active)?.name||club?.selectedOptions?.[0]?.textContent||'Не выбран');
- const clubButton=club?.parentElement;clubButton?.classList.toggle('smb-club-disabled',!!club?.disabled);
+ syncClub(account);const laneInput=$('clubLaneCount'),laneEdit=$('laneCountEdit');if(laneInput&&laneEdit){laneEdit.disabled=laneInput.disabled;laneEdit.hidden=laneInput.disabled;laneInput.parentElement.classList.toggle('smb-lane-readonly',laneInput.disabled);}
  entry.hidden=start.hidden;entry.disabled=start.disabled;const menuControls=$('menuOrderControls');if(menuControls)menuControls.hidden=!start.hidden;
  const sub=entry.querySelector('.smb-setting-sub');text(sub,start.textContent==='Сохранено'?'Сохранено':'Настройка бокового меню');
 

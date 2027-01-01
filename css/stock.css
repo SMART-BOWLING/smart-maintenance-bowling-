@@ -167,7 +167,7 @@ button.stock-card-head:focus{outline:none}
 .lane-setting-controls button{min-height:44px;padding:8px 12px;border:0;border-radius:7px;background:#e5f2eb;color:#3d8062;font:inherit;cursor:pointer}
 .lane-setting-controls button:disabled{opacity:.45;cursor:default}
 .lane-setting-status{padding:8px 16px;color:#3d8062;font-size:13px}.lane-setting-status.error{color:#a45559}
-body.lane-settings-loading::after{opacity:1!important;background:var(--smb-loading-tint)!important;backdrop-filter:blur(var(--smb-loading-blur))!important;-webkit-backdrop-filter:blur(var(--smb-loading-blur))!important}
+body.lane-settings-loading #laneSettings .lane-setting-controls{opacity:.55}
 .stock-take-part-summary{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 12px;border:1px solid var(--line);border-radius:8px;background:#f7f8fa;min-height:46px;color:var(--text);font-size:16px;box-sizing:border-box;overflow-wrap:anywhere}
 .stock-take-part-summary .stock-quantity{min-height:32px;flex:none}
 .stock-entry-field select{box-sizing:border-box;min-width:0;max-width:100%;width:100%;min-height:46px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:#f7f8fa;color:var(--text);font:inherit;font-size:16px}
