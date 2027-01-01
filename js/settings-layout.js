@@ -5,16 +5,33 @@ const text=(el,value)=>{if(el&&el.textContent!==value)el.textContent=value};
 let bound=null,identity='',lastRoute='',clubSignature='';
 function setClubExpanded(open){const button=$('clubOpen'),list=$('clubOptions');if(!button||!list)return;open=!!open&&!button.disabled;list.hidden=!open;button.setAttribute('aria-expanded',String(open));text(button,open?'Отмена':'Изменить');}
 function syncClub(account){const button=$('clubOpen'),list=$('clubOptions');if(!button||!list)return;const clubs=account?.login?account.clubs||[]:[];button.hidden=button.disabled=clubs.length<2;if(button.disabled)setClubExpanded(false);const signature=JSON.stringify([clubs,account?.active]);if(signature!==clubSignature){clubSignature=signature;list.replaceChildren(...(clubs.length>1?clubs:[]).map(c=>{const option=document.createElement('button');option.type='button';option.className='smb-club-option';option.dataset.club=c.id;option.setAttribute('aria-pressed',String(c.id===account.active));const label=document.createElement('span');label.textContent=c.name;const check=document.createElement('span');check.className='smb-club-check';check.setAttribute('aria-hidden','true');check.textContent=c.id===account.active?'✓':'';option.append(label,check);option.onclick=()=>{setClubExpanded(false);window.siteSelectClub?.(c.id);};return option;}));}}
-function setVersionsExpanded(open){
- const button=$('settingsVersionsOpen'),content=$('settingsVersionsContent');if(!button||!content)return;
- content.hidden=!open;button.setAttribute('aria-expanded',String(open));
+// The owner updates the release via the same authenticated, server-guarded
+// publication RPC as the previous Versions panel; everyone else reloads.
+const RELEASE_BASE='https://gntmfiuqvjyfhgjrqxim.supabase.co/rest/v1/rpc/',RELEASE_KEY='sb_publishable_KQoT4zIA2JnrmUBaCJ15Qw_teZx82cd';
+let versionBusy=false,versionError='';
+const releaseId=v=>typeof v==='string'&&/^[a-z0-9][a-z0-9-]{0,63}$/.test(v);
+function reloadWorking(){const u=new URL(location.href);if(u.searchParams.has('beta')){u.searchParams.delete('beta');location.replace(u.href)}else location.reload()}
+async function versionRpc(name,payload,token){const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),10000);try{const r=await fetch(RELEASE_BASE+name,{method:'POST',headers:{apikey:RELEASE_KEY,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(payload),cache:'no-store',signal:controller.signal});const value=await r.json().catch(()=>null);if(!r.ok)throw Error(value?.message||'Не удалось обновить');return value}finally{clearTimeout(timer)}}
+async function updateVersion(){
+ if(versionBusy)return;const account=window.siteAccount?.();if(!account?.login)return;
+ const button=$('settingsVersionRefresh'),status=$('settingsVersionError');
+ versionBusy=true;versionError='';button.disabled=true;text(button,'Обновляю…');status.hidden=true;
+ if(!account.profile?.owner||account.profile.enabled!==true){reloadWorking();return}
+ try{
+  const token=await window.smbProfiles.personalToken();
+  const state=await versionRpc('smb_release_state',{},token);
+  const current=window.siteAccount?.();if(!current?.profile?.owner||current.profile.enabled!==true||current.login!==account.login)throw Error('Права доступа изменились');
+  if(!state?.owner||!releaseId(state.active))throw Error('Не удалось проверить версию');
+  if(releaseId(state.candidate)&&state.candidate!==state.active)await versionRpc('beta_publish_release',{p_release:state.candidate},token);
+  reloadWorking();
+ }catch(e){versionBusy=false;versionError=e.name==='AbortError'?'Не удалось обновить. Повторите попытку.':(e.message||'Не удалось обновить');button.disabled=false;text(button,'Обновить');text(status,versionError);status.hidden=false}
 }
 function sync(account){
- const host=$('siteAccount'),entry=$('menuOrderEntry'),start=$('menuOrderStart'),versions=$('settingsVersionsOpen'),content=$('settingsVersionsContent');
+ const host=$('siteAccount'),entry=$('menuOrderEntry'),start=$('menuOrderStart'),versions=$('settingsVersionRefresh'),content=$('settingsVersionsContent');
  if(!host||!entry||!start||!versions||!content)return;
- if(bound!==host){bound=host;clubSignature='';$('clubOpen').onclick=()=>setClubExpanded($('clubOptions').hidden);$('clubOptions').onkeydown=e=>{if(e.key==='Escape'){setClubExpanded(false);$('clubOpen').focus();}};document.addEventListener('click',e=>{if(!$('settingsClubCard')?.contains(e.target))setClubExpanded(false);});const editLane=()=>{const input=$('clubLaneCount');if(!input.disabled){input.focus();try{input.select()}catch{}}};$('laneCountEdit').onclick=editLane;$('laneSettings').querySelector('.lane-setting-row').onclick=e=>{if(!e.target.closest('input,button'))editLane();};entry.onclick=()=>{if(!start.disabled&&!start.hidden)start.click()};versions.onclick=()=>setVersionsExpanded(content.hidden);}
+ if(bound!==host){bound=host;clubSignature='';$('clubOpen').onclick=()=>setClubExpanded($('clubOptions').hidden);$('clubOptions').onkeydown=e=>{if(e.key==='Escape'){setClubExpanded(false);$('clubOpen').focus();}};document.addEventListener('click',e=>{if(!$('settingsClubCard')?.contains(e.target))setClubExpanded(false);});const editLane=()=>{const input=$('clubLaneCount');if(!input.disabled){input.focus();try{input.select()}catch{}}};$('laneCountEdit').onclick=editLane;$('laneSettings').querySelector('.lane-setting-row').onclick=e=>{if(!e.target.closest('input,button'))editLane();};entry.onclick=()=>{if(!start.disabled&&!start.hidden)start.click()};versions.onclick=updateVersion;}
  const who=String(account?.login||'').toLowerCase(),route=location.hash.slice(1);
- if(who!==identity||route!=='settings'&&lastRoute==='settings'){setVersionsExpanded(false);setClubExpanded(false);}
+ if(who!==identity||route!=='settings'&&lastRoute==='settings'){setClubExpanded(false);if(who!==identity){versionBusy=false;versionError=''}}
  identity=who;lastRoute=route;
  text($('settingsAccountRole'),account?.profile?.owner?'Главный администратор':'Пользователь');
  text($('clubCurrentName'),account?.clubs?.find(x=>x.id===account.active)?.name||'Не выбран');
@@ -22,19 +39,18 @@ function sync(account){
  entry.hidden=start.hidden;entry.disabled=start.disabled;const menuControls=$('menuOrderControls');if(menuControls)menuControls.hidden=!start.hidden;
  const sub=entry.querySelector('.smb-setting-sub');text(sub,start.textContent==='Сохранено'?'Сохранено':'Настройка бокового меню');
 
- // The release infrastructure is injected by the immutable root router. Move its real
- // control node here, not a clone, preserving all event handlers, guards and RPCs.
+ // Retain the existing release infrastructure for authorization and router state,
+ // but no longer expose its two version rows or switches.
  const release=$('smbReleaseSettings'),isOwner=!!account?.profile?.owner&&account.profile.enabled===true;
  if(release&&release.parentElement!==content)content.append(release);
- const versionsRow=$('settingsVersionsRow');versionsRow.hidden=!isOwner||!release;
- const state=window.__SMB_RELEASE,mode=state?.mode==='beta'?'beta':'live';
- if(isOwner&&release){
-  const version=Number.isInteger(state?.version_number)?state.version_number:null,beta=Number.isInteger(state?.candidate_version_number)?state.candidate_version_number:version===null?null:version+(state?.candidate!==state?.active?1:0);
-  const shown=mode==='beta'?beta:version;
-  text($('settingsVersionNumber'),shown===null?'V. —':'V'+shown);
-  text($('settingsVersionSub'),shown===null?'Рабочая и Beta':'V'+shown+' · '+(mode==='beta'?'Beta':'Рабочая и Beta'));
-  $('settingsVersionBadge')?.classList.toggle('smb-setting-beta',mode==='beta');
- }
+ const versionsRow=$('settingsVersionsRow');versionsRow.hidden=!account?.login;
+ const state=window.__SMB_RELEASE;
+ const version=Number.isInteger(state?.loaded_version_number)?state.loaded_version_number:Number.isInteger(state?.version_number)?state.version_number:null;
+ const latest=Number.isInteger(state?.candidate_version_number)?state.candidate_version_number:Number.isInteger(state?.version_number)?state.version_number+(state.candidate!==state.active?1:0):null;
+ const pending=isOwner&&releaseId(state?.candidate)&&state.candidate!==state.active;
+ text($('settingsVersionSub'),(version===null?'V —':'V'+version)+(pending&&latest?' · Доступна V'+latest+' для всех':''));
+ versions.disabled=versionBusy;text(versions,versionBusy?'Обновляю…':'Обновить');
+ const status=$('settingsVersionError');if(status){status.hidden=!versionError;text(status,versionError)}
  const admin=$('settingsAdminCard'),children=['profileOwnerSetup','profileAdminSettings','profileStaffSettings','settingsVersionsRow'];if(admin)admin.hidden=children.every(id=>!$(id)||$(id).hidden);
  const int=$('settingsInterfaceCard');if(int)int.hidden=!Array.from(int.children).some(e=>!e.hidden);
 }

@@ -59,15 +59,13 @@
 #siteAccount #menuOrderStart{display:none!important}
 #siteAccount #menuOrderControls:not([hidden]){border-top:1px solid #e5e8eb}
 #siteAccount .smb-design-disclosure .smb-design-current-swatch{width:13px;height:13px;border-radius:4px;display:block}
-#siteAccount .smb-design-disclosure[aria-expanded="true"] .smb-setting-chevron,
-#siteAccount #settingsVersionsOpen[aria-expanded="true"] .smb-setting-chevron{transform:rotate(90deg)}
+#siteAccount .smb-design-disclosure[aria-expanded="true"] .smb-setting-chevron{transform:rotate(90deg)}
 #siteAccount .smb-design-disclosure[aria-expanded="true"]{background:transparent;color:inherit}
 #siteAccount .smb-design-body:not([hidden]){background:white}
-#siteAccount .smb-setting-version{display:flex;align-items:center;gap:5px;padding:6px 8px;background:var(--design-soft,#e4efe9);color:var(--design-ink,#478165);border-radius:7px;font-size:12px;font-weight:650;font-variant-numeric:tabular-nums;white-space:nowrap}
-#siteAccount .smb-version-dot{width:6px;height:6px;border-radius:50%;background:currentColor}
-#siteAccount .smb-setting-version.smb-setting-beta{background:#f0e7e8;color:#9b5159}
-#siteAccount #settingsVersionsContent{border-top:1px solid #e5e8eb}
-#siteAccount #settingsVersionsContent #smbReleaseSettings{margin:0;border:0;border-radius:0}
-#siteAccount #settingsVersionsContent .smb-release-heading{display:none}
+#siteAccount .smb-version-refresh-button{display:flex;align-items:center;justify-content:center;flex:0 0 auto;min-height:42px;min-width:88px;padding:7px 12px;border:0;border-radius:8px;color:var(--design-ink,#467963);background:var(--design-soft,#e4efe9);font:inherit;font-size:13px;font-weight:650;cursor:pointer;touch-action:manipulation}
+#siteAccount .smb-version-refresh-button:active{filter:brightness(.94)}
+#siteAccount .smb-version-refresh-button:disabled{opacity:.7;cursor:wait}
+#siteAccount #settingsVersionError{padding:0 12px 10px 56px;font-size:12px}
+#siteAccount #settingsVersionError[hidden],#siteAccount #settingsVersionsContent{display:none!important}
 #siteAccount .smb-logout-row{color:#ae4851;min-height:58px}
 @media(max-width:360px){#siteAccount .smb-setting-row{padding:10px;gap:8px}#siteAccount .smb-setting-title{font-size:14px}#siteAccount .smb-setting-sub{font-size:12px}#siteAccount .smb-setting-icon{width:31px;height:31px;flex-basis:31px}#siteAccount .smb-setting-right{gap:5px}#siteAccount .smb-club-edit-button{font-size:12px;padding:6px}#siteAccount .lane-setting-controls{gap:3px}}
