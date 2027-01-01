@@ -70,7 +70,7 @@ function clearSession(message='',removeStored=true){
   $('loginPassword').value='';setLoginBusy(false);loginStatus(message,Boolean(message));
 }
 async function getAccessToken(force=false){
- if(personalProfile&&window.parent!==window&&window.parent.smbProfiles?.isPersonal())return window.parent.smbProfiles.personalToken();
+ if(personalProfile&&window.parent!==window&&window.parent.smbProfiles?.isPersonal())return window.parent.smbProfiles.personalToken(force);
   if(!authSession)throw new ApiError('Войдите в систему.',401);
   const saved=savedSession();
   if(saved&&saved.local_id===authSession.local_id)authSession=saved;
@@ -111,7 +111,7 @@ async function authenticatedFetch(path,options={}){
     token=authSession?.access_token!==token?await getAccessToken():await getAccessToken(true);
     if(epoch!==authEpoch)throw new DOMException('Aborted','AbortError');
     response=await send(token);
-    if(response.status===401&&epoch===authEpoch)clearSession('Сеанс завершён. Войдите снова.');
+    if(response.status===401&&epoch===authEpoch&&!personalProfile)clearSession('Сеанс завершён. Войдите снова.');
   }
   return response;
 }
@@ -543,5 +543,5 @@ window.gameManualToken=async()=>{if(window.parent!==window&&window.parent.smbPro
 window.gameAdoptPersonal=(session,profile)=>{if(!session?.login||!profile?.personal)return;authEpoch++;authSession=session;applyMonitoringAccess(profile);showMonitor();};
 window.gameClearPersonal=()=>{if(personalProfile)clearSession('',false)};
 
-let checkingProfile=false;async function refreshPersonalProfile(){if(!authReady||!personalProfile||checkingProfile)return;checkingProfile=true;const epoch=authEpoch;try{const p=await checkMonitoringAccess();if(epoch!==authEpoch)return;if(!p?.personal)throw new ApiError('Доступ заблокирован.',403);const was=canGame();if(JSON.stringify(p)!==JSON.stringify(personalProfile)){applyMonitoringAccess(p);if(!canGame()){$('stage').hidden=true;seq++;controller?.abort();rows=[];table.innerHTML='';}else if(!was){$('stage').hidden=false;render();load();}}}catch(e){if(epoch===authEpoch&&[400,401,403].includes(e.status))clearSession('Доступ заблокирован.')}finally{checkingProfile=false}}
+let checkingProfile=false;async function refreshPersonalProfile(){if(window.parent!==window&&window.parent.smbProfiles?.isPersonal())return;if(!authReady||!personalProfile||checkingProfile)return;checkingProfile=true;const epoch=authEpoch;try{const p=await checkMonitoringAccess();if(epoch!==authEpoch)return;if(!p?.personal)throw new ApiError('Доступ заблокирован.',403);const was=canGame();if(JSON.stringify(p)!==JSON.stringify(personalProfile)){applyMonitoringAccess(p);if(!canGame()){$('stage').hidden=true;seq++;controller?.abort();rows=[];table.innerHTML='';}else if(!was){$('stage').hidden=false;render();load();}}}catch(e){if(epoch===authEpoch&&[400,401,403].includes(e.status))clearSession('Доступ заблокирован.')}finally{checkingProfile=false}}
 setInterval(refreshPersonalProfile,15000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshPersonalProfile()});
