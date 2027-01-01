@@ -72,7 +72,7 @@ async function privatePhoto(item,size='thumb',accessToken=null){
  const key=photoKey(item,size),existing=protectedPhotos.get(key);if(existing)return existing.promise;
  const epoch=photoEpoch,entry={url:null,promise:null};protectedPhotos.set(key,entry);
  entry.promise=(async()=>{try{
-  const t=accessToken||await document.getElementById('gameFrame').contentWindow.gameManualToken();if(epoch!==photoEpoch)throw Error('Запрос отменён');
+  const t=accessToken||await window.siteDataToken();if(epoch!==photoEpoch)throw Error('Запрос отменён');
   const params=new URLSearchParams({club:item.bowling_center,part_id:item.part_id,size,v:item.created_at||'1'});
   const r=await fetch(BASE+'/functions/v1/stock-part?'+params,{headers:{apikey:KEY,Authorization:'Bearer '+t},cache:'default'});
   if(!r.ok||!/^image\/(jpeg|png|webp)/i.test(r.headers.get('Content-Type')||''))throw Error('Фото недоступно');
@@ -131,7 +131,7 @@ const optChange=()=>optAllowed()&&(!window.siteCan||window.siteCan('stock.take')
 const optMoney=(v,unit=false)=>v==null?'—':'$'+Number(v).toLocaleString('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2});
 async function optRpc(action,values={},signal){
  if(!optAllowed())throw Error('Нет доступа к оптимизации склада.');
- const who=identity,t=await document.getElementById('gameFrame').contentWindow.gameManualToken();
+ const who=identity,t=await window.siteDataToken();
  if(!t||who!==identity||!optAllowed())throw Error('Войдите в аккаунт заново.');
  const res=await fetch(BASE+'/rest/v1/rpc/stock_optimization',{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+t,'Content-Type':'application/json'},body:JSON.stringify({p_action:action,...values}),signal,cache:'no-store'});
  const data=await res.json().catch(()=>null);if(!res.ok)throw Error(data?.message||'Не удалось выполнить операцию.');if(!Array.isArray(data))throw Error('Список недоступен.');return data;
@@ -212,7 +212,7 @@ async function optEditor(item,action){
   const footer=node('div','stock-opt-dialog-actions'),cancel=optBtn('Отмена','stock-opt-cancel',()=>closeOptDialog()),save=node('button',action==='remove'?'stock-opt-danger':'stock-entry-save',action==='take'?'Продать':action==='remove'?'Убрать':'Сохранить');save.type='submit';footer.append(cancel,save);form.append(footer);
   function refreshSale(){save.disabled=d.busy||(qtyControl&&!qtyControl.valid())||!!(buyer&&!buyer.value());qtyControl?.sync()}
   const previousQtyChanged=quantityChanged;quantityChanged=()=>{previousQtyChanged();refreshSale()};refreshSale();
-  if(buyer){save.disabled=true;const t=await document.getElementById('gameFrame').contentWindow.gameManualToken();const directory=await saleDirectory(t,d.controller.signal);if(!still())return;buyer.load(directory);refreshSale()}
+  if(buyer){save.disabled=true;const t=await window.siteDataToken();const directory=await saleDirectory(t,d.controller.signal);if(!still())return;buyer.load(directory);refreshSale()}
   el.setAttribute('aria-busy','false');const request=crypto.randomUUID();
   form.onsubmit=async e=>{e.preventDefault();if(!still()||d.busy)return;
    const q=action==='remove'?0:Number(qty.value),raw=String(price?.value??'').trim().replace(',','.'),unit=raw===''?null:Number(raw);
@@ -295,7 +295,7 @@ async function prepareStoreExport(){
  const st=storeExport,allowed=()=>st?.optimization?optAllowed()&&!!optPage:mayExportStore();if(!st||st.busy||!allowed()||!window.smbStoreExport)return;
  st.busy=true;st.error='';st.progress='Получение актуального остатка…';st.controller=new AbortController();const signal=st.controller.signal,valid=()=>visible&&allowed()&&storeExport===st&&identity===st.identity&&!signal.aborted;
  renderStoreExport();
- try{const t=await document.getElementById('gameFrame').contentWindow.gameManualToken();if(!t||!valid())throw Error('Войдите в аккаунт заново.');
+ try{const t=await window.siteDataToken();if(!t||!valid())throw Error('Войдите в аккаунт заново.');
   let fresh;
   if(st.optimization){
    const allocations=await optRpc('list',{},signal);if(!valid())return;
@@ -356,7 +356,7 @@ async function loadStockStats(){
  const current=()=>visible&&stockStats===st&&id===requestId&&selectedCenter===center&&canStockStats()&&!signal.aborted;
  st.loading=true;st.error='';matte(true);renderStockStats();
  const timer=setTimeout(()=>{if(!current())return;aborter?.abort();st.loading=false;st.error='Сервер долго не отвечает. Нажмите обновить.';matte(false);renderStockStats()},25000);
- try{const t=await document.getElementById('gameFrame').contentWindow.gameManualToken();if(!t)throw Error('Войдите в аккаунт заново.');if(!current())return;
+ try{const t=await window.siteDataToken();if(!t)throw Error('Войдите в аккаунт заново.');if(!current())return;
  const [inventory,ledger,prices,equipment,clubs]=await Promise.all([fetchRows(t,stockTable(center),{select:'part_id,part_number,bowling_center,stock_quantity',bowling_center:'eq.'+center,order:'part_number.asc,part_id.asc'},signal),fetchRows(t,'part_operations',{select:'operation_id,occurred_at,part_id,bowling_center,operation_type,quantity,equipment_id'+(center==='STORE'?',buyer,buyer_directory_id':''),bowling_center:'eq.'+center,order:'occurred_at.asc,operation_id.asc'},signal),readReferencePrices(t,center,signal),center!=='STORE'?fetchRows(t,'club_equipment_options',{select:'equipment_id',bowling_center:'eq.'+center},signal).catch(()=>[]):Promise.resolve([]),center==='STORE'?historyBuyerClubs(t,center,signal):Promise.resolve([])]);
  if(!current())return;st.inventory=inventory.filter(r=>r.bowling_center===center&&r.part_number);const byBuyer=new Map(clubs.map(c=>[c.id,c]));st.ledger=ledger.filter(r=>r.bowling_center===center).map(r=>{const club=byBuyer.get(r.buyer_directory_id);return club?{...r,buyer_display:buyerLabel(club)}:r});st.prices=prices;st.equipment=equipment;referencePrices=prices
  }catch(e){if(current())st.error=e.message||'Не удалось загрузить операции'}finally{clearTimeout(timer);if(current()){st.loading=false;matte(false);renderStockStats()}}
@@ -462,7 +462,7 @@ function openNewPart(context=null){
  picker.onchange=async()=>{const original=picker.files?.[0];picker.value='';if(!original||state.busy)return;state.preparing=true;status.textContent='';update();try{const file=await preparePhoto(original);if(!still())return;if(state.objectUrl)URL.revokeObjectURL(state.objectUrl);state.file=file;state.objectUrl=URL.createObjectURL(file);state.dirty=true;}catch(e){if(still())status.textContent=e.message}finally{if(still()){state.preparing=false;update()}}};
  form.onsubmit=async e=>{
   e.preventDefault();if(!still()||save.disabled||(state.orderReceipt?!validOrderCreation(state.orderReceipt,window.siteAccount?.()):window.siteCan&&!window.siteCan((storeMode?'store':'stock')+'.create')))return;state.busy=true;status.textContent='';update();header(true);matte(true);
-  try{const t=await document.getElementById('gameFrame').contentWindow.gameManualToken();if(!t)throw Error('Войдите в аккаунт заново.');
+  try{const t=await window.siteDataToken();if(!t)throw Error('Войдите в аккаунт заново.');
    const body=new FormData();body.set('club',state.center);body.set('part_number',number.value.trim());body.set('quantity',qty.value);body.set('request_id',state.request);if(own.checked&&state.file)body.set('file',state.file,state.file.name||'photo.jpg');
    let action=state.center==='STORE'?'?action=store-create':'';if(state.orderReceipt){const ctx=state.orderReceipt;body.set('order_id',ctx.orderId);body.set('revision',String(ctx.revision));if(ctx.mode==='edit'){action='?action=order-edit-create';body.set('patch',JSON.stringify(ctx.patch))}else{action='?action=order-receive-create';body.set('received_at',ctx.receivedAt)}}
    const r=await fetch(BASE+'/functions/v1/stock-part'+action,{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+t},body,signal:state.controller.signal,cache:'no-store'});const data=await r.json().catch(()=>null);
@@ -472,7 +472,7 @@ function openNewPart(context=null){
   finally{if(still()){state.busy=false;header();matte(false);update()}}
  };
  update();
- (async()=>{try{const t=await document.getElementById('gameFrame').contentWindow.gameManualToken();const rows=await fetchRows(t,'parts_library',{select:'part_number,image_url',order:'part_number.asc'},state.controller.signal);if(still()){state.library=rows;state.libraryReady=true;update()}}catch{if(still()){state.libraryError=true;state.libraryReady=true;update()}}})();
+ (async()=>{try{const t=await window.siteDataToken();const rows=await fetchRows(t,'parts_library',{select:'part_number,image_url',order:'part_number.asc'},state.controller.signal);if(still()){state.library=rows;state.libraryReady=true;update()}}catch{if(still()){state.libraryError=true;state.libraryReady=true;update()}}})();
 }
 /* Take parts: quantities are totals for the selected equipment/range. */
 const equipmentGroups={pinspotter:'LANE',lane_pair:'Пара дорожек',lane_machine:'Натирочная машина'};
@@ -516,7 +516,7 @@ function openTake(item,receipt=false){if(window.siteCan&&!window.siteCan((item.b
   e.preventDefault();if(!still()||save.disabled)return;
   state.busy=true;status.textContent='';update();header(true);matte(true);
   try{
-   const t=await document.getElementById('gameFrame').contentWindow.gameManualToken();if(!t)throw Error('Войдите в аккаунт заново.');
+   const t=await window.siteDataToken();if(!t)throw Error('Войдите в аккаунт заново.');
    const r=await fetch(BASE+'/functions/v1/stock-part?action='+(inStore?(receipt?'store-receive':'store-take'):(receipt?'receive':'take')),{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+t,'Content-Type':'application/json'},body:JSON.stringify({club:state.center,part_id:state.item.part_id,quantity:Number(qty.value),...(receipt?{}:inStore?{buyer:selectedEquipment()}:{equipment:selectedEquipment()}),request_id:state.request}),signal:state.controller.signal,cache:'no-store'}),data=await r.json().catch(()=>null);
    if(!r.ok||!data?.ok||!data.part?.part_id)throw Error(data?.message||'Сервер не подтвердил операцию.');
    if(!still())return;const updated={...state.item,...data.part};items=items.map(x=>x.part_id===updated.part_id?updated:x);
@@ -528,7 +528,7 @@ function openTake(item,receipt=false){if(window.siteCan&&!window.siteCan((item.b
  };
  setEquipment();matte(true);
  (async()=>{try{
-  const t=await document.getElementById('gameFrame').contentWindow.gameManualToken(),signal=state.controller.signal;
+  const t=await window.siteDataToken(),signal=state.controller.signal;
   const [settings,options,fresh,directory]=await Promise.all([
    receipt||inStore?Promise.resolve([]):fetchRows(t,'club_lane_settings',{select:'bowling_center,lane_count',bowling_center:'eq.'+state.center},signal),
    receipt?Promise.resolve([]):inStore?fetchRows(t,'store_customers',{select:'customer_key,label',order:'label.asc'},signal):fetchRows(t,'club_equipment_options',{select:'bowling_center,group_code,equipment_id,label,sort_order',bowling_center:'eq.'+state.center,order:'sort_order.asc'},signal),
@@ -684,7 +684,7 @@ async function deleteSelected(item){if(window.siteCan&&!window.siteCan((item.bow
  stockDeleting=true;header(true);matte(true);
  const current=()=>visible&&stockDeleting&&id===requestId&&selected?.part_id===partId&&selectedCenter===center&&!signal.aborted;
  try{
-  const t=await document.getElementById('gameFrame').contentWindow.gameManualToken();if(!t)throw Error('Войдите в аккаунт заново.');
+  const t=await window.siteDataToken();if(!t)throw Error('Войдите в аккаунт заново.');
   const params=new URLSearchParams({club:center,part_id:partId});
   const r=await fetch(BASE+'/functions/v1/stock-part?'+params,{method:'DELETE',headers:{apikey:KEY,Authorization:'Bearer '+t},cache:'no-store',signal});
   const data=await r.json().catch(()=>null);if(!r.ok||!data?.ok)throw Error(data?.message||'Сервер не подтвердил удаление.');
@@ -703,7 +703,7 @@ async function loadDetail(item){
  selected=item;header(true);matte(true);renderDetail(item,null);
  const current=()=>visible&&id===requestId&&selected?.part_id===partId&&selectedCenter===center&&!signal.aborted;
  try{
-  const t=await document.getElementById('gameFrame').contentWindow.gameManualToken();if(!t)throw Error('Войдите в аккаунт заново.');
+  const t=await window.siteDataToken();if(!t)throw Error('Войдите в аккаунт заново.');
   const filters={part_id:'eq.'+partId,bowling_center:'eq.'+center};
   const [fresh,ledger,prices,clubs,lsPrices]=await Promise.all([
     fetchRows(t,stockTable(center),{select:'part_id,part_number,bowling_center,image_url,stock_quantity,has_own_photo,created_at',...filters},signal),
@@ -733,7 +733,7 @@ async function loadClubHistory(){
  header(true);matte(true);renderClubHistory(null);
  const current=()=>visible&&clubHistory&&id===requestId&&selectedCenter===center&&!signal.aborted;
  try{
-  const t=await document.getElementById('gameFrame').contentWindow.gameManualToken();if(!t)throw Error('Войдите в аккаунт заново.');
+  const t=await window.siteDataToken();if(!t)throw Error('Войдите в аккаунт заново.');
   const [ledger,clubs]=await Promise.all([fetchRows(t,'part_operations',{select:'operation_id,occurred_at,time_known,part_id,bowling_center,operation_type,quantity,equipment_id,buyer,buyer_directory_id',bowling_center:'eq.'+center,order:'occurred_at.desc,operation_id.desc'},signal),historyBuyerClubs(t,center,signal)]);
   if(!current())return;
   buyerClubs=new Map(clubs.map(c=>[c.id,c]));const partNames=new Map(items.map(x=>[x.part_id,x.part_number]));
@@ -746,7 +746,7 @@ async function load(){
  if(newPart||takeForm||storeExport||stockStats||optPage)return;if(clubHistory){loadClubHistory();return}if(selected){loadDetail(selected);return}
  cancel();const id=requestId,center=selectedCenter;aborter=new AbortController();const signal=aborter.signal;grid=null;header(true);matte(true);
  try{
-  const t=await document.getElementById('gameFrame').contentWindow.gameManualToken();
+  const t=await window.siteDataToken();
   if(!t)throw Error('Войдите в аккаунт заново.');
   const [rows,prices,lsPrices]=await Promise.all([fetchRows(t,stockTable(center),{select:'part_id,part_number,bowling_center,image_url,stock_quantity,has_own_photo,created_at',bowling_center:'eq.'+center,order:'created_at.desc.nullslast,part_number.asc'},signal),readReferencePrices(t,center,signal),readStoreCatalogPrices(center,signal)]);
   // Only use a verified library image of the same part number when the old

@@ -38,7 +38,7 @@ async function load(){
  if(!visible||!identity||identity==='checking'||identity==='signed-out')return;
  cancel();const id=requestId;aborter=new AbortController();const signal=aborter.signal;refresh.disabled=true;matte(true);
  try{
-  const token=await document.getElementById('gameFrame').contentWindow.gameManualToken();if(signal.aborted)return;
+  const token=await window.siteDataToken();if(signal.aborted)return;
   const params=new URLSearchParams({select:'video_id,name,video_url',order:'video_id.asc'});
   const r=await fetch(BASE+'/rest/v1/maintenance_videos?'+params,{headers:{apikey:KEY,Authorization:'Bearer '+token,Accept:'application/json'},cache:'no-store',signal});
   const data=await r.json().catch(()=>null);if(!r.ok)throw Error(data?.message||'HTTP '+r.status);if(!Array.isArray(data))throw Error('База вернула некорректный ответ');

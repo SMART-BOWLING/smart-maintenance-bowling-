@@ -12,7 +12,7 @@ function equipmentKey(v){const raw=String(v||'').trim(),key=raw.toLowerCase().re
 function eqName(v){const key=equipmentKey(v);return key==='КЛУБ'?'Боулинг-центр':key==='НАТИРОЧНАЯ МАШИНА'?'Натирочная машина':key.startsWith('LANE ')?key:String(v||'').trim()||'—'}
 let visible=false,identity='',center='',epoch=0,controller=null,loading=false,loaded=false,rows=[],refs=[],groupStats=new Map(),laneCount=0,searchOpen=false,query='',searchField=null,searchInput=null,grid=null,tableScroll=null,sortKey='title',sortDir=1,entry=null,scroll={x:0,y:0},returnState=null;
 const can=permission=>!window.siteCan||window.siteCan(permission);
-const token=async()=>{const t=await $('gameFrame').contentWindow.gameManualToken();if(!t)throw Error('Войдите повторно.');return t},headers=t=>({apikey:KEY,Authorization:'Bearer '+t,Accept:'application/json'});
+const token=async()=>{const t=await window.siteDataToken();if(!t)throw Error('Войдите повторно.');return t},headers=t=>({apikey:KEY,Authorization:'Bearer '+t,Accept:'application/json'});
 function box(title,detail){const b=node('div','parts-state');b.append(node('strong','',title));if(detail)b.append(node('p','',detail));return b}
 function matte(on){loading=Boolean(on);document.body.classList.toggle('all-tasks-loading',loading);host.setAttribute('aria-busy',String(loading))}
 function top(label,k,tone,fn){const b=button('smb-header-action eq-tone-'+tone,label,fn,k);b.disabled=!loaded||loading;return b}

@@ -41,7 +41,7 @@ async function privateEquipmentPhoto(item,size='thumb'){
  const key=item.bowling_center+'|'+item.equipment_id+'|'+item.photo_public_id+'|'+size;
  const existing=equipmentPhotos.get(key);if(existing)return existing.promise;
  const epoch=equipmentPhotoEpoch,entry={url:null,promise:null};equipmentPhotos.set(key,entry);
- entry.promise=(async()=>{try{const token=await document.getElementById('gameFrame').contentWindow.gameManualToken();if(!token)throw Error('Нет доступа');
+ entry.promise=(async()=>{try{const token=await window.siteDataToken();if(!token)throw Error('Нет доступа');
  const p=new URLSearchParams({club:item.bowling_center,equipment_id:item.equipment_id,size,v:item.photo_public_id});
  const r=await fetch(BASE+'/functions/v1/equipment-entry?'+p,{headers:{apikey:KEY,Authorization:'Bearer '+token},cache:'default'});
  if(!r.ok||!/^image\/(jpeg|png|webp)/i.test(r.headers.get('Content-Type')||''))throw Error('Фото недоступно');
@@ -53,9 +53,7 @@ function closeEditor(){if(dialog){if(dialog.open)dialog.close();dialog.remove();
 function beginLoad(){cancelLoad();aborter=new AbortController();matte(true);return {id:serial,signal:aborter.signal}}
 function current(req){return visible&&req.id===serial&&!req.signal.aborted}
 async function readRows(table,params,signal){
- const api=document.getElementById('gameFrame').contentWindow;
- if(!api?.gameManualToken)throw Error('Войдите в аккаунт');
- const token=await api.gameManualToken();
+ const token=await window.siteDataToken();
  if(signal.aborted)throw new DOMException('Операция отменена','AbortError');
  const all=[];
  for(let offset=0;;offset+=500){
@@ -168,7 +166,7 @@ async function deleteWork(item,work,button){
  const origin=signature,targetClub=club.name;const still=()=>visible&&signature===origin&&selected?.equipment_id===item.equipment_id&&club?.name===targetClub;
  button.disabled=true;matte(true);
  try{
-  const token=await document.getElementById('gameFrame').contentWindow.gameManualToken();if(!still())return;if(!token)throw Error('Войдите в аккаунт заново.');
+  const token=await window.siteDataToken();if(!still())return;if(!token)throw Error('Войдите в аккаунт заново.');
   const q=new URLSearchParams({select:'work_id,equipment_id,bowling_center',work_id:'eq.'+work.work_id,equipment_id:'eq.'+item.equipment_id,bowling_center:'eq.'+targetClub});
   const r=await fetch(BASE+'/rest/v1/equipment_works?'+q,{method:'DELETE',headers:{apikey:KEY,Authorization:'Bearer '+token,Accept:'application/json',Prefer:'return=representation'}});
   const rows=await r.json().catch(()=>null);if(!r.ok)throw Error(rows?.message||'Не удалось удалить запись.');
@@ -212,7 +210,7 @@ async function writeRow(table,method,id,values,clubName,equipmentId){
  let body={...values};
  if(method==='PATCH'){if(id==null||String(id)==='')throw Error('Запись не выбрана');q.set(key,'eq.'+id);q.set('bowling_center','eq.'+clubName);if(isWork)q.set('equipment_id','eq.'+equipmentId)}
  else {body.bowling_center=clubName;if(isWork)body.equipment_id=equipmentId}
- const token=await document.getElementById('gameFrame').contentWindow.gameManualToken();
+ const token=await window.siteDataToken();
  const r=await fetch(BASE+'/rest/v1/'+table+'?'+q,{method,headers:{apikey:KEY,Authorization:'Bearer '+token,'Content-Type':'application/json',Prefer:method==='POST'?'return=representation,missing=default':'return=representation'},body:JSON.stringify(body)});
  const data=await r.json().catch(()=>null);
  if(!r.ok)throw Error(data?.message||'HTTP '+r.status);
@@ -259,7 +257,7 @@ async function deleteEquipment(item){
  if(!window.confirm('Удалить технику «'+item.name+'» и всю историю её работ? Восстановить данные не получится.'))return;
  const origin=signature,center=club.name,still=()=>visible&&signature===origin&&club?.name===center&&selected?.equipment_id===item.equipment_id&&!newEquipment;
  setTopBar(item,true);matte(true);
- try{const token=await document.getElementById('gameFrame').contentWindow.gameManualToken();if(!still())return;if(!token)throw Error('Войдите в аккаунт заново.');
+ try{const token=await window.siteDataToken();if(!still())return;if(!token)throw Error('Войдите в аккаунт заново.');
   const p=new URLSearchParams({club:center,equipment_id:item.equipment_id});
   const r=await fetch(BASE+'/functions/v1/equipment-entry?'+p,{method:'DELETE',headers:{apikey:KEY,Authorization:'Bearer '+token}}),data=await r.json().catch(()=>null);
   if(!r.ok||!data?.ok||data.equipment_id!==item.equipment_id)throw Error(data?.message||'База не подтвердила удаление.');
@@ -284,7 +282,7 @@ function openNewEquipment(item=null){
  clear.onclick=()=>{if(state.busy||state.preparing)return;if(state.objectUrl)URL.revokeObjectURL(state.objectUrl);state.objectUrl=null;state.file=null;state.photoAction='remove';state.request=crypto.randomUUID();picker.value='';state.dirty=true;status.textContent='';showPhoto();update()};
  picker.onchange=async()=>{const original=picker.files?.[0];picker.value='';if(!original||state.busy)return;state.preparing=true;status.textContent='';update();try{const file=await preparePhoto(original);if(!still())return;if(state.objectUrl)URL.revokeObjectURL(state.objectUrl);state.file=file;state.objectUrl=URL.createObjectURL(file);state.photoAction='replace';state.request=crypto.randomUUID();state.dirty=true;showPhoto()}catch(e){if(still())status.textContent=e.message}finally{if(still()){state.preparing=false;update()}}};
  form.onsubmit=async e=>{e.preventDefault();if(!still()||save.disabled)return;state.busy=true;status.textContent='';update();setTopBar();matte(true);
-  try{const token=await document.getElementById('gameFrame').contentWindow.gameManualToken();if(!token)throw Error('Войдите в аккаунт заново.');if(!still())return;const body=new FormData();body.set('club',state.center);body.set('name',name.value.trim());body.set('request_id',state.request);if(state.item){body.set('equipment_id',state.item.equipment_id);body.set('photo_action',state.photoAction)}if(state.file)body.set('file',state.file,state.file.name||'photo.jpg');
+  try{const token=await window.siteDataToken();if(!token)throw Error('Войдите в аккаунт заново.');if(!still())return;const body=new FormData();body.set('club',state.center);body.set('name',name.value.trim());body.set('request_id',state.request);if(state.item){body.set('equipment_id',state.item.equipment_id);body.set('photo_action',state.photoAction)}if(state.file)body.set('file',state.file,state.file.name||'photo.jpg');
    const r=await fetch(BASE+'/functions/v1/equipment-entry'+(state.item?'?action=edit':''),{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+token},body,signal:state.controller.signal,cache:'no-store'}),data=await r.json().catch(()=>null);
    if(!r.ok||!data?.ok||!data.equipment?.equipment_id||data.equipment.bowling_center!==state.center)throw Error(data?.message||'Сервер не подтвердил сохранение.');
    if(!still())return;const saved=data.equipment;disposeEquipmentForm();resetEquipmentPhotos();openDetail(saved);host.scrollTop=0

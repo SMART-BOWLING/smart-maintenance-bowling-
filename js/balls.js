@@ -57,7 +57,7 @@ function openEntry(){
   state.busy=true;header();for(const control of [number,erased,weight,day,save])control.disabled=true;error.textContent='';matte(true);
   const current=()=>visible&&entry===state&&identity===state.identity&&center===state.center&&request===state.request;
   try{
-   const token=await document.getElementById('gameFrame').contentWindow.gameManualToken();if(!token)throw Error('Войдите повторно');if(!current())return;
+   const token=await window.siteDataToken();if(!token)throw Error('Войдите повторно');if(!current())return;
    const response=await fetch(BASE+'/rest/v1/rpc/create_bowling_ball',{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+token,'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(payload)});
    const result=await response.json().catch(()=>null);if(!response.ok)throw Error(result?.message||'Не удалось сохранить. Можно повторить.');
    const added=Array.isArray(result)?result[0]:result;if(!added||added.ball_id!==state.requestId||added.bowling_center!==state.center||ballStatus(added)[0]!=='На складі')throw Error('Не удалось подтвердить сохранение. Обновите страницу.');
@@ -80,7 +80,7 @@ function actionPanel(row,state){
    if(mutation)return;const op={identity,center,request,rowId:row.ball_id};mutation=op;setControls(true);remove.disabled=cancelButton.disabled=true;error.textContent='';confirm.setAttribute('aria-busy','true');
    const current=()=>visible&&identity===op.identity&&center===op.center&&request===op.request&&mutation===op;
    try{
-    const token=await document.getElementById('gameFrame').contentWindow.gameManualToken();if(!token)throw Error('Войдите повторно');if(!current())return;
+    const token=await window.siteDataToken();if(!token)throw Error('Войдите повторно');if(!current())return;
     const response=await fetch(BASE+'/rest/v1/rpc/delete_bowling_ball',{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+token,'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({p_ball_id:row.ball_id,p_center:op.center})});
     const result=await response.json().catch(()=>null);if(!response.ok)throw Error(result?.message||'Не удалось удалить. Можно повторить.');if(result!==true)throw Error('Не удалось подтвердить удаление. Обновите страницу.');if(!current())return;
     items=items.filter(x=>x.ball_id!==row.ball_id);const pos=host.scrollTop;mutation=null;render();host.scrollTop=pos;setControls(false);
@@ -99,7 +99,7 @@ function actionPanel(row,state){
    const op={identity,center,request,rowId:row.ball_id};mutation=op;setControls(true);day.disabled=save.disabled=cancelButton.disabled=true;error.textContent='';form.setAttribute('aria-busy','true');
    const current=()=>visible&&identity===op.identity&&center===op.center&&request===op.request&&mutation===op;
    try{
-    const token=await document.getElementById('gameFrame').contentWindow.gameManualToken();
+    const token=await window.siteDataToken();
     if(!token)throw Error('Войдите повторно');if(!current())return;
     const response=await fetch(BASE+'/rest/v1/rpc/move_bowling_ball',{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+token,'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({p_ball_id:row.ball_id,p_center:op.center,p_action:action,p_date:day.value})});
     const result=await response.json().catch(()=>null);if(!response.ok)throw Error(result?.message||'Не удалось сохранить. Можно повторить.');
@@ -215,7 +215,7 @@ function matte(on){document.body.classList.toggle('balls-loading',!!on);host.set
 function cancel(){request++;controller?.abort();controller=null;matte(false)}
 function reset(){cancel();resetSort();mutation=null;entry=null;items=[];query='';filter='all';searchOpen=false;view=canAnalytics()?'chart':'table';chartStage='На складі';weightFilter=null;drillFrom=null;detailId=null;tableScroll=0;tableSearchOpen=false;grid=field=input=chips=null;header();refresh.disabled=search.disabled=add.disabled=true;search.setAttribute('aria-expanded','false');host.replaceChildren()}
 async function load(){if(!visible||!center||mutation||entry)return;cancel();const current=request,club=center;controller=new AbortController();const signal=controller.signal;refresh.disabled=search.disabled=add.disabled=true;matte(true);
- try{const token=await document.getElementById('gameFrame').contentWindow.gameManualToken();if(!token||signal.aborted)throw Error('Войдите повторно');const data=[];
+ try{const token=await window.siteDataToken();if(!token||signal.aborted)throw Error('Войдите повторно');const data=[];
   for(let offset=0;;offset+=500){const p=new URLSearchParams({select:'ball_id,bowling_center,inventory_number,weight,status,received_date,in_play_date,written_off_date',bowling_center:'eq.'+club,order:'received_date.desc.nullslast,created_at.desc,ball_id.asc',limit:'500',offset:String(offset)});const res=await fetch(BASE+'/rest/v1/bowling_balls?'+p,{headers:{apikey:KEY,Authorization:'Bearer '+token,Accept:'application/json'},cache:'no-store',signal});const rows=await res.json().catch(()=>null);if(!res.ok||!Array.isArray(rows))throw Error('Не удалось получить записи');data.push(...rows.filter(r=>r.bowling_center===club));if(rows.length<500)break}
   if(!visible||current!==request||center!==club)return;items=data;render();host.scrollTop=0;
  }catch(e){if(visible&&current===request&&!signal.aborted){grid=field=input=chips=null;host.replaceChildren(message('Не удалось загрузить учёт шаров',e.message))}}

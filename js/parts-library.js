@@ -58,7 +58,7 @@ function cancel(){requestId++;aborter?.abort();aborter=null;matte(false)}
 async function load(){
  if(!visible||!identity)return;
  cancel();const id=requestId;aborter=new AbortController();const signal=aborter.signal;grid=null;header(true);matte(true);
- try{const token=await document.getElementById('gameFrame').contentWindow.gameManualToken();const rows=[];
+ try{const token=await window.siteDataToken();const rows=[];
  for(let offset=0;;offset+=500){if(signal.aborted)return;const params=new URLSearchParams({select:'part_number,image_url',order:'part_number.asc',limit:'500',offset:String(offset)});const r=await fetch(BASE+'/rest/v1/parts_library?'+params,{headers:{apikey:KEY,Authorization:'Bearer '+token,Accept:'application/json'},cache:'no-store',signal});const data=await r.json().catch(()=>null);if(!r.ok)throw Error(data?.message||'HTTP '+r.status);if(!Array.isArray(data))throw Error('База вернула некорректный ответ');rows.push(...data);if(data.length<500)break}
  if(!visible||id!==requestId)return;items=rows.filter(x=>x?.part_number);const wrap=node('div','parts-wrap');grid=node('div','parts-grid');wrap.append(grid);host.replaceChildren(wrap);const restore=returnState?.identity===identity?returnState:null;returnState=null;if(restore){query=String(restore.query||'');searchOpen=!!restore.searchOpen}header();draw();host.scrollTop=restore?Math.max(0,Number(restore.scroll)||0):0;
  }catch(e){if(!visible||id!==requestId||signal.aborted)return;header();host.replaceChildren(message('Не удалось загрузить библиотеку',e.message))}

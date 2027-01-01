@@ -19,7 +19,7 @@ nav.addEventListener('keyup',()=>{if(interaction){clearTimeout(interactionTimer)
 window.addEventListener('blur',finishInteraction);
 const same=(a,b)=>a.length===b.length&&a.every((x,i)=>x===b[i]);
 function normalize(raw){const n=[],seen=new Set();for(const id of [...(Array.isArray(raw)?raw:[]),...defaults])if(typeof id==='string'&&buttons.has(id)&&!seen.has(id)){seen.add(id);n.push(id)}return n}
-const token=async()=>{const t=await $('gameFrame').contentWindow.gameManualToken();if(!t)throw Error('Войдите повторно');return t},headers=t=>({apikey:KEY,Authorization:'Bearer '+t,Accept:'application/json'});
+const token=async()=>{const t=await window.siteDataToken();if(!t)throw Error('Войдите повторно');return t},headers=t=>({apikey:KEY,Authorization:'Bearer '+t,Accept:'application/json'});
 function rows(){return [...nav.children].filter(e=>e.classList.contains('menu-order-row'))}
 function available(id){const b=buttons.get(id);return !!b&&!b.hidden&&!b.classList.contains('profile-hidden')}
 function visibleRows(){return rows().filter(r=>available(r.dataset.pageId))}

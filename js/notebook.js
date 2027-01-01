@@ -13,7 +13,7 @@ const active=()=>visible&&identity&&identity!=='checking'&&identity!=='signed-ou
 const select='note_id,body,created_at,updated_at';
 const listSelect=select+',notebook_photos(photo_id,created_at),notebook_uploads(upload_id,status,error_message,created_at)';
 const matte=on=>document.body.classList.toggle('notebook-loading',Boolean(on));
-async function token(){return document.getElementById('gameFrame').contentWindow.gameManualToken()}
+async function token(){return window.siteDataToken()}
 function headers(t){return{apikey:KEY,Authorization:'Bearer '+t}}
 async function responseData(r){const data=await r.json().catch(()=>null);if(!r.ok){const e=Error(data?.message||data?.error||'HTTP '+r.status);e.httpStatus=r.status;throw e}return data}
 async function db(t,method,params={},body,signal){

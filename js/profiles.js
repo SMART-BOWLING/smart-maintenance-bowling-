@@ -66,7 +66,7 @@ function setMode(next,focus=false){mode=next;const email=$("siteLoginName"),pw=$
  if(focus)requestAnimationFrame(()=>{if(mode===next)(next==="forgot"?rc:next==="google"?btn:passwordVisible?pw:email).focus()});
 }
 async function request(path,body,token,method="POST"){const headers={apikey:KEY,"Content-Type":"application/json"};if(token)headers.Authorization="Bearer "+token;const readSession=path.startsWith("/auth/v1/token")||path==="/rest/v1/rpc/smb_my_profile";const r=await (readSession?timedFetch:fetch)(BASE+path,{method,headers,body:JSON.stringify(body),cache:"no-store"}),data=await r.json().catch(()=>null);if(!r.ok)throw authHttpError(r,data,path);return data;}
-async function rpc(name,data={}){const token=personalData?await personalToken():await frame.contentWindow.gameManualToken();return request("/rest/v1/rpc/"+name,data,token);}
+async function rpc(name,data={}){const token=await window.siteDataToken();return request("/rest/v1/rpc/"+name,data,token);}
 function handleSubmit(){
  if(busy)return true;const emailInput=$("siteLoginName"),email=emailInput.value.trim().toLowerCase(),pw=$("sitePassword").value,btn=$("siteLoginButton"),current=mode;
  if(current==="login"&&legacyOK(email))return false;

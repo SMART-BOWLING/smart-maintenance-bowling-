@@ -37,7 +37,7 @@ function watchTaskMasonry(){stopTaskMasonry();taskMasonry();if(typeof ResizeObse
 window.addEventListener('resize',scheduleTaskMasonry,{passive:true});
 const canComplete=()=>!window.siteCan||window.siteCan('tasks.complete');
 const nextDate=(d,days)=>{const t=new Date(d+'T12:00:00Z');t.setUTCDate(t.getUTCDate()+Number(days));return t.toISOString().slice(0,10)};
-const token=async()=>{const t=await $('gameFrame').contentWindow.gameManualToken();if(!t)throw Error('Войдите повторно.');return t},headers=t=>({apikey:KEY,Authorization:'Bearer '+t,Accept:'application/json'});
+const token=async()=>{const t=await window.siteDataToken();if(!t)throw Error('Войдите повторно.');return t},headers=t=>({apikey:KEY,Authorization:'Bearer '+t,Accept:'application/json'});
 function box(title,text){const b=node('div','parts-state');b.append(node('strong','',title));if(text)b.append(node('p','',text));return b}
 function matte(on){loading=!!on;document.body.classList.toggle('tasks-loading',loading);host.setAttribute('aria-busy',String(loading))}
 function header(){searchField=searchInput=null;crumbs.replaceChildren();actions.replaceChildren();if(!visible)return;if(earlyMode&&!searchOpen){crumbs.append(button('eq-crumb-link','Задачи',()=>setEarly(false)),node('span','eq-crumb-sep','›'),node('span','eq-crumb-current','Досрочно'))}else{const label=node('span',searchOpen?'eq-crumb-root eq-search-title':'eq-crumb-root',earlyMode?'Досрочно':'Задачи');crumbs.append(label)}

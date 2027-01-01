@@ -10,7 +10,7 @@ const button=(cls,text,fn,k)=>{const b=node('button',cls,k?undefined:text);b.typ
 let visible=false,identity='',center='',epoch=0,aborter=null,loading=false,loaded=false,items=[],steps=[],view='list',selectedId=null,formState=null,taskOrigin=null,searchOpen=false,query='',searchField=null,searchInput=null,grid=null,viewer=null,observer=null,photoEpoch=0,listScroll=0;
 const photos=new Map(),current=()=>items.find(i=>i.instruction_id===selectedId),ordered=id=>steps.filter(s=>s.instruction_id===id).sort((a,b)=>a.position-b.position),safeLink=raw=>{try{const u=new URL(raw);return ['http:','https:'].includes(u.protocol)&&u.hostname&&!u.username&&!u.password?u.href:null}catch{return null}};
 function box(title,detail){const b=node('div','parts-state');b.append(node('strong','',title));if(detail)b.append(node('p','',detail));return b}
-const token=async()=>{const t=await $('gameFrame').contentWindow.gameManualToken();if(!t)throw Error('Войдите повторно.');return t};
+const token=async()=>{const t=await window.siteDataToken();if(!t)throw Error('Войдите повторно.');return t};
 const headers=t=>({apikey:KEY,Authorization:'Bearer '+t,Accept:'application/json'});
 function matte(on){loading=!!on;document.body.classList.toggle('instructions-loading',loading);host.setAttribute('aria-busy',String(loading))}
 function top(label,k,fn,tone=k){const b=button('smb-header-action eq-top-action eq-tone-'+tone,label,fn,k);b.disabled=loading||!loaded;return b}
