@@ -22,3 +22,10 @@ body.desktop-nav:not(.desktop-nav-expanded) #drawer.desktop-navigation .settings
 body.desktop-nav:not(.desktop-nav-expanded) #drawer.desktop-navigation .settings-link>span:not(.drawer-icon){display:none}
 #drawer.desktop-navigation .settings-link:focus-visible,#drawer.desktop-navigation #desktopMenuButton:focus-visible{outline:2px solid #8795a4;outline-offset:-3px;text-decoration:none}
 body.desktop-nav #directoryHost{overflow-y:auto;overscroll-behavior-y:contain}
+
+/* Busy data views may cover the workspace, never the signed-in shell's navigation. */
+body.smb-site-shell:is(.busy,.notebook-loading,.marker-loading,.scheme-image-loading,.page-loading,.equipment-loading,.parts-loading,.videos-loading,.search-loading,.standalone-loading,.settings-loading):not(.auth-checking):not(.profile-signed-out):not(.login-loading)>.app>.topbar{z-index:1001}
+body.smb-site-shell:is(.busy,.notebook-loading,.marker-loading,.scheme-image-loading,.page-loading,.equipment-loading,.parts-loading,.videos-loading,.search-loading,.standalone-loading,.settings-loading):not(.auth-checking):not(.profile-signed-out):not(.login-loading) #drawer.desktop-navigation[open]{z-index:1002}
+#desktopNavSettings[hidden]{display:none!important}
+#desktopNavPreference{min-width:170px}
+.desktop-nav-hint{padding:0 16px 12px;margin:0;color:var(--muted,#626973);font-size:13px}
