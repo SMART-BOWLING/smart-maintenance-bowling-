@@ -146,7 +146,7 @@ function addInstructionVideoPlayer(card,video,url,options={}){
  function started(){if(!alive)return;if(guide){pauseOtherGuideVideos(video);amfPlaying=video}attemptedAuto=true;progress()}
  function paused(){if(guide&&amfPlaying===video)amfPlaying=null;progress()}
  function metadata(){if(video.videoWidth&&video.videoHeight){video.style.aspectRatio=video.videoWidth+' / '+video.videoHeight;onMetadata?.(video)}progress()}
- function onFullscreenChange(){if(!expanded)return;if(document.fullscreenElement===expanded){fullscreenActive=true}else if(fullscreenActive){fullscreenActive=false;if(viewer===expanded)closeViewer()}}
+ function onFullscreenChange(){if(!expanded)return;if(document.fullscreenElement===shell){fullscreenActive=true}else if(fullscreenActive){fullscreenActive=false;if(viewer===expanded)closeViewer()}}
  function toggleExpanded(){
   if(!alive)return;if(expanded){if(viewer===expanded)closeViewer();return}
   closeViewer();prepare();
@@ -158,14 +158,14 @@ function addInstructionVideoPlayer(card,video,url,options={}){
    const resume=!video.paused;document.removeEventListener('fullscreenchange',onFullscreenChange);expanded=null;fullscreenActive=false;
    if(placeholder?.parentNode)placeholder.replaceWith(shell);placeholder=null;
    expand.innerHTML=icon('expandView');expand.setAttribute('aria-label','На весь экран');expand.title='На весь экран';
-   if(document.fullscreenElement===dialog&&document.exitFullscreen)document.exitFullscreen().catch(()=>{});
+   if(document.fullscreenElement===shell&&document.exitFullscreen)document.exitFullscreen().catch(()=>{});
    if(alive&&resume&&visibilityRatio()>0&&video.paused)play(true);progress();
   };
   dialog.addEventListener('cancel',e=>{e.preventDefault();if(viewer===dialog)closeViewer()});dialog.addEventListener('close',()=>{if(viewer===dialog)closeViewer()});
   dialog.showModal();document.addEventListener('fullscreenchange',onFullscreenChange);
   // iOS Safari may not implement element fullscreen; the viewport-sized modal remains
   // usable with the same custom controls instead of falling back to the system player.
-  if(dialog.requestFullscreen&&document.fullscreenEnabled){try{dialog.requestFullscreen().catch(()=>{})}catch{}}
+  if(shell.requestFullscreen&&document.fullscreenEnabled){try{shell.requestFullscreen().catch(()=>{})}catch{}}
   if(wasPlaying&&video.paused)play(true);
  }
  toggle.addEventListener('click',togglePlayback);video.addEventListener('click',togglePlayback);
