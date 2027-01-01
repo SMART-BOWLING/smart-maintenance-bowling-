@@ -63,6 +63,7 @@
 #siteAccount .smb-design-disclosure[aria-expanded="true"]{background:transparent;color:inherit}
 #siteAccount .smb-design-body:not([hidden]){background:white}
 #siteAccount .smb-version-refresh-button{display:flex;align-items:center;justify-content:center;flex:0 0 auto;min-height:42px;min-width:88px;padding:7px 12px;border:0;border-radius:8px;color:var(--design-ink,#467963);background:var(--design-soft,#e4efe9);font:inherit;font-size:13px;font-weight:650;cursor:pointer;touch-action:manipulation}
+#siteAccount .smb-version-refresh-button[hidden]{display:none!important}
 #siteAccount .smb-version-refresh-button:active{filter:brightness(.94)}
 #siteAccount .smb-version-refresh-button:disabled{opacity:.7;cursor:wait}
 #siteAccount #settingsVersionError{padding:0 12px 10px 56px;font-size:12px}

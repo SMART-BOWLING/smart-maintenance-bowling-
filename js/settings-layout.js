@@ -8,12 +8,36 @@ function syncClub(account){const button=$('clubOpen'),list=$('clubOptions');if(!
 // The owner updates the release via the same authenticated, server-guarded
 // publication RPC as the previous Versions panel; everyone else reloads.
 const RELEASE_BASE='https://gntmfiuqvjyfhgjrqxim.supabase.co/rest/v1/rpc/',RELEASE_KEY='sb_publishable_KQoT4zIA2JnrmUBaCJ15Qw_teZx82cd';
-let versionBusy=false,versionError='';
+let versionBusy=false,versionError='',releaseView=null,releaseEpoch=0,releaseChecking=false,lastReleaseCheck=0;
 const releaseId=v=>typeof v==='string'&&/^[a-z0-9][a-z0-9-]{0,63}$/.test(v);
 function reloadWorking(){const u=new URL(location.href);if(u.searchParams.has('beta')){u.searchParams.delete('beta');location.replace(u.href)}else location.reload()}
 async function versionRpc(name,payload,token){const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),10000);try{const r=await fetch(RELEASE_BASE+name,{method:'POST',headers:{apikey:RELEASE_KEY,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(payload),cache:'no-store',signal:controller.signal});const value=await r.json().catch(()=>null);if(!r.ok)throw Error(value?.message||'Не удалось обновить');return value}finally{clearTimeout(timer)}}
+// Poll only while Settings is visible; never draw an update button for an
+// unchanged build. A regular employee only sees published releases.
+const RELEASE_CHECK_MS=20000;
+async function checkRelease(account){
+ if(releaseChecking||versionBusy||!account?.login||document.visibilityState==='hidden')return;
+ const epoch=releaseEpoch;releaseChecking=true;lastReleaseCheck=Date.now();
+ try{
+  const token=await (window.smbProfiles?.isPersonal()?window.smbProfiles.personalToken():$('gameFrame')?.contentWindow?.gameManualToken?.());
+  if(!token||epoch!==releaseEpoch)return;
+  const result=await versionRpc('smb_release_state',{},token);
+  if(epoch===releaseEpoch&&releaseId(result?.active))releaseView=result;
+ }catch{}finally{if(epoch===releaseEpoch)releaseChecking=false}
+}
+function releaseInfo(account){
+ const loaded=window.__SMB_RELEASE,latest=releaseView||loaded,owner=!!account?.profile?.owner&&account.profile.enabled===true;
+ const active=latest?.active,candidate=latest?.candidate,canPublish=owner&&latest?.owner!==false&&releaseId(candidate)&&candidate!==active;
+ const outdated=releaseId(active)&&releaseId(loaded?.loaded)&&active!==loaded.loaded;
+ const available=canPublish||outdated;
+ const shown=Number.isInteger(loaded?.loaded_version_number)?loaded.loaded_version_number:Number.isInteger(loaded?.version_number)?loaded.version_number:null;
+ const target=canPublish?(Number.isInteger(latest?.candidate_version_number)?latest.candidate_version_number:Number.isInteger(latest?.version_number)?latest.version_number+1:null):Number.isInteger(latest?.version_number)?latest.version_number:null;
+ return {available,canPublish,shown,target};
+}
+window.addEventListener('focus',()=>{lastReleaseCheck=0});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')lastReleaseCheck=0});
 async function updateVersion(){
- if(versionBusy)return;const account=window.siteAccount?.();if(!account?.login)return;
+ if(versionBusy)return;const account=window.siteAccount?.();if(!account?.login||!releaseInfo(account).available)return;
  const button=$('settingsVersionRefresh'),status=$('settingsVersionError');
  versionBusy=true;versionError='';button.disabled=true;text(button,'Обновляю…');status.hidden=true;
  if(!account.profile?.owner||account.profile.enabled!==true){reloadWorking();return}
@@ -31,7 +55,8 @@ function sync(account){
  if(!host||!entry||!start||!versions||!content)return;
  if(bound!==host){bound=host;clubSignature='';$('clubOpen').onclick=()=>setClubExpanded($('clubOptions').hidden);$('clubOptions').onkeydown=e=>{if(e.key==='Escape'){setClubExpanded(false);$('clubOpen').focus();}};document.addEventListener('click',e=>{if(!$('settingsClubCard')?.contains(e.target))setClubExpanded(false);});const editLane=()=>{const input=$('clubLaneCount');if(!input.disabled){input.focus();try{input.select()}catch{}}};$('laneCountEdit').onclick=editLane;$('laneSettings').querySelector('.lane-setting-row').onclick=e=>{if(!e.target.closest('input,button'))editLane();};entry.onclick=()=>{if(!start.disabled&&!start.hidden)start.click()};versions.onclick=updateVersion;}
  const who=String(account?.login||'').toLowerCase(),route=location.hash.slice(1);
- if(who!==identity||route!=='settings'&&lastRoute==='settings'){setClubExpanded(false);if(who!==identity){versionBusy=false;versionError=''}}
+ if(who!==identity||route!=='settings'&&lastRoute==='settings'){setClubExpanded(false);if(who!==identity){versionBusy=false;versionError='';releaseView=null;releaseEpoch++;releaseChecking=false;lastReleaseCheck=0}}
+ if(route==='settings'&&lastRoute!=='settings')lastReleaseCheck=0;
  identity=who;lastRoute=route;
  text($('settingsAccountRole'),account?.profile?.owner?'Главный администратор':'Пользователь');
  text($('clubCurrentName'),account?.clubs?.find(x=>x.id===account.active)?.name||'Не выбран');
@@ -44,13 +69,13 @@ function sync(account){
  const release=$('smbReleaseSettings'),isOwner=!!account?.profile?.owner&&account.profile.enabled===true;
  if(release&&release.parentElement!==content)content.append(release);
  const versionsRow=$('settingsVersionsRow');versionsRow.hidden=!account?.login;
- const state=window.__SMB_RELEASE;
- const version=Number.isInteger(state?.loaded_version_number)?state.loaded_version_number:Number.isInteger(state?.version_number)?state.version_number:null;
- const latest=Number.isInteger(state?.candidate_version_number)?state.candidate_version_number:Number.isInteger(state?.version_number)?state.version_number+(state.candidate!==state.active?1:0):null;
- const pending=isOwner&&releaseId(state?.candidate)&&state.candidate!==state.active;
- text($('settingsVersionSub'),(version===null?'V —':'V'+version)+(pending&&latest?' · Доступна V'+latest+' для всех':''));
+ if(route==='settings'&&account?.login&&Date.now()-lastReleaseCheck>=RELEASE_CHECK_MS)void checkRelease(account);
+ const info=releaseInfo(account);
+ const suffix=info.available&&info.target?' · Доступна V'+info.target+(info.canPublish?' для всех':''):'';
+ text($('settingsVersionSub'),(info.shown===null?'V —':'V'+info.shown)+suffix);
+ versions.hidden=!info.available&&!versionBusy;
  versions.disabled=versionBusy;text(versions,versionBusy?'Обновляю…':'Обновить');
- const status=$('settingsVersionError');if(status){status.hidden=!versionError;text(status,versionError)}
+ const status=$('settingsVersionError');if(status){status.hidden=!versionError||!info.available;text(status,versionError)}
  const admin=$('settingsAdminCard'),children=['profileOwnerSetup','profileAdminSettings','profileStaffSettings','settingsVersionsRow'];if(admin)admin.hidden=children.every(id=>!$(id)||$(id).hidden);
  const int=$('settingsInterfaceCard');if(int)int.hidden=!Array.from(int.children).some(e=>!e.hidden);
 }
