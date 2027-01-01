@@ -32,8 +32,167 @@ function closeViewer(){if(!viewer)return;const d=viewer;viewer=null;d._onClose?.
 function openPhoto(s,thumb){closeViewer();const d=node('dialog','eq-image-dialog'),bar=node('div','eq-image-toolbar'),group=node('div','eq-image-controls'),area=node('div','eq-image-viewport'),img=node('img');viewer=d;d.setAttribute('aria-label','Фото инструкции');group.append(button('eq-image-action','Закрыть',closeViewer,'close'));bar.append(node('strong','','Фото инструкции'),group);img.alt='Фото пункта';if(thumb)img.src=thumb;else area.classList.add('smb-photo-pending');area.append(img);d.append(bar,area);document.body.append(d);d.addEventListener('cancel',e=>{e.preventDefault();closeViewer()});d.addEventListener('close',()=>{if(viewer===d)closeViewer()});d.addEventListener('click',e=>{if(e.target===d){const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeViewer()}});d.showModal();privatePhoto(s,'full').then(u=>{if(viewer!==d)return;img.src=u;area.classList.remove('smb-photo-pending')}).catch(()=>{if(viewer===d)area.classList.remove('smb-photo-pending')})}
 // The schematic photo immediately below step 8, shared across all clubs.
 const isClutchPhoto=s=>s.instruction_id==='2a64ef54'&&s.step_id==='30d07d17'&&s.content_type==='ФОТО';
+// The two existing photos immediately below item 11 are retained as the
+// "Схема" option. All clubs share these stable step IDs.
+const wearKind=s=>s.content_type==='ФОТО'?(s.instruction_id==='2a64ef54'?({'9c3b43d4':'gear','8addae5c':'sleeve','9eb103eb':'fit'}[s.step_id]||null):s.instruction_id==='b05463a9-76b5-5348-ac16-1b56affbed9a'&&s.step_id==='d7c17daf-e020-5338-a782-a7cfd9cf50ba'?'fit':null):null;
+let wearLoad=null;const wearInlines=new Set();
+function disposeWear(){for(const item of wearInlines)item.destroy();wearInlines.clear()}
+function loadWear(){
+ if(window.smbInstructionWear)return Promise.resolve(window.smbInstructionWear);
+ if(!wearLoad)wearLoad=new Promise((resolve,reject)=>{const script=node('script');script.src=new URL('js/instruction-wear.js?v=20261231-fit-protrusion',document.baseURI).href;script.onload=()=>window.smbInstructionWear?resolve(window.smbInstructionWear):reject(Error('Модель недоступна'));script.onerror=()=>{script.remove();reject(Error('Не удалось загрузить 3D-модель'))};document.head.append(script)}).catch(e=>{wearLoad=null;throw e});
+ return wearLoad;
+}
+// Embedded 3D cards are scrollable previews; only the expanded dialog is interactive.
+// Keep native tap-to-open, but ignore scroll, drag and multi-touch gestures.
+function setInstructionModelInteractive(area,interactive){
+ const canvas=area.querySelector('.instruction-clutch-canvas');
+ if(canvas){canvas.tabIndex=interactive?0:-1;if(!interactive&&document.activeElement===canvas)canvas.blur()}
+}
+function bindInstructionModelPreview(area,open){
+ let press=null,blocked=false;
+ const inline=()=>!!area.closest('.instruction-clutch-slot');
+ area.addEventListener('pointerdown',e=>{if(!inline()||e.target!==area)return;if(e.isPrimary===false){blocked=true;return}press={id:e.pointerId,x:e.clientX,y:e.clientY};blocked=false},{passive:true});
+ area.addEventListener('pointermove',e=>{if(press&&press.id===e.pointerId&&Math.hypot(e.clientX-press.x,e.clientY-press.y)>8)blocked=true},{passive:true});
+ area.addEventListener('pointercancel',()=>{blocked=true;press=null},{passive:true});
+ area.addEventListener('click',e=>{if(inline()&&e.target===area&&!blocked)open();press=null;blocked=false});
+}
+function addWearPhoto(card,s,i,kind,comparison=false){
+ const title=kind==='fit'?'Шестерня со вставленной стальной гильзой':kind==='gear'?'Шестерня с изношенной втулкой · разрез':'Изношенная стальная втулка';
+ const photo=(kind==='gear'||kind==='fit'||comparison)&&s?picture(s,i):null,slot=node('div','instruction-clutch-slot'),area=node('div','instruction-clutch-area');
+ let active=true,alive=true,model=null,loadingModel=false,modal=null,panMode=false,watch=null;
+ if(photo){photo.hidden=true;card.append(photo)}slot.hidden=false;area.append(node('div','instruction-clutch-status','Загрузка 3D…'));slot.append(area);card.append(slot);
+ const scheme=photo&&!comparison?button('instruction-clutch-tab','Схема',()=>switchMode(false)):null,three=button('instruction-clutch-tab','3D',()=>switchMode(true)),tabs=node('div','instruction-clutch-tabs');
+ tabs.setAttribute('role','group');tabs.setAttribute('aria-label','Режим просмотра');if(scheme){tabs.append(scheme);scheme.setAttribute('aria-pressed','false')}tabs.append(three);three.setAttribute('aria-pressed','true');
+ function switchMode(value){
+  if(!alive||(!photo&&!value))return;
+  if(!value&&modal&&viewer===modal)closeViewer();
+  active=!!value;if(photo)photo.hidden=active;slot.hidden=!active;scheme?.setAttribute('aria-pressed',String(!active));three.setAttribute('aria-pressed',String(active));
+  if(!active){if(photo._smbStart){observer?.unobserve(photo);photo._smbStart();photo._smbStart=null}return}
+  if(model){model.resume();return}if(loadingModel)return;
+  watch?.disconnect();watch=null;loadingModel=true;area.replaceChildren(node('div','instruction-clutch-status','Загрузка 3D…'));
+  loadWear().then(m=>{loadingModel=false;if(!alive||!card.isConnected||!active)return;model=m.mount(area,{kind,onTap:openFull});setInstructionModelInteractive(area,false);bindInstructionModelPreview(area,openFull);area.append(button('instruction-icon instruction-clutch-expand','Развернуть 3D',openFull,'expandView'))}).catch(e=>{loadingModel=false;if(!alive||!active)return;const msg=node('div','instruction-clutch-status',e.message||'Не удалось открыть 3D-модель');msg.append(button('instruction-clutch-tab','Повторить',()=>switchMode(true)));area.replaceChildren(msg)});
+ }
+ function openFull(){
+  if(!alive||!active||!model||modal)return;closeViewer();
+  const d=node('dialog','eq-image-dialog instruction-clutch-dialog'),bar=node('div','eq-image-toolbar'),group=node('div','eq-image-controls');
+  const pan=button('eq-image-action','Перемещение',()=>{panMode=model.setPanMode(!panMode);pan.setAttribute('aria-pressed',String(panMode))},'panView');pan.setAttribute('aria-pressed','false');
+  group.append(pan,button('eq-image-action','Увеличить',()=>model.zoomIn(),'add'),button('eq-image-action','Уменьшить',()=>model.zoomOut(),'minus'),button('eq-image-action','Закрыть',closeViewer,'close'));
+  bar.append(node('strong','',kind==='gear'||kind==='fit'?'3D — шестерня':'3D — втулка'),group);
+  slot.style.minHeight=slot.getBoundingClientRect().height+'px';d.append(bar,area);setInstructionModelInteractive(area,true);modal=d;viewer=d;d.setAttribute('aria-label',title);document.body.append(d);
+  d._onClose=()=>{modal=null;slot.style.minHeight='';slot.append(area);setInstructionModelInteractive(area,false);panMode=false;model?.setPanMode(false);model?.resume()};
+  d.addEventListener('cancel',e=>{e.preventDefault();closeViewer()});d.addEventListener('close',()=>{if(viewer===d)closeViewer()});d.showModal();model.resume();
+ }
+ wearInlines.add({destroy(){alive=false;watch?.disconnect();watch=null;if(modal&&viewer===modal)closeViewer();model?.destroy();model=null}});
+ // Do not block initial menu or unrelated instructions. The two models
+ // enter only when this photo card approaches the viewport.
+ if(typeof IntersectionObserver==='function'){watch=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting)&&alive&&active)switchMode(true)},{root:host,rootMargin:'260px'});watch.observe(card)}else requestAnimationFrame(()=>{if(alive&&active)switchMode(true)});
+ return tabs;
+}
+
+
+
+// Animations are real, ordered VIDEO records; a URL fragment is a persistent
+// playback preference, never sent to the remote media server.
+const ANIMATION_TYPE='АНИМАЦИЯ',ANIMATION_TAG='#smb-animation';
+const directAnimationURL=raw=>{try{const link=safeLink(raw);if(!link)return null;const u=new URL(link);if(!/\.(mp4|webm|mov)$/i.test(u.pathname))return null;u.hash='';return u.href}catch{return null}};
+const isAnimation=s=>s?.content_type==='ВІДЕО'&&String(s.video_url||'').endsWith(ANIMATION_TAG)&&!!directAnimationURL(s.video_url);
+const markedAnimationURL=raw=>{const u=directAnimationURL(raw);return u?u+ANIMATION_TAG:null};
+// Shared inline transport. Keep the original video node (and its position) when
+// opening the expanded view; no second decoder or system video controls.
+function addInstructionVideoPlayer(card,video,url,options={}){
+ const {poster='',mode='manual',guide=false,onMetadata=null}=options;
+ const shell=node('div','instruction-media-shell'),player=node('div','instruction-animation-player'),toggle=node('button','instruction-animation-toggle'),seek=node('input','instruction-animation-seek'),time=node('span','instruction-animation-time','0:00 / 0:00'),expand=button('instruction-animation-toggle instruction-media-expand','На весь экран',toggleExpanded,'expandView');
+ const shrinkIcon='<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h5V3m13 5h-5V3M3 16h5v5m13-5h-5v5"/></svg>';
+ let alive=true,ready=false,watch=null,ratio=0,attemptedAuto=false,userPaused=false,scrubbing=false,resumeAfterSeek=false,expanded=null,placeholder=null,fullscreenActive=false;
+ const stamp=t=>{t=Math.max(0,Math.floor(Number.isFinite(t)?t:0));return Math.floor(t/60)+':'+String(t%60).padStart(2,'0')};
+ const hasDuration=()=>Number.isFinite(video.duration)&&video.duration>0;
+ const visibilityRatio=()=>expanded?1:ratio;
+ const isGuideBusy=()=>guide&&amfPlaying&&amfPlaying!==video&&!amfPlaying.paused;
+ toggle.type='button';seek.type='range';seek.min='0';seek.max='1';seek.step='0.05';seek.value='0';seek.disabled=true;
+ seek.setAttribute('aria-label','Перемотка видео');time.setAttribute('aria-hidden','true');
+ video.controls=false;video.removeAttribute('controls');video.playsInline=true;video.setAttribute('playsinline','');video.setAttribute('webkit-playsinline','');
+ video.setAttribute('disablepictureinpicture','');video.preload='metadata';if(poster)video.poster=poster;
+ player.setAttribute('role','group');player.setAttribute('aria-label','Управление видео');player.append(toggle,seek,time,expand);shell.append(video,player);card.append(shell);
+ function status(){
+  const paused=video.paused&&!scrubbing,label=paused?'Воспроизвести':'Пауза';
+  if(toggle.getAttribute('aria-label')!==label){toggle.setAttribute('aria-label',label);toggle.title=label;toggle.innerHTML=paused?'<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 4.5 15 10 7 15.5Z" fill="currentColor"/></svg>':'<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 5v10M13 5v10" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>'}
+ }
+ function progress(){
+  if(!alive)return;
+  const d=hasDuration()?video.duration:0,t=scrubbing?Number(seek.value):Math.max(0,video.currentTime||0);
+  seek.disabled=!d;seek.max=String(d||1);if(!scrubbing)seek.value=String(d?Math.min(d,t):0);
+  seek.style.setProperty('--progress',(d?Math.max(0,Math.min(100,t/d*100)):0)+'%');
+  if(d)seek.setAttribute('aria-valuetext',stamp(t)+' из '+stamp(d));else seek.removeAttribute('aria-valuetext');
+  time.textContent=video.error?'Недоступно':stamp(t)+' / '+stamp(d);status();
+ }
+ function prepare(){if(!alive||ready||!url)return;ready=true;video.src=url;}
+ function play(manual=false){
+  if(!alive||document.hidden||scrubbing)return;
+  if(!manual&&(userPaused||isGuideBusy()||(mode==='loop'?visibilityRatio()<=0:visibilityRatio()<.55)))return;
+  if(manual){userPaused=false;attemptedAuto=true}
+  prepare();if(video.error)video.load();if(video.ended)try{video.currentTime=0}catch{}
+  const promise=video.play();if(promise&&typeof promise.catch==='function')promise.catch(()=>progress());progress();
+ }
+ function maybeAuto(){
+  if(!alive||document.hidden||mode==='manual'||userPaused||scrubbing||isGuideBusy())return;
+  if(mode==='loop'){if(visibilityRatio()>0&&video.paused)play();}
+  else if(visibilityRatio()>=.55&&!attemptedAuto&&!video.ended&&video.paused){attemptedAuto=true;play();}
+ }
+ function visibility(){if(document.hidden)video.pause();else maybeAuto()}
+ function togglePlayback(){if(!alive)return;if(video.paused||video.ended){play(true)}else{userPaused=true;attemptedAuto=true;video.pause()}progress()}
+ function begin(){if(seek.disabled||scrubbing)return;attemptedAuto=true;resumeAfterSeek=!video.paused;scrubbing=true;video.pause();progress()}
+ function move(){if(!hasDuration())return;const t=Math.max(0,Math.min(video.duration,Number(seek.value)));try{video.currentTime=t}catch{}progress()}
+ function end(){if(!scrubbing)return;move();scrubbing=false;const resume=resumeAfterSeek;resumeAfterSeek=false;progress();if(resume)play(true);else userPaused=true}
+ function started(){if(!alive)return;if(guide){pauseOtherGuideVideos(video);amfPlaying=video}attemptedAuto=true;progress()}
+ function paused(){if(guide&&amfPlaying===video)amfPlaying=null;progress()}
+ function metadata(){if(video.videoWidth&&video.videoHeight){video.style.aspectRatio=video.videoWidth+' / '+video.videoHeight;onMetadata?.(video)}progress()}
+ function onFullscreenChange(){if(!expanded)return;if(document.fullscreenElement===expanded){fullscreenActive=true}else if(fullscreenActive){fullscreenActive=false;if(viewer===expanded)closeViewer()}}
+ function toggleExpanded(){
+  if(!alive)return;if(expanded){if(viewer===expanded)closeViewer();return}
+  closeViewer();prepare();
+  const dialog=node('dialog','instruction-video-dialog');dialog.setAttribute('aria-label','Видео на весь экран');
+  const wasPlaying=!video.paused;placeholder=node('div','instruction-media-placeholder');placeholder.style.height=shell.getBoundingClientRect().height+'px';shell.before(placeholder);
+  expanded=dialog;viewer=dialog;dialog.append(shell);document.body.append(dialog);
+  expand.innerHTML=shrinkIcon;expand.setAttribute('aria-label','Выйти из полноэкранного режима');expand.title='Выйти из полноэкранного режима';
+  dialog._onClose=()=>{
+   const resume=!video.paused;document.removeEventListener('fullscreenchange',onFullscreenChange);expanded=null;fullscreenActive=false;
+   if(placeholder?.parentNode)placeholder.replaceWith(shell);placeholder=null;
+   expand.innerHTML=icon('expandView');expand.setAttribute('aria-label','На весь экран');expand.title='На весь экран';
+   if(document.fullscreenElement===dialog&&document.exitFullscreen)document.exitFullscreen().catch(()=>{});
+   if(alive&&resume&&visibilityRatio()>0&&video.paused)play(true);progress();
+  };
+  dialog.addEventListener('cancel',e=>{e.preventDefault();if(viewer===dialog)closeViewer()});dialog.addEventListener('close',()=>{if(viewer===dialog)closeViewer()});
+  dialog.showModal();document.addEventListener('fullscreenchange',onFullscreenChange);
+  // iOS Safari may not implement element fullscreen; the viewport-sized modal remains
+  // usable with the same custom controls instead of falling back to the system player.
+  if(dialog.requestFullscreen&&document.fullscreenEnabled){try{dialog.requestFullscreen().catch(()=>{})}catch{}}
+  if(wasPlaying&&video.paused)play(true);
+ }
+ toggle.addEventListener('click',togglePlayback);video.addEventListener('click',togglePlayback);
+ seek.addEventListener('pointerdown',begin);seek.addEventListener('input',move);seek.addEventListener('change',end);seek.addEventListener('pointercancel',end);seek.addEventListener('blur',end);window.addEventListener('pointerup',end);
+ for(const ev of ['durationchange','timeupdate','seeking','seeked','error','emptied'])video.addEventListener(ev,progress);
+ video.addEventListener('loadedmetadata',metadata);video.addEventListener('play',started);video.addEventListener('pause',paused);video.addEventListener('ended',paused);
+ document.addEventListener('visibilitychange',visibility);
+ if(typeof IntersectionObserver==='function'){
+  const threshold=mode==='loop'?[0,.01]:[0,.18,.55,.8,1];
+  watch=new IntersectionObserver(es=>{for(const e of es){ratio=e.intersectionRatio;if(e.isIntersecting)prepare();if(!expanded&&(mode==='loop'?!e.isIntersecting:ratio<.18))video.pause();else maybeAuto()}},{root:host,threshold});
+  watch.observe(card)
+ }else{ratio=1;prepare();if(mode!=='manual')requestAnimationFrame(maybeAuto)}
+ progress();
+ wearInlines.add({destroy(){alive=false;watch?.disconnect();window.removeEventListener('pointerup',end);document.removeEventListener('visibilitychange',visibility);if(expanded&&viewer===expanded)closeViewer();if(guide&&amfPlaying===video)amfPlaying=null;video.pause();video.removeAttribute('src');video.load()}})
+}
+function addInstructionAnimation(card,s){
+ const video=node('video','instruction-video'),url=directAnimationURL(s.video_url);
+ const name=url?new URL(url).pathname.split('/').pop():'',seizure=/^seizure-real-models-/.test(name),backlash=/^backlash-overview-/.test(name),clutch=/^clutch-assembly-final/.test(name);
+ card.classList.add('instruction-animation-card');card.style.setProperty('--animation-card-width',(seizure?600:backlash?600:clutch?706:900)+'px');card.setAttribute('aria-label','Анимация инструкции');video.setAttribute('aria-label','Анимация инструкции');
+ video.muted=true;video.defaultMuted=true;video.setAttribute('muted','');video.loop=true;
+ video.style.cssText='display:block;width:100%;height:auto;aspect-ratio:'+(seizure?'1392 / 1392':backlash?'1360 / 1360':clutch?'1332 / 1132':'16 / 9')+';object-fit:contain;background:var(--background);border-radius:0;max-width:100%;max-height:none;';
+ const poster=seizure||backlash||clutch?new URL(seizure?'wear-animation-poster.jpg':backlash?'backlash-animation-poster.jpg':'clutch-assembly-poster.jpg',document.baseURI).href:'';
+ addInstructionVideoPlayer(card,video,url,{poster,mode:'loop',guide:s.instruction_id===AMF_GUIDE_ID,onMetadata:v=>card.style.setProperty('--animation-card-width',Math.min(960,Math.round(600*v.videoWidth/v.videoHeight))+'px')});
+}
+
 let clutchLoad=null,clutchInline=null;
-function disposeClutch(){if(!clutchInline)return;const c=clutchInline;clutchInline=null;c.destroy()}
+function disposeClutch(){disposeWear();if(!clutchInline)return;const c=clutchInline;clutchInline=null;c.destroy()}
 function loadClutch(){
  if(window.smbInstructionClutch)return Promise.resolve(window.smbInstructionClutch);
  if(!clutchLoad)clutchLoad=new Promise((resolve,reject)=>{const script=node('script');script.src=new URL('js/instruction-clutch.js?v=20261230-smooth-clutch',document.baseURI).href;script.onload=()=>window.smbInstructionClutch?resolve(window.smbInstructionClutch):reject(Error('Модель недоступна'));script.onerror=()=>{script.remove();reject(Error('Не удалось загрузить 3D-модель'))};document.head.append(script)}).catch(e=>{clutchLoad=null;throw e});
@@ -78,7 +237,7 @@ function addClutchPhoto(card,s,i){
   if(!alive)return;active=value;photo.hidden=value;modelSlot.hidden=!value;sbtn.setAttribute('aria-pressed',String(!value));mbtn.setAttribute('aria-pressed',String(value));
   if(!value)return;if(model){model.resume();return}if(loadingModel)return;
   clutchObserver?.disconnect();clutchObserver=null;loadingModel=true;area.replaceChildren(node('div','instruction-clutch-status','Загрузка 3D…'));
-  loadClutch().then(m=>{loadingModel=false;if(!alive||!card.isConnected||!active)return;model=m.mount(area,{onTap:openFull});const expand=button('instruction-icon instruction-clutch-expand','Развернуть 3D',openFull,'expandView');area.append(expand);names=m.stageNames;slider.max=String(names.length*100);slider.disabled=false;targetProgress=progress;applyProgress(progress,true)}).catch(e=>{loadingModel=false;if(!alive||!active)return;const msg=node('div','instruction-clutch-status',e.message||'Не удалось открыть 3D-модель');msg.append(button('instruction-clutch-tab','Повторить',()=>switchMode(true)));area.replaceChildren(msg)});
+  loadClutch().then(m=>{loadingModel=false;if(!alive||!card.isConnected||!active)return;model=m.mount(area,{onTap:openFull});setInstructionModelInteractive(area,false);bindInstructionModelPreview(area,openFull);const expand=button('instruction-icon instruction-clutch-expand','Развернуть 3D',openFull,'expandView');area.append(expand);names=m.stageNames;slider.max=String(names.length*100);slider.disabled=false;targetProgress=progress;applyProgress(progress,true)}).catch(e=>{loadingModel=false;if(!alive||!active)return;const msg=node('div','instruction-clutch-status',e.message||'Не удалось открыть 3D-модель');msg.append(button('instruction-clutch-tab','Повторить',()=>switchMode(true)));area.replaceChildren(msg)});
  }
  function openFull(){
   if(!alive||!active||!model||modal)return;closeViewer();
@@ -88,8 +247,8 @@ function addClutchPhoto(card,s,i){
   bar.append(node('strong','','3D — муфта'),group);
   // Move the existing canvas and slider, not a second renderer; retain the
   // chosen angle, zoom and disassembly position on closing the large view.
-  modelSlot.style.minHeight=modelSlot.getBoundingClientRect().height+'px';sliderRow.hidden=false;d.append(bar,area,sliderRow);modal=d;viewer=d;d.setAttribute('aria-label','3D-модель муфты');document.body.append(d);
-  d._onClose=()=>{stopAnimation();modal=null;sliderRow.hidden=true;sliderRow.remove();modelSlot.style.minHeight='';modelSlot.append(area);panMode=false;model?.setPanMode(false);model?.resume()};
+  modelSlot.style.minHeight=modelSlot.getBoundingClientRect().height+'px';sliderRow.hidden=false;d.append(bar,area,sliderRow);setInstructionModelInteractive(area,true);modal=d;viewer=d;d.setAttribute('aria-label','3D-модель муфты');document.body.append(d);
+  d._onClose=()=>{stopAnimation();modal=null;sliderRow.hidden=true;sliderRow.remove();modelSlot.style.minHeight='';modelSlot.append(area);setInstructionModelInteractive(area,false);panMode=false;model?.setPanMode(false);model?.resume()};
   d.addEventListener('cancel',e=>{e.preventDefault();closeViewer()});d.addEventListener('close',()=>{if(viewer===d)closeViewer()});d.showModal();model.resume();
  }
  clutchInline={destroy(){alive=false;clutchObserver?.disconnect();stopAnimation();if(modal&&viewer===modal)closeViewer();model?.destroy();model=null}};
@@ -105,9 +264,71 @@ function picture(s,i){const b=button('instruction-photo','',()=>openPhoto(s,b.qu
 function drawList(){if(!grid||view!=='list')return;grid.replaceChildren();const q=query.trim().toLowerCase(),list=items.filter(i=>!q||i.title.toLowerCase().includes(q));if(!list.length){grid.append(box(q?'Ничего не найдено':'Инструкций пока нет'));return}for(const i of list){const card=node('article','instruction-list-card'),open=button('instruction-open','',()=>goDetail(i.instruction_id)),glyph=node('span','instruction-book');glyph.innerHTML=icon('book');open.append(glyph,node('strong','',i.title));const buttons=node('div','instruction-row-actions');buttons.append(button('instruction-icon eq-tone-edit','Редактировать инструкцию',()=>openTitle(i),'edit'),button('instruction-icon eq-tone-delete','Удалить инструкцию',()=>removeInstruction(i),'delete'));card.append(open,buttons);grid.append(card)}}
 function renderList(){disposeClutch();clearObserver();header();const wrap=node('div','instructions-wrap');grid=node('div','instruction-list');wrap.append(grid);host.replaceChildren(wrap);drawList()}
 function goList(){if(loading||formState?.busy)return;disposeForm();view='list';selectedId=null;searchOpen=false;query='';closeViewer();renderList();host.scrollTop=listScroll}
-function renderDetail(){disposeClutch();clearObserver();header();grid=null;const wrap=node('div','instructions-wrap instruction-detail-wrap'),list=ordered(selectedId);if(!list.length){wrap.append(box('Пунктов пока нет','Добавьте первый пункт кнопкой +.'))}
- list.forEach((s,i)=>{const card=node('article','instruction-step-card');let clutchTabs=null;if(s.content_type==='ТЕКСТ')card.append(node('p','instruction-step-text',s.body||''));else if(s.content_type==='ФОТО'){if(isClutchPhoto(s))clutchTabs=addClutchPhoto(card,s,i);else card.append(picture(s,i))}else if(s.content_type==='ВІДЕО'){const link=safeLink(s.video_url);if(link){if(/\.(mp4|webm|mov)(?:$|[?#])/i.test(link)){const video=node('video','instruction-video');video.src=link;video.controls=true;video.playsInline=true;video.preload='metadata';card.append(video)}else{const a=node('a','instruction-video-link','Открыть видео');a.href=link;a.target='_blank';a.rel='noopener noreferrer';card.append(a)}}else card.append(box('Видео недоступно'))}
- if(!taskOrigin||clutchTabs){const footer=node('div','instruction-step-footer'),type=s.content_type==='ФОТО'?'Фото':s.content_type==='ВІДЕО'?'Видео':'';footer.append(clutchTabs||node('span','instruction-step-type',type));const btns=node('div','instruction-row-actions');if(!taskOrigin)btns.append(button('instruction-icon eq-tone-edit','Редактировать пункт',()=>openStep(s),'edit'),button('instruction-icon eq-tone-delete','Удалить пункт',()=>removeStep(s),'delete'));footer.append(btns);card.append(footer)}wrap.append(card)});host.replaceChildren(wrap)}
+const DISTRIBUTOR_ID='2a64ef54',AMF_GUIDE_ID='b05463a9-76b5-5348-ac16-1b56affbed9a',isDistributorGuide=id=>id===DISTRIBUTOR_ID||id===AMF_GUIDE_ID,SECTION_TYPE='РАЗДЕЛ',ROLLER_TYPE='3D-РОЛИКИ';
+const ROLLER_ROOT='https://smart-bowling.github.io/smart-bowling-3d/worn-parts/roller.html',ROLLER_VERSION='20261230-roller-chaotic-fracture';
+const rollerUrl=(mode='normal')=>ROLLER_ROOT+'?type=117&damage='+mode+'&v='+ROLLER_VERSION;
+const ROLLER_RECORD=rollerUrl()+'#smb-roller-gallery';
+const isSection=s=>isDistributorGuide(s?.instruction_id)&&s?.content_type==='ТЕКСТ'&&String(s.body||'').startsWith('## ');
+const isRollerGallery=s=>isDistributorGuide(s?.instruction_id)&&s?.content_type==='ВІДЕО'&&String(s.video_url||'')===ROLLER_RECORD;
+function renderDistributorText(card,s,number){
+ const value=String(s.body||''),lines=value.split(/\n\s*\n/),first=lines[0]||'';
+ const supplement=s.instruction_id===AMF_GUIDE_ID&&first.startsWith('Дополнение SMB · ');
+ if((!/^\d+\.\s/.test(first)&&!supplement)||lines.length<2){card.append(node('p','instruction-step-text',value));return}
+ card.classList.add('instruction-distributor-text');
+ if(supplement){card.append(node('h3','instruction-distributor-title',first.slice('Дополнение SMB · '.length)))}else card.append(node('h3','instruction-distributor-title',number+'. '+first.replace(/^\d+\.\s*/,'')));
+ for(const line of lines.slice(1)){
+  if(!line.trim())continue;
+  if(/^Важно\./i.test(line)){const note=node('aside','instruction-distributor-note'),b=node('strong','','Важно.');note.append(b,document.createTextNode(' '+line.replace(/^Важно\.\s*/i,'')));card.append(note)}
+  else if(line.split('\n').every(x=>/^•\s/.test(x))){const ul=node('ul','instruction-distributor-list');for(const part of line.split('\n'))ul.append(node('li','',part.replace(/^•\s*/,'')));card.append(ul)}
+  else card.append(node('p','instruction-step-text',line));
+ }
+}
+function openRollerPhoto(src,title){closeViewer();const d=node('dialog','eq-image-dialog'),bar=node('div','eq-image-toolbar'),group=node('div','eq-image-controls'),area=node('div','eq-image-viewport'),img=node('img');viewer=d;d.setAttribute('aria-label',title);group.append(button('eq-image-action','Закрыть',closeViewer,'close'));bar.append(node('strong','',title),group);img.alt=title;img.src=src;area.append(img);d.append(bar,area);document.body.append(d);d.addEventListener('cancel',e=>{e.preventDefault();closeViewer()});d.addEventListener('close',()=>{if(viewer===d)closeViewer()});d.showModal()}
+function addRollerGallery(card,plain=false){
+ const grid=node('div','instruction-roller-grid');
+ for(const [mode,title] of [['normal','Новый'],['crack','Продольная трещина'],['chip','Сколы кромки']]){
+  const tile=node('div','instruction-roller-tile'),src=new URL('assets/instruction-roller-'+mode+'.jpg',document.baseURI).href;
+  const b=plain?node('div','instruction-roller-image'):button('instruction-roller-image','',()=>openRollerPhoto(src,title));if(plain)b.style.cursor='default';else b.setAttribute('aria-label','Увеличить: '+title);
+  const img=node('img');img.src=src;img.alt=title;img.loading='lazy';img.decoding='async';b.append(img);
+  tile.append(b,node('strong','instruction-roller-label',title));if(!plain){const a=node('a','instruction-roller-link','3D');a.href=rollerUrl(mode);a.target='_blank';a.rel='noopener noreferrer';a.setAttribute('aria-label','3D: '+title);tile.append(a)}grid.append(tile);
+ }card.append(grid);
+}
+
+const AMF_MEDIA='https://smart-bowling.github.io/smart-maintenance-bowling-/media/amf-distributor-video-v2/';
+let amfPlaying=null;
+function amfGuideURL(s){if(s?.instruction_id!==AMF_GUIDE_ID)return null;const u=directAnimationURL(s.video_url);return u&&u.startsWith(AMF_MEDIA+'clips/')&&/\/clips\/(?:01-cardan|0[5-9]|1[0-9]|2[0-4])\.mp4$/.test(u)?u:null}
+function pauseOtherGuideVideos(video){if(amfPlaying&&amfPlaying!==video&&!amfPlaying.paused)amfPlaying.pause();for(const other of host.querySelectorAll('video'))if(other!==video&&!other.paused)other.pause()}
+function addAmfGuideClip(card,s){
+ const url=amfGuideURL(s),video=node('video','instruction-video');if(!url)return;
+ video.defaultMuted=video.muted=true;video.setAttribute('muted','');
+ video.style.cssText='display:block;width:100%;height:auto;aspect-ratio:3 / 2;object-fit:contain;background:#edf0f2;border-radius:10px;max-width:100%';
+ video.setAttribute('aria-label','Фрагмент видео AMF');
+ addInstructionVideoPlayer(card,video,url,{poster:url.replace('/clips/','/posters/').replace(/\.mp4$/,'.jpg'),mode:'once',guide:true});
+}
+
+// One native animation record renders the two existing worn components and its
+// approved seizure animation. The original instruction photos are used only
+// when already available in this club's authorized rows.
+const isAmfWearComparison=s=>s?.instruction_id===AMF_GUIDE_ID&&s.step_id==='0575f94b-4e66-5803-b720-2a2550dd72e9'&&isAnimation(s)&&/\/seizure-real-models-[^/]+\.mp4$/i.test(directAnimationURL(s.video_url)||'');
+function addAmfWearComparison(card,s,i){
+ card.classList.add('instruction-wear-comparison');
+ const grid=node('div','instruction-wear-comparison-grid');
+ for(const [kind,id,label] of [['gear','9c3b43d4','Шестерня с износом · разрез'],['sleeve','8addae5c','Изношенная стальная гильза']]){
+  const panel=node('div','instruction-wear-comparison-panel instruction-wear-comparison-model'),title=node('strong','instruction-wear-comparison-label',label);
+  const original=steps.find(x=>x.instruction_id===DISTRIBUTOR_ID&&x.bowling_center===s.bowling_center&&x.step_id===id&&x.content_type==='ФОТО'&&x.photo_public_id)||null;
+  panel.append(title);const tabs=addWearPhoto(panel,original,i,kind,true);
+  // The comparison intentionally shows only the 3D tab; its source
+  // photos remain in the original instruction.
+  if(original){tabs.classList.add('instruction-wear-comparison-tabs');panel.append(tabs)}
+  grid.append(panel)
+ }
+ const video=node('div','instruction-wear-comparison-panel instruction-wear-comparison-video');video.append(node('strong','instruction-wear-comparison-label','Заклинивание втулок'));addInstructionAnimation(video,s);grid.append(video);
+ card.append(grid)
+}
+
+function renderDetail(){disposeClutch();clearObserver();header();grid=null;const wrap=node('div','instructions-wrap instruction-detail-wrap'),list=ordered(selectedId);let distNum=0;if(isDistributorGuide(selectedId))wrap.classList.add('instruction-distributor-wrap');if(!list.length){wrap.append(box('Пунктов пока нет','Добавьте первый пункт кнопкой +.'))}
+ list.forEach((s,i)=>{const card=node('article','instruction-step-card');let clutchTabs=null;if(isSection(s)){card.classList.add('instruction-distributor-section');card.append(node('h2','instruction-distributor-section-title',String(s.body).slice(3).trim()));if(!taskOrigin){const group=node('div','instruction-row-actions');group.append(button('instruction-icon eq-tone-edit','Редактировать раздел',()=>openStep(s),'edit'),button('instruction-icon eq-tone-delete','Удалить раздел',()=>removeStep(s),'delete'));card.append(group)}wrap.append(card);return}if(isRollerGallery(s)){addRollerGallery(card,s.instruction_id===AMF_GUIDE_ID)}else if(s.content_type==='ТЕКСТ'){if(isDistributorGuide(s.instruction_id)){const numbered=/^\d+\.\s/.test(String(s.body||''));if(numbered)distNum++;renderDistributorText(card,s,distNum)}else card.append(node('p','instruction-step-text',s.body||''))}else if(s.content_type==='ФОТО'){if(isClutchPhoto(s))clutchTabs=addClutchPhoto(card,s,i);else if(wearKind(s))clutchTabs=addWearPhoto(card,s,i,wearKind(s));else card.append(picture(s,i))}else if(s.content_type==='ВІДЕО'&&isAmfWearComparison(s)){addAmfWearComparison(card,s,i)}else if(s.content_type==='ВІДЕО'&&isAnimation(s)){addInstructionAnimation(card,s)}else if(s.content_type==='ВІДЕО'&&amfGuideURL(s)){addAmfGuideClip(card,s)}else if(s.content_type==='ВІДЕО'){const link=safeLink(s.video_url);if(link){if(/\.(mp4|webm|mov)(?:$|[?#])/i.test(link)){const video=node('video','instruction-video');video.setAttribute('aria-label','Видео инструкции');addInstructionVideoPlayer(card,video,link,{guide:s.instruction_id===AMF_GUIDE_ID})}else{const a=node('a','instruction-video-link','Открыть видео');a.href=link;a.target='_blank';a.rel='noopener noreferrer';card.append(a)}}else card.append(box('Видео недоступно'))}
+ if(!taskOrigin||clutchTabs){const footer=node('div','instruction-step-footer'),type=isDistributorGuide(s.instruction_id)?'':s.content_type==='ФОТО'?'Фото':s.content_type==='ВІДЕО'&&!isAnimation(s)&&!isRollerGallery(s)?'Видео':'';footer.append(clutchTabs||node('span','instruction-step-type',type));const btns=node('div','instruction-row-actions');if(!taskOrigin)btns.append(button('instruction-icon eq-tone-edit','Редактировать пункт',()=>openStep(s),'edit'),button('instruction-icon eq-tone-delete','Удалить пункт',()=>removeStep(s),'delete'));footer.append(btns);card.append(footer)}wrap.append(card)});host.replaceChildren(wrap)}
 function goDetail(id){if(loading||formState?.busy||!items.some(i=>i.instruction_id===id))return;const same=view==='detail'&&selectedId===id;if(view==='list')listScroll=host.scrollTop;disposeForm();closeViewer();selectedId=id;view='detail';searchOpen=false;query='';renderDetail();if(!same)host.scrollTop=0}
 async function rpc(name,p){const t=await token();const r=await fetch(BASE+'/rest/v1/rpc/'+name,{method:'POST',headers:{...headers(t),'Content-Type':'application/json'},body:JSON.stringify(p)}),j=await r.json().catch(()=>null);if(!r.ok)throw Error(j?.message||'Не удалось сохранить');return Array.isArray(j)?j[0]:j}
 function disposeForm(){if(formState?.objectUrl)URL.revokeObjectURL(formState.objectUrl);formState=null}
@@ -117,21 +338,21 @@ function openTitle(original){if(window.siteCan&&!window.siteCan(original?'instru
 }
 function sortTitles(a,b){if(a.source_order==null&&b.source_order!=null)return -1;if(b.source_order==null&&a.source_order!=null)return 1;return (a.source_order??0)-(b.source_order??0)||String(b.created_at).localeCompare(String(a.created_at))}
 async function removeInstruction(i){if(window.siteCan&&!window.siteCan('instructions.delete'))return;if(!i||loading||!window.confirm('Удалить инструкцию «'+i.title+'» вместе со всеми пунктами?'))return;const gen=epoch,club=center;matte(true);header();try{const ok=await rpc('delete_maintenance_instruction',{p_center:club,p_id:i.instruction_id});if(ok!==true)throw Error('Удаление не подтверждено');if(epoch!==gen||center!==club)return;items=items.filter(x=>x.instruction_id!==i.instruction_id);steps=steps.filter(x=>x.instruction_id!==i.instruction_id);matte(false);if(selectedId===i.instruction_id)goList();else{header();drawList()}}catch(e){if(epoch===gen)window.alert(e.message||'Не удалось удалить инструкцию')}finally{if(epoch===gen){matte(false);header()}}}
-async function removeStep(s){if(window.siteCan&&!window.siteCan('instructions.delete'))return;if(loading||!window.confirm('Удалить этот пункт инструкции?'))return;const gen=epoch,club=center;matte(true);header();try{const ok=await rpc('delete_instruction_step',{p_center:club,p_instruction:s.instruction_id,p_step:s.step_id});if(ok!==true)throw Error('Удаление не подтверждено');if(epoch!==gen||center!==club)return;steps=steps.filter(x=>x.step_id!==s.step_id);matte(false);const scroll=host.scrollTop;renderDetail();host.scrollTop=scroll}catch(e){if(epoch===gen)window.alert(e.message||'Не удалось удалить пункт')}finally{if(epoch===gen){matte(false);header()}}}
+async function removeStep(s){if(window.siteCan&&!window.siteCan('instructions.delete'))return;if(loading||!window.confirm('Удалить этот пункт инструкции?'))return;const gen=epoch,club=center;matte(true);header();try{const ok=await rpc('delete_instruction_step',{p_center:club,p_instruction:s.instruction_id,p_step:s.step_id});if(ok!==true)throw Error('Удаление не подтверждено');if(epoch!==gen||center!==club)return;steps=steps.filter(x=>x.step_id!==s.step_id);matte(false);const scroll=host.scrollTop;if(isDistributorGuide(s.instruction_id))await load();else renderDetail();host.scrollTop=scroll}catch(e){if(epoch===gen)window.alert(e.message||'Не удалось удалить пункт')}finally{if(epoch===gen){matte(false);header()}}}
 async function preparePhoto(file){if(!file||!file.size)throw Error('Выберите фото');let type=(file.type||'').toLowerCase();if(!type){type={jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',heic:'image/heic',heif:'image/heif'}[String(file.name||'').split('.').pop().toLowerCase()]||'';if(type)file=new File([file],file.name,{type})}if(!['image/jpeg','image/png','image/webp','image/heic','image/heif'].includes(type))throw Error('Выберите JPG, PNG, WEBP или HEIC');if(file.size<=8*1024*1024)return file;const bitmap=await createImageBitmap(file);try{const scale=Math.min(1,2400/Math.max(bitmap.width,bitmap.height)),canvas=document.createElement('canvas');canvas.width=Math.round(bitmap.width*scale);canvas.height=Math.round(bitmap.height*scale);canvas.getContext('2d').drawImage(bitmap,0,0,canvas.width,canvas.height);const b=await new Promise(r=>canvas.toBlob(r,'image/jpeg',.85));if(!b||b.size>8*1024*1024)throw Error('Фото слишком большое');return new File([b],'photo.jpg',{type:'image/jpeg'})}finally{bitmap.close()}}
 function openStep(original){if(window.siteCan&&!window.siteCan(original?'instructions.edit':'instructions.create'))return;if(loading||!current()||formState)return;const instruction=current();view='step';const st={original,identity,center,instruction:instruction.instruction_id,id:original?.step_id||crypto.randomUUID(),request:crypto.randomUUID(),busy:false,preparing:false,file:null,objectUrl:null,photoRemoved:false};formState=st;disposeClutch();clearObserver();header();
- const wrap=node('div','stock-entry-wrap'),form=node('form','stock-entry-form'),typeL=node('label','stock-entry-field','Тип пункта'),type=node('select');for(const [v,t] of [['ТЕКСТ','Текст'],['ФОТО','Фото'],['ВІДЕО','Видео']]){const op=node('option','',t);op.value=v;type.append(op)}type.value=original?.content_type||'ТЕКСТ';typeL.append(type);
+ const wrap=node('div','stock-entry-wrap'),form=node('form','stock-entry-form'),typeL=node('label','stock-entry-field','Тип пункта'),type=node('select');for(const [v,t] of [['ТЕКСТ','Текст'],['ФОТО','Фото'],['ВІДЕО','Видео'],[ANIMATION_TYPE,'Анимация'],...(isDistributorGuide(st.instruction)?[[SECTION_TYPE,'Раздел'],[ROLLER_TYPE,st.instruction===AMF_GUIDE_ID?'Примеры роликов':'3D-примеры роликов']]:[])]){const op=node('option','',t);op.value=v;type.append(op)}type.value=isSection(original)?SECTION_TYPE:isRollerGallery(original)?ROLLER_TYPE:isAnimation(original)?ANIMATION_TYPE:original?.content_type||'ТЕКСТ';typeL.append(type);
  const posL=node('label','stock-entry-field','Порядок'),pos=node('input');pos.type='text';pos.inputMode='numeric';pos.value=String(original?.position??(Math.max(0,...ordered(st.instruction).map(x=>x.position))+1));posL.append(pos);
- const textL=node('label','stock-entry-field','Текст'),txt=node('textarea','instruction-textarea');txt.value=original?.body||'';txt.maxLength=20000;textL.append(txt);
+ const textL=node('label','stock-entry-field','Текст'),txt=node('textarea','instruction-textarea');txt.value=isSection(original)?String(original.body).slice(3):original?.body||'';txt.maxLength=20000;textL.append(txt);
  const photoArea=node('div','stock-entry-photo-frame'),preview=button('stock-entry-preview stock-entry-preview-interactive','Добавить фото',()=>picker.click()),picker=node('input'),clear=button('stock-entry-clear-photo','Удалить фото',()=>{if(st.objectUrl)URL.revokeObjectURL(st.objectUrl);st.objectUrl=null;st.file=null;st.photoRemoved=true;picker.value='';showPhoto();update()},'close');picker.type='file';picker.accept='image/*';picker.hidden=true;photoArea.append(preview,clear,picker);
- const linkL=node('label','stock-entry-field','Ссылка на видео'),link=node('input');link.type='url';link.value=original?.video_url||'';link.placeholder='https://…';linkL.append(link);const err=node('p','stock-entry-status'),save=node('button','stock-entry-save','Сохранить');save.type='submit';form.append(typeL,posL,textL,photoArea,linkL,err,save);wrap.append(form);host.replaceChildren(wrap);host.scrollTop=0;
+ const linkL=node('label','stock-entry-field','Ссылка на видео'),link=node('input');link.type='url';link.value=isAnimation(original)?directAnimationURL(original.video_url):original?.video_url||'';link.placeholder='https://…';linkL.append(link);const err=node('p','stock-entry-status'),save=node('button','stock-entry-save','Сохранить');save.type='submit';form.append(typeL,posL,textL,photoArea,linkL,err,save);wrap.append(form);host.replaceChildren(wrap);host.scrollTop=0;
  const still=()=>formState===st&&identity===st.identity&&center===st.center;
  function showPhoto(){preview.replaceChildren();preview.classList.remove('smb-photo-pending');clear.hidden=!st.objectUrl&&!(original?.content_type==='ФОТО'&&original.photo_public_id&&!st.photoRemoved);const empty=()=>{const e=node('span','stock-entry-empty');e.innerHTML=icon('photo');preview.replaceChildren(e)};if(st.objectUrl){const im=node('img');im.src=st.objectUrl;im.alt='Фото пункта';im.onerror=empty;preview.append(im)}else if(original?.content_type==='ФОТО'&&original.photo_public_id&&!st.photoRemoved){preview.classList.add('smb-photo-pending');const im=node('img');im.alt='Фото пункта';im.onload=()=>preview.classList.remove('smb-photo-pending');im.onerror=()=>{preview.classList.remove('smb-photo-pending');empty()};preview.append(im);privatePhoto(original).then(u=>{if(still()&&!st.photoRemoved&&!st.objectUrl)im.src=u}).catch(()=>{if(still()){preview.classList.remove('smb-photo-pending');empty()}})}else empty()}
- function update(){const t=type.value; textL.hidden=t!=='ТЕКСТ';photoArea.hidden=t!=='ФОТО';linkL.hidden=t!=='ВІДЕО';txt.disabled=st.busy||t!=='ТЕКСТ';link.disabled=st.busy||t!=='ВІДЕО';const validPos=/^\d+$/.test(pos.value)&&Number(pos.value)>0&&Number(pos.value)<=100000;const valid=t==='ТЕКСТ'?!!txt.value.trim():t==='ВІДЕО'?!!safeLink(link.value.trim()):!!st.file||original?.content_type==='ФОТО'&&!st.photoRemoved&&!!(original.photo_public_id||original.source_photo_path);save.disabled=st.busy||st.preparing||!validPos||!valid;preview.disabled=clear.disabled=st.busy||st.preparing}
+ function update(){const t=type.value; textL.hidden=t!=='ТЕКСТ'&&t!==SECTION_TYPE;textL.firstChild.textContent=t===SECTION_TYPE?'Название раздела':'Текст';photoArea.hidden=t!=='ФОТО';linkL.hidden=t!=='ВІДЕО'&&t!==ANIMATION_TYPE;txt.disabled=st.busy||(t!=='ТЕКСТ'&&t!==SECTION_TYPE);link.disabled=st.busy||(t!=='ВІДЕО'&&t!==ANIMATION_TYPE);linkL.firstChild.textContent=t===ANIMATION_TYPE?'Ссылка на анимацию (MP4, WebM)':'Ссылка на видео';const validPos=/^\d+$/.test(pos.value)&&Number(pos.value)>0&&Number(pos.value)<=100000;const valid=t===ROLLER_TYPE?true:t==='ТЕКСТ'||t===SECTION_TYPE?!!txt.value.trim():t===ANIMATION_TYPE?!!markedAnimationURL(link.value.trim()):t==='ВІДЕО'?!!safeLink(link.value.trim()):!!st.file||original?.content_type==='ФОТО'&&!st.photoRemoved&&!!(original.photo_public_id||original.source_photo_path);save.disabled=st.busy||st.preparing||!validPos||!valid;preview.disabled=clear.disabled=st.busy||st.preparing}
  picker.onchange=async()=>{const f=picker.files?.[0];if(!f)return;st.preparing=true;err.textContent='';update();try{const ready=await preparePhoto(f);if(!still())return;if(st.objectUrl)URL.revokeObjectURL(st.objectUrl);st.file=ready;st.objectUrl=URL.createObjectURL(ready);st.photoRemoved=false;showPhoto()}catch(e){if(still())err.textContent=e.message||'Не удалось выбрать фото'}finally{if(still()){st.preparing=false;picker.value='';update()}}};
  for(const control of [type,pos,txt,link])control.oninput=control.onchange=update;showPhoto();update();
  form.onsubmit=async e=>{e.preventDefault();if(save.disabled)return;st.busy=true;update();header();for(const x of [type,pos,txt,link,picker])x.disabled=true;matte(true);err.textContent='';
-  try{const t=await token();if(!still())return;const body=new FormData();for(const [k,v] of Object.entries({club:st.center,instruction_id:st.instruction,step_id:st.id,request_id:st.request,position:pos.value,type:type.value,body:txt.value,video_url:link.value,is_new:!original}))body.set(k,String(v));if(type.value==='ФОТО'&&st.file)body.set('file',st.file,st.file.name||'photo.jpg');const r=await fetch(BASE+'/functions/v1/instruction-entry',{method:'POST',headers:headers(t),body}),res=await r.json().catch(()=>null);if(!r.ok)throw Error(res?.message||'Не удалось сохранить пункт');if(!still())return;const item=res?.item;if(item?.step_id!==st.id||item.bowling_center!==st.center)throw Error('Сохранение не подтверждено');steps=[item,...steps.filter(s=>s.step_id!==item.step_id)];st.busy=false;matte(false);disposeForm();view='detail';renderDetail();host.scrollTop=0}catch(e){if(still())err.textContent=e.message||'Не удалось сохранить'}finally{if(still()){st.busy=false;matte(false);for(const x of [type,pos,txt,link,picker])x.disabled=false;header();update()}}
+  try{const t=await token();if(!still())return;const body=new FormData();for(const [k,v] of Object.entries({club:st.center,instruction_id:st.instruction,step_id:st.id,request_id:st.request,position:pos.value,type:type.value===ANIMATION_TYPE||type.value===ROLLER_TYPE?'ВІДЕО':type.value===SECTION_TYPE?'ТЕКСТ':type.value,body:type.value===SECTION_TYPE?'## '+txt.value.trim():txt.value,video_url:type.value===ROLLER_TYPE?ROLLER_RECORD:type.value===ANIMATION_TYPE?markedAnimationURL(link.value.trim()):link.value,is_new:!original}))body.set(k,String(v));if(type.value==='ФОТО'&&st.file)body.set('file',st.file,st.file.name||'photo.jpg');const r=await fetch(BASE+'/functions/v1/instruction-entry',{method:'POST',headers:headers(t),body}),res=await r.json().catch(()=>null);if(!r.ok)throw Error(res?.message||'Не удалось сохранить пункт');if(!still())return;const item=res?.item;if(item?.step_id!==st.id||item.bowling_center!==st.center)throw Error('Сохранение не подтверждено');steps=[item,...steps.filter(s=>s.step_id!==item.step_id)];st.busy=false;matte(false);disposeForm();view='detail';if(type.value===ANIMATION_TYPE||isDistributorGuide(st.instruction))await load();else renderDetail();host.scrollTop=0}catch(e){if(still())err.textContent=e.message||'Не удалось сохранить'}finally{if(still()){st.busy=false;matte(false);for(const x of [type,pos,txt,link,picker])x.disabled=false;header();update()}}
  };
 }
 function reset(){epoch++;aborter?.abort();aborter=null;closeViewer();disposeClutch();clearObserver();clearPhotos();disposeForm();loaded=false;items=[];steps=[];taskOrigin=null;view='list';selectedId=null;searchOpen=false;query='';grid=null;listScroll=0;matte(false);host.replaceChildren();header()}
