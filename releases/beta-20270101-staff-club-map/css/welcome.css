@@ -1,0 +1,24 @@
+/* Welcome overlay on the real shell; menu and its existing permission-aware navigation stay live. */
+#smbWelcome[hidden],#smbWelcomeArrow[hidden]{display:none!important}
+#smbWelcome{position:fixed;inset:0;z-index:1003;background:#fff;color:#1d1d1f;overflow:hidden;box-sizing:border-box;--welcome-center:50%;--welcome-width:min(75vw,420px)}
+#smbWelcome .smb-welcome-word{position:absolute;top:49%;left:var(--welcome-center);width:var(--welcome-width);height:auto;transform:translate(-50%,-50%);overflow:visible;pointer-events:none}
+#smbWelcome .smb-welcome-ink{fill:none;stroke:#151517;stroke-width:5.6;stroke-linecap:round;stroke-linejoin:round}
+#smbWelcomeArrow{position:fixed;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;z-index:1005}
+#smbWelcomeArrow .smb-welcome-curve,#smbWelcomeArrow .smb-welcome-arrowhead{fill:none;stroke:#8c8c90;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+#smbWelcome .smb-welcome-hint{position:absolute;top:calc(49% + min(15vw,78px));left:var(--welcome-center);transform:translateX(-50%);text-align:center;color:#77777b;font:400 14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;white-space:nowrap}
+#smbWelcome.smb-welcome-enter .smb-welcome-ink{animation:smb-welcome-ink 1.55s cubic-bezier(.42,.08,.42,.9) both;stroke-dasharray:1;stroke-dashoffset:1}
+#smbWelcomeArrow.smb-welcome-enter .smb-welcome-curve{animation:smb-welcome-ink .65s ease-out 1.35s both;stroke-dasharray:1;stroke-dashoffset:1}
+#smbWelcomeArrow.smb-welcome-enter .smb-welcome-arrowhead{animation:smb-welcome-ink .23s ease-out 1.88s both;stroke-dasharray:1;stroke-dashoffset:1}
+#smbWelcome.smb-welcome-enter .smb-welcome-hint{animation:smb-welcome-fade .4s ease 1.8s both}
+@keyframes smb-welcome-ink{to{stroke-dashoffset:0}}
+@keyframes smb-welcome-fade{from{opacity:0;transform:translate(-50%,4px)}to{opacity:1;transform:translate(-50%,0)}}
+body.smb-welcome-active .app>.topbar{display:flex!important;z-index:1004!important;background:#fff!important;color:#151517!important;border:0!important}
+body.smb-welcome-active .app>.topbar>:not(#menuButton){visibility:hidden!important;pointer-events:none!important}
+body.smb-welcome-active .app>.topbar #menuButton{color:#1d1d1f!important;pointer-events:auto!important}
+body.smb-welcome-active #drawer.desktop-navigation[open]{z-index:1004!important}
+body.smb-welcome-active::after{opacity:0!important;pointer-events:none!important}
+body.smb-welcome-active.desktop-nav .app>.topbar{visibility:hidden!important}
+@media(prefers-reduced-motion:reduce){#smbWelcome.smb-welcome-enter .smb-welcome-ink,#smbWelcomeArrow.smb-welcome-enter .smb-welcome-curve,#smbWelcomeArrow.smb-welcome-enter .smb-welcome-arrowhead{animation:none;stroke-dashoffset:0}#smbWelcome.smb-welcome-enter .smb-welcome-hint{animation:none}}
+/* Keep the path to the desktop hamburger clean, even with the expanded rail. */
+body.smb-welcome-active #drawer.desktop-navigation .drawer-header>.brand-logo,
+body.smb-welcome-active #drawer.desktop-navigation .drawer-header>.brand-name{visibility:hidden!important}
