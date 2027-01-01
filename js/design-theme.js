@@ -16,7 +16,7 @@ const valid=v=>typeof v==='string'&&(palettes.some(p=>p.id===v)||/^#[0-9a-f]{6}$
 const normalize=v=>{const x=String(v??'').trim().toLowerCase();return valid(x)?x:valid('#'+x)?'#'+x:''};
 const accountIdentity=state=>state?.login&&state.profile?.enabled===true?String(state.login).trim().toLowerCase():'';
 const storageKey=id=>KEY+encodeURIComponent(id);
-let identity='',selected=DEFAULT,persisted=null,panel=null,resetButton=null,optionButtons=[],colorInput=null,hexInput=null,customRow=null,statusNode=null;
+let identity='',selected=DEFAULT,persisted=null,panel=null,disclosure=null,designBody=null,designLabel=null,designSwatch=null,resetButton=null,optionButtons=[],colorInput=null,hexInput=null,customRow=null,statusNode=null;
 let epoch=0,ready=false,loading=false,saving=false,pending=null,commitTimer=null,lastRead=0,lastSave=0,status='',error=false;
 const make=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
 const cacheTheme=id=>{try{return normalize(localStorage.getItem(storageKey(id)))||DEFAULT}catch{return DEFAULT}};
@@ -47,10 +47,10 @@ function applyTheme(){const theme=identity?selected:DEFAULT;applyTo(document,the
 function swatch(){return palettes.find(x=>x.id===selected)?.swatch||selected}
 function setStatus(text='',failed=false){status=text;error=failed;updatePanel()}
 function updatePanel(){
- if(!panel?.isConnected)return;panel.setAttribute('aria-busy',String(loading&&!ready));
+ if(!panel?.isConnected)return;if(designBody)designBody.setAttribute('aria-busy',String(loading&&!ready));
  for(const [button,id] of optionButtons){button.setAttribute('aria-pressed',String(id===selected));button.disabled=!ready}
  if(resetButton)resetButton.disabled=!ready||selected===DEFAULT;
- const color=swatch();
+ const color=swatch();if(designSwatch)designSwatch.style.backgroundColor=color;if(designLabel){const text=palettes.find(p=>p.id===selected)?.label||(selected[0]==='#'?selected.toUpperCase():'Свой цвет');if(designLabel.textContent!==text)designLabel.textContent=text;}
  if(colorInput){colorInput.disabled=!ready;if(colorInput.value!==color)colorInput.value=color}
  if(hexInput){hexInput.disabled=!ready;if(document.activeElement!==hexInput||!hexInput.value)hexInput.value=color.toUpperCase()}
  if(customRow)customRow.classList.toggle('smb-design-custom-selected',selected[0]==='#');
@@ -89,10 +89,20 @@ function choose(value,delay=false){
  selected=theme;pending=theme;applyTheme();setStatus('Сохранение в аккаунте…');clearTimeout(commitTimer);
  if(delay)commitTimer=setTimeout(()=>{commitTimer=null;pump()},500);else{commitTimer=null;pump()}
 }
+function setDesignExpanded(expanded){
+ if(!designBody||!disclosure)return;
+ designBody.hidden=!expanded;disclosure.setAttribute('aria-expanded',String(expanded));
+}
 function ensurePanel(){
- if(!identity)return;const host=document.getElementById('siteAccount');if(!host||panel?.isConnected)return;
- panel=make('section','settings-group smb-design-settings');panel.id=PANEL;panel.setAttribute('aria-labelledby','smbDesignTitle');
- const heading=make('div','setting-row smb-design-heading'),title=make('span','','Дизайн');title.id='smbDesignTitle';resetButton=make('button','smb-design-reset','Сбросить');resetButton.type='button';resetButton.onclick=()=>choose(DEFAULT);heading.append(title,resetButton);panel.append(heading);
+ if(!identity)return;const host=document.getElementById('settingsInterfaceCard')||document.getElementById('siteAccount');if(!host||panel?.isConnected)return;
+ panel=make('section','smb-setting-section smb-design-settings');panel.id=PANEL;panel.setAttribute('aria-labelledby','smbDesignTitle');
+ disclosure=make('button','smb-setting-row smb-setting-action smb-design-disclosure');disclosure.type='button';disclosure.setAttribute('aria-label','Дизайн');disclosure.setAttribute('aria-controls','smbDesignBody');disclosure.setAttribute('aria-expanded','false');
+ const designIcon=make('span','smb-setting-icon');designIcon.setAttribute('aria-hidden','true');designIcon.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 0 0 0 18h2a2 2 0 0 0 1.5-3.3 1.5 1.5 0 0 1 1.1-2.5H19A3 3 0 0 0 22 12c0-5-4.3-9-10-9z"/><circle cx="7.5" cy="11" r=".8"/><circle cx="10" cy="7.5" r=".8"/><circle cx="15" cy="7.5" r=".8"/></svg>';
+ const titleWrap=make('span','smb-setting-label'),title=make('span','smb-setting-title','Дизайн');title.id='smbDesignTitle';designLabel=make('span','smb-setting-sub','Зелёный');titleWrap.append(title,designLabel);
+ const right=make('span','smb-setting-right');designSwatch=make('span','smb-design-current-swatch');designSwatch.setAttribute('aria-hidden','true');const arrow=make('span','smb-setting-chevron-wrap');arrow.innerHTML='<svg class="smb-setting-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg>';right.append(designSwatch,arrow);disclosure.append(designIcon,titleWrap,right);
+ designBody=make('div','smb-design-body');designBody.id='smbDesignBody';designBody.hidden=true;designBody.setAttribute('role','region');designBody.setAttribute('aria-labelledby','smbDesignTitle');
+ disclosure.onclick=()=>setDesignExpanded(designBody.hidden);panel.append(disclosure,designBody);
+ const resetRow=make('div','smb-design-reset-row');resetButton=make('button','smb-design-reset','Сбросить');resetButton.type='button';resetButton.onclick=()=>choose(DEFAULT);resetRow.append(resetButton);designBody.append(resetRow);
  const controls=make('div','smb-design-options');controls.setAttribute('role','group');controls.setAttribute('aria-label','Цвет интерфейса');optionButtons=[];
  for(const p of palettes){const button=make('button','smb-design-option'),sample=make('span','smb-design-swatch');button.type='button';sample.setAttribute('aria-hidden','true');sample.style.backgroundColor=p.swatch;button.append(sample,make('span','smb-design-option-label',p.label));button.onclick=()=>choose(p.id);controls.append(button);optionButtons.push([button,p.id])}
  customRow=make('div','smb-design-custom');const label=make('label','smb-design-custom-label','Свой цвет');colorInput=make('input','smb-design-color');colorInput.type='color';colorInput.id='smbDesignColor';colorInput.setAttribute('aria-label','Выбрать любой цвет');label.htmlFor=colorInput.id;
@@ -102,14 +112,14 @@ function ensurePanel(){
  hexInput.onchange=commitHex;hexInput.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();commitHex();hexInput.blur()}};
  customRow.append(colorInput,label,hexInput);
  statusNode=make('p','smb-design-status');statusNode.setAttribute('role','status');statusNode.hidden=true;
- panel.append(controls,customRow,make('p','smb-design-hint','Сохраняется в вашем аккаунте и синхронизируется на всех устройствах.'),statusNode);
+ designBody.append(controls,customRow,make('p','smb-design-hint','Сохраняется в вашем аккаунте и синхронизируется на всех устройствах.'));panel.append(statusNode);
  const menu=document.getElementById('menuOrderSettings');if(menu?.parentElement===host)host.insertBefore(panel,menu);else host.append(panel);updatePanel()
 }
-function removePanel(){if(panel?.isConnected)panel.remove();panel=resetButton=colorInput=hexInput=customRow=statusNode=null;optionButtons=[]}
+function removePanel(){if(panel?.isConnected)panel.remove();panel=disclosure=designBody=designLabel=designSwatch=resetButton=colorInput=hexInput=customRow=statusNode=null;optionButtons=[]}
 function sync(state){
  const next=accountIdentity(state);
- if(next!==identity){epoch++;clearTimeout(commitTimer);commitTimer=null;identity=next;selected=next?cacheTheme(next):DEFAULT;persisted=pending=null;ready=loading=saving=false;lastRead=lastSave=0;status='';error=false;if(!next)removePanel();applyTheme();updatePanel()}
- if(!identity)return;ensurePanel();
+ if(next!==identity){epoch++;clearTimeout(commitTimer);commitTimer=null;identity=next;selected=next?cacheTheme(next):DEFAULT;persisted=pending=null;ready=loading=saving=false;lastRead=lastSave=0;status='';error=false;if(!next)removePanel();else setDesignExpanded(false);applyTheme();updatePanel()}
+ if(!identity)return;ensurePanel();if(location.hash!=='#settings'&&designBody&&!designBody.hidden)setDesignExpanded(false);
  if(!ready&&!loading){readTheme();return}
  if(pending!==null&&!saving&&!loading&&!commitTimer&&Date.now()-lastSave>15000){pump();return}
  if(document.visibilityState!=='hidden'&&pending===null&&!loading&&!saving&&Date.now()-lastRead>45000)readTheme()

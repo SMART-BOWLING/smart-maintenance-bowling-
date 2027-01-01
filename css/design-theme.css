@@ -15,7 +15,13 @@
   /* The base palette's green add/save and red delete/close tokens are intentionally retained. */
 }
 /* Preview panel: fluid, accessible buttons and a separate reset action. */
-.smb-design-heading{min-height:58px}
+.smb-design-heading{min-height:64px}
+.smb-design-body[hidden]{display:none!important}
+.smb-design-body{border-top:1px solid var(--line,#e3e5e8)}
+.smb-design-reset-row{display:flex;justify-content:flex-end;padding:10px 16px}
+.smb-design-disclosure{min-width:0;white-space:normal}
+.smb-design-disclosure[aria-expanded="true"]{background:#edf0f3;color:#5b6a78}
+
 .smb-design-reset{min-height:40px;padding:8px 12px;border:0;border-radius:8px;background:#edf0f3;color:#5b6a78;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
 .smb-design-reset:disabled{opacity:.46;cursor:default}
 .smb-design-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:0 16px 12px}
