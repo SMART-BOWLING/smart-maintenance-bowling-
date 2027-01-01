@@ -55,7 +55,7 @@
 #siteAccount .lane-setting-controls input:disabled{opacity:1;color:#30343b}
 #siteAccount #clubLaneSave:disabled{display:none!important}
 #siteAccount #clubLaneSave{min-height:36px;padding:7px 8px;font-size:12px}
-#siteAccount #desktopNavPreference{font-size:13px;min-width:0;max-width:47%;width:170px}
+#siteAccount #desktopNavPreference{min-height:42px;min-width:108px;width:auto;max-width:none;justify-content:center;touch-action:manipulation;padding:6px 12px;font-size:13px}#siteAccount #desktopNavPreference:active{background:var(--design-soft,#e4efe9)}#siteAccount #desktopNavPreference:disabled{opacity:.55;cursor:default}
 #siteAccount #menuOrderStart{display:none!important}
 #siteAccount #menuOrderControls:not([hidden]){border-top:1px solid #e5e8eb}
 #siteAccount .smb-design-disclosure .smb-design-current-swatch{width:13px;height:13px;border-radius:4px;display:block}
