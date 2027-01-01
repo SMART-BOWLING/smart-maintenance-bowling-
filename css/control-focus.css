@@ -16,3 +16,10 @@ input:focus,textarea:focus,select:focus{box-shadow:none!important}
 :where(*),html,body{touch-action:manipulation;touch-action:pan-x pan-y}
 /* GAME explicitly resets these scroll regions to auto in its styles. */
 #stage .viewport,#stage #table thead button,#stage #table thead th[data-start],#stage #settings,#detail{touch-action:manipulation;touch-action:pan-x pan-y}
+
+/* Controls use their native click, not the decorative icon as the hit target. */
+:where(button,a[href],[role="button"],[role="link"],summary){touch-action:manipulation}
+button svg,button svg *{pointer-events:none}
+
+/* The mobile menu must hit-test in its final position from the first frame. */
+.drawer[open]:not(.desktop-navigation):not(.closing){animation:none;transform:translateX(0)}

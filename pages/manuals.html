@@ -188,8 +188,8 @@ body.embedded.embedded-desktop-nav .topbar #menuButton{display:none!important}bo
 <link rel="stylesheet" href="../css/topbar.css?v=20261223-action-system">
 <link rel="stylesheet" href="../css/cards.css?v=20261222-unified-cards">
 <link rel="stylesheet" href="../css/photo-viewer.css?v=20261222-marker-library">
-<link rel="stylesheet" href="../css/loading.css?v=20261226-matte-loading">
-<link rel="stylesheet" href="../css/control-focus.css?v=20261223-touch">
+<link rel="stylesheet" href="../css/loading.css?v=20270101-responsive-taps">
+<link rel="stylesheet" href="../css/control-focus.css?v=20270101-responsive-taps">
 <link rel="stylesheet" href="../css/delete-confirm.css?v=20261223-manual-crud">
 <link rel="stylesheet" href="../css/manual-management.css?v=20261224-manual-clean">
 <link rel="stylesheet" href="../css/select-controls.css?v=20261224-menu-selects">
@@ -214,7 +214,7 @@ body.embedded.embedded-desktop-nav .topbar #menuButton{display:none!important}bo
 </header>
 <nav class="drawer-content" aria-label="Основная навигация"><button class="settings-link" id="manualButton" type="button">▣ &nbsp; МАНУАЛЫ</button></nav>
 <footer class="drawer-footer"><button class="settings-link" id="settingsButton" type="button"><svg aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915" /> <circle cx="12" cy="12" r="3" /> </svg><span>Настройки</span></button></footer>
-</dialog><script src="../js/swipe.js?v=20261222-panel-gesture"></script><script src="../js/delete-confirm.js?v=20261223-manual-crud"></script>
+</dialog><script src="../js/swipe.js?v=20270101-responsive-taps"></script><script src="../js/delete-confirm.js?v=20261223-manual-crud"></script>
 <script>
 const BASE='https://gntmfiuqvjyfhgjrqxim.supabase.co', KEY='sb_publishable_KQoT4zIA2JnrmUBaCJ15Qw_teZx82cd';
 const $=id=>document.getElementById(id);let activeScheme=null, parts=[];let orderSchemeOrigin=null,orderSchemeMatches=[],orderSchemeQuery='';
@@ -492,7 +492,7 @@ const menuButton=document.getElementById('menuButton');
 
 let closing=false;
 function openMenu(){if(window.parent!==window){parent.siteOpenMenu();return;}if(drawer.open)return;drawer.showModal();menuButton.setAttribute('aria-expanded','true');}
-function closeMenu(){if(!drawer.open||closing)return;closing=true;drawer.classList.add('closing');let timer;const finish=()=>{clearTimeout(timer);drawer.removeEventListener('animationend',onEnd);drawer.close();drawer.classList.remove('closing');closing=false;menuButton.setAttribute('aria-expanded','false');menuButton.focus({preventScroll:true});};const onEnd=e=>{if(e.target===drawer&&e.animationName==='slide-out')finish();};drawer.addEventListener('animationend',onEnd);timer=setTimeout(finish,250);}
+function closeMenu(){if(!drawer.open||closing)return;drawer.close();drawer.classList.remove('closing');menuButton.setAttribute('aria-expanded','false');}
 menuButton.addEventListener('click',openMenu);
 // Embedded manuals use the parent's navigation; no gestures originating on the pannable map.
 const canOpenMenu=()=>!drawer.open&&!closing&&!document.querySelector('dialog[open]');

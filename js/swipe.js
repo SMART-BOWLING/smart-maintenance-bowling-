@@ -3,6 +3,8 @@
 'use strict';
 const selector='input,textarea,select,[contenteditable]:not([contenteditable="false"]),[role="slider"],video,audio';
 function panelTarget(target){return Boolean(target&&typeof target.closest==='function'&&!target.closest(selector))}
+const activationSelector='button,a[href],[role=button],[role=link],label,summary';
+const controlTarget=target=>!!target?.closest?.(activationSelector);
 function safeTarget(target){
  if(!panelTarget(target))return false;
  const doc=target.ownerDocument;
@@ -19,7 +21,7 @@ function bind(target,{direction,eligible,valid=()=>true,action,checkTarget=safeT
  function begin(e){
   reset();if(e.touches.length!==1||!valid())return;
   const t=e.touches[0];if(!checkTarget(e.target)||!eligible(e.target,t))return;
-  start={id:t.identifier,x:t.clientX,y:t.clientY,time:Date.now(),horizontal:false};
+  start={id:t.identifier,x:t.clientX,y:t.clientY,time:Date.now(),horizontal:false,control:controlTarget(e.target)};
  }
  function move(e){
   if(!start)return;
@@ -28,9 +30,9 @@ function bind(target,{direction,eligible,valid=()=>true,action,checkTarget=safeT
   const dx=delta(t.clientX,start.x),dy=Math.abs(t.clientY-start.y);
   if(!start.horizontal){
    if(dy>14&&dy>Math.abs(dx)*.85||dx<-14){reset();return}
-   if(dx>14&&dx>dy*ratio)start.horizontal=true;
+   if(dx>(start.control?Math.max(35,distance*.65):20)&&dx>dy*ratio)start.horizontal=true;
   }
-  if(start.horizontal&&e.cancelable)e.preventDefault();
+  if(start.horizontal&&dx>=distance*.75&&e.cancelable)e.preventDefault();
  }
  function end(e){
   const s=start;reset();if(!s||e.touches.length||!valid())return;
@@ -60,7 +62,7 @@ function bindPanel(panel,{valid,action}){
   if(e.pointerType!=='touch')return;
   if(!e.isPrimary){clear();return}
   clear();if(!valid()||!panelTarget(e.target))return;
-  gesture={id:e.pointerId,x:e.clientX,y:e.clientY,time:Date.now(),horizontal:false};
+  gesture={id:e.pointerId,x:e.clientX,y:e.clientY,time:Date.now(),horizontal:false,control:controlTarget(e.target)};
  }
  function move(e){
   if(!gesture||gesture.id!==e.pointerId)return;
@@ -68,9 +70,9 @@ function bindPanel(panel,{valid,action}){
   const dx=Math.abs(e.clientX-gesture.x),dy=Math.abs(e.clientY-gesture.y);
   if(!gesture.horizontal){
    if(dy>14&&dy>dx){clear();return}
-   if(dx>12&&dx>dy*1.35)gesture.horizontal=true;
+   if(dx>(gesture.control?35:20)&&dx>dy*1.35)gesture.horizontal=true;
   }
-  if(gesture.horizontal&&e.cancelable)e.preventDefault();
+  if(gesture.horizontal&&dx>=38&&e.cancelable)e.preventDefault();
  }
  function up(e){
   if(!gesture||gesture.id!==e.pointerId)return;
