@@ -1,0 +1,62 @@
+/* One action palette, shared by the shell and both iframe pages.
+   Colors identify actions, not the selected interface theme or record status. */
+:root {
+  --action-close-bg:#f8e7e9; --action-close-ink:#a95d65;
+  --action-delete-bg:#f8e7e9; --action-delete-ink:#a95d65;
+  --action-edit-bg:#f8efdf; --action-edit-ink:#967643;
+  --action-add-bg:#e1efe7; --action-add-ink:#3d8062;
+  --action-refresh-bg:#e7eff9; --action-refresh-ink:#4e729b;
+  --action-search-bg:#edf0f4; --action-search-ink:#5f6d7c;
+  --action-history-bg:#ebeff5; --action-history-ink:#5b7090;
+  --action-graph-bg:#eee8f6; --action-graph-ink:#7b619a;
+  --action-download-bg:#e2f1ee; --action-download-ink:#3e8175;
+}
+/* Legacy icon constructors use conflicting local palettes. Explicit action
+   labels take precedence over their old generic tone class. No layout or
+   state styles are changed. */
+button:is(.smb-header-action,.eq-top-action,.manual-crud-icon,.eq-image-action,.profile-square,.reserve-icon,.note-icon-button,.note-editor-action,.lanes-icon,.directory-local-action,.action-icon,.smb-part-card-action,.parts-card-action,.order-copy-button,.eq-copy-button,.eq-phone-action,.eq-icon-button,.smb-video-close,.barcode-scanner-button,.barcode-scanner-torch,.barcode-scanner-back) {
+  --unified-action-bg:var(--action-search-bg); --unified-action-ink:var(--action-search-ink);
+}
+button:is(.eq-tone-history,.eq-tone-view,.lanes-history-action,.barcode-scanner-button,.smb-analytics-tooltip-action) {
+  --unified-action-bg:var(--action-history-bg); --unified-action-ink:var(--action-history-ink);
+}
+button:is(.eq-tone-graph,.eq-tone-select) {
+  --unified-action-bg:var(--action-graph-bg); --unified-action-ink:var(--action-graph-ink);
+}
+button:is(.eq-tone-download,[aria-label^="Скачать" i],[title^="Скачать" i]) {
+  --unified-action-bg:var(--action-download-bg); --unified-action-ink:var(--action-download-ink);
+}
+button:is(.eq-tone-refresh,[aria-label^="Обновить" i],[title^="Обновить" i],.smb-version-refresh-button,#refresh) {
+  --unified-action-bg:var(--action-refresh-bg); --unified-action-ink:var(--action-refresh-ink);
+}
+button:is(.eq-tone-add,.profile-primary,.directory-local-action.add,.directory-save,.reserve-primary,.stock-entry-save,.stock-take-save,.note-save-button,.note-tone-save,.tasks-complete,#menuOrderOkay,.manual-form-save,.manual-form-primary,#clubLaneSave,.eq-primary[type=submit],.stock-qty-plus,.shopping-qty-plus,.order-plus,.marker-order-plus,.marker-order-submit,.stock-operation.stock-add,[aria-label^="Сохранить" i],[title^="Сохранить" i],[aria-label^="Новый" i],[title^="Новый" i],[aria-label^="Добавить" i]:not(.stock-entry-preview,.stock-entry-preview-interactive),[title^="Добавить" i]:not(.stock-entry-preview,.stock-entry-preview-interactive)) {
+  --unified-action-bg:var(--action-add-bg); --unified-action-ink:var(--action-add-ink);
+}
+button:is(.eq-tone-edit,.edit-icon,.eq-work-edit-link,.eq-edit,.smb-club-edit-button:not([aria-expanded=true]),#laneCountEdit,#menuOrderStart:not(.menu-order-saved),[aria-label^="Редактировать" i],[title^="Редактировать" i],[aria-label^="Изменить" i],[title^="Изменить" i]) {
+  --unified-action-bg:var(--action-edit-bg); --unified-action-ink:var(--action-edit-ink);
+}
+button:is(.eq-tone-delete,.delete-icon,.smb-delete-confirm-yes,.manual-form-delete,.note-tone-danger,.note-photo-remove,.reserve-delete,.reserve-remove,.stock-opt-remove,.stock-entry-remove,.stock-entry-clear-photo,.balls-delete-icon,.shopping-card-delete,.eq-work-delete-link,.directory-local-action.delete,.stock-operation.stock-take,.stock-qty-minus,.shopping-qty-minus,.order-minus,.marker-order-minus,[aria-label^="Удалить" i],[title^="Удалить" i],[aria-label^="Отменить бронь" i],[title^="Отменить бронь" i]) {
+  --unified-action-bg:var(--action-delete-bg); --unified-action-ink:var(--action-delete-ink);
+}
+button:is(.eq-tone-close,.close-icon,.smb-video-close,#settingsClose,#searchClose,[aria-label^="Закрыть" i],[title^="Закрыть" i]) {
+  --unified-action-bg:var(--action-close-bg); --unified-action-ink:var(--action-close-ink);
+}
+/* Settings cancel and actual cancel/return actions remain neutral; power,
+   booking statuses, scanner torch state and copy-success stay semantic. */
+button:is(.smb-club-edit-button[aria-expanded=true],#desktopNavPreference,.tasks-confirm-cancel,.all-tasks-cancel,.stock-opt-cancel,.balls-transition-cancel,#menuOrderCancel,[aria-label="Назад" i],[title="Назад" i],[aria-label="Отменить" i]) {
+  --unified-action-bg:var(--action-search-bg); --unified-action-ink:var(--action-search-ink);
+}
+button:is(.copied,.smb-part-copy-done,.parts-copy-done,.order-copy-done,.directory-copy-ok,#menuOrderStart.menu-order-saved,.barcode-scanner-torch[aria-pressed=true],.eq-image-action[aria-pressed=true]) {
+  --unified-action-bg:var(--action-add-bg); --unified-action-ink:var(--action-add-ink);
+}
+/* Only classified buttons have these variables. Unclassified controls,
+   photos, status badges, map markers, nav links and game cells are unchanged. */
+button:is(.smb-header-action,.eq-top-action,.manual-crud-icon,.eq-image-action,.profile-square,.reserve-icon,.note-icon-button,.note-editor-action,.lanes-icon,.directory-local-action,.action-icon,.smb-part-card-action,.parts-card-action,.order-copy-button,.eq-copy-button,.eq-phone-action,.eq-icon-button,.smb-video-close,.barcode-scanner-button,.barcode-scanner-torch,.barcode-scanner-back,.eq-tone-history,.eq-tone-view,.lanes-history-action,.smb-analytics-tooltip-action,.eq-tone-graph,.eq-tone-select,.eq-tone-download,.eq-tone-refresh,.smb-version-refresh-button,#refresh,.eq-tone-add,.profile-primary,.directory-save,.reserve-primary,.stock-entry-save,.stock-take-save,.note-save-button,.note-tone-save,.tasks-complete,#menuOrderOkay,.manual-form-save,.manual-form-primary,#clubLaneSave,.eq-primary[type=submit],.stock-qty-plus,.shopping-qty-plus,.order-plus,.marker-order-plus,.marker-order-submit,.stock-operation.stock-add,.eq-tone-edit,.edit-icon,.eq-work-edit-link,.eq-edit,.smb-club-edit-button,#laneCountEdit,#menuOrderStart,.eq-tone-delete,.delete-icon,.smb-delete-confirm-yes,.manual-form-delete,.note-tone-danger,.note-photo-remove,.reserve-delete,.reserve-remove,.stock-opt-remove,.stock-entry-remove,.stock-entry-clear-photo,.balls-delete-icon,.shopping-card-delete,.eq-work-delete-link,.stock-operation.stock-take,.stock-qty-minus,.shopping-qty-minus,.order-minus,.marker-order-minus,.eq-tone-close,.close-icon,#settingsClose,#searchClose,.tasks-confirm-cancel,.all-tasks-cancel,.stock-opt-cancel,.balls-transition-cancel,#menuOrderCancel,[aria-label^="Закрыть" i],[title^="Закрыть" i],[aria-label^="Редактировать" i],[title^="Редактировать" i],[aria-label^="Изменить" i],[title^="Изменить" i],[aria-label^="Удалить" i],[title^="Удалить" i],[aria-label^="Сохранить" i],[title^="Сохранить" i],[aria-label^="Новый" i],[title^="Новый" i],[aria-label^="Добавить" i],[title^="Добавить" i],[aria-label^="Обновить" i],[title^="Обновить" i],[aria-label^="Скачать" i],[title^="Скачать" i],[aria-label^="Отменить бронь" i],[title^="Отменить бронь" i],[aria-label="Отменить" i],[aria-label="Назад" i],[title="Назад" i]):not(.stock-entry-preview,.stock-entry-preview-interactive,.directory-messenger-viber,.directory-messenger-telegram,.smb-power-on,.smb-power-off,.directory-copy-failed) {
+  background-color:var(--unified-action-bg) !important;
+  color:var(--unified-action-ink) !important;
+}
+/* A delete icon may also carry the legacy power-off class. Retain the power
+   toggle colors, but make the actual delete action red as everywhere else. */
+button.smb-power-off:is([aria-label^="Удалить" i],[title^="Удалить" i]) {
+  background-color:var(--action-delete-bg)!important;color:var(--action-delete-ink)!important;
+}

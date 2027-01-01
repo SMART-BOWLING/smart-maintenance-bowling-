@@ -120,3 +120,9 @@ body.auth-checking .app{visibility:hidden;pointer-events:none}body.auth-checking
 .smb-staff-delegation-groups{display:grid;gap:8px}
 .smb-staff-center-grants>.profile-permissions{padding:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));background:#f4f5f7}
 #profileStaffSettings[hidden]{display:none!important}
+
+/* Unified employee management hub. Existing role/center authorization remains unchanged. */
+.smb-staff-management-entry{align-items:center;min-height:72px;cursor:pointer}
+.smb-staff-management-arrow{display:grid;place-items:center;width:22px;height:22px;color:#7b8793}
+.smb-staff-management-arrow svg{display:block;width:16px;height:16px}
+.profile-admin-head strong{min-width:0;overflow-wrap:anywhere}
