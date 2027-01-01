@@ -1,0 +1,71 @@
+/* Compact, grouped settings; independently scoped from login and other application views. */
+#siteAccount{max-width:100%;min-width:0}
+#siteAccount .smb-settings-card{border-radius:10px;border-color:#e0e4e8;margin-bottom:13px;background:var(--surface,#fff);overflow:hidden}
+#siteAccount .smb-settings-card[hidden],
+#siteAccount .smb-setting-section[hidden],
+#siteAccount .smb-setting-row[hidden],
+#siteAccount .smb-versions-content[hidden],
+#siteAccount #menuOrderControls[hidden]{display:none!important}
+#siteAccount .smb-account-card{min-height:74px;display:flex;align-items:center;gap:12px;padding:15px}
+.smb-setting-icon{width:34px;height:34px;flex:0 0 34px;border-radius:8px;background:var(--smb-icon-bg,#edf1f5);color:var(--smb-icon-color,#5c7083);display:grid;place-items:center}
+.smb-setting-icon svg{width:19px;height:19px}
+.smb-setting-icon.smb-account-avatar{width:44px;height:44px;flex-basis:44px;background:var(--design-soft,#dcebe3);color:var(--design-ink,#467963);border-radius:12px}
+.smb-account-avatar svg{width:25px;height:25px}
+.smb-account-meta{min-width:0;display:flex;flex-direction:column;gap:2px}
+.smb-account-meta strong{font-size:15px;line-height:1.35;font-weight:650;overflow-wrap:anywhere}
+.smb-account-email{font-size:13px;line-height:1.35;color:#707d88;overflow-wrap:anywhere}
+#siteAccount .smb-setting-row{position:relative;width:100%;min-height:62px;display:flex;align-items:center;justify-content:flex-start;gap:10px;padding:12px;border:0;background:transparent;text-align:left;min-width:0;flex-wrap:nowrap;color:var(--text,#30343b);font:inherit}
+#siteAccount .smb-setting-action{cursor:pointer;touch-action:manipulation}
+#siteAccount .smb-setting-action:active{background:#f2f4f6}
+#siteAccount .smb-setting-action:disabled{cursor:default;opacity:.55}
+#siteAccount .smb-setting-label{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0}
+#siteAccount .smb-setting-title{font-size:15px;line-height:1.25;color:inherit;font-weight:620;overflow-wrap:anywhere}
+#siteAccount .smb-setting-sub{font-size:12px;color:#7b8791;line-height:1.35;overflow-wrap:anywhere}
+#siteAccount .smb-setting-chevron{width:15px;height:15px;flex:0 0 15px;color:#788590}
+#siteAccount .smb-setting-right{display:flex;align-items:center;gap:10px;flex:0 0 auto}
+#siteAccount .smb-setting-chevron-wrap{display:grid;place-items:center}
+#siteAccount .smb-setting-section{border:0;margin:0;padding:0;overflow:visible;background:transparent}
+#siteAccount .smb-settings-card>.smb-setting-section:not([hidden])+.smb-setting-section:not([hidden]),
+#settingsClubCard>.smb-setting-row+.smb-setting-section:not([hidden]){position:relative}
+#siteAccount .smb-settings-card>.smb-setting-section:not([hidden])+.smb-setting-section:not([hidden])::before,
+#settingsClubCard>.smb-setting-row+.smb-setting-section:not([hidden])::before{content:"";position:absolute;top:0;left:53px;right:0;height:1px;background:#e5e8eb;pointer-events:none}
+#settingsAdminCard>.smb-setting-section:not([hidden])~.smb-setting-section:not([hidden])::before,
+#settingsInterfaceCard>.smb-setting-section:not([hidden])~.smb-setting-section:not([hidden])::before{content:"";position:absolute;top:0;left:53px;right:0;height:1px;background:#e5e8eb;pointer-events:none}
+#settingsAdminCard>.smb-setting-section,#settingsInterfaceCard>.smb-setting-section{position:relative}
+#siteAccount .smb-club-edit-button{position:relative;flex:0 0 auto;display:flex;align-items:center;min-height:34px;padding:6px 9px;border:1px solid #dfe4e8;border-radius:8px;font-weight:600;font-size:13px;color:#46515b;background:white;cursor:pointer}
+#siteAccount #clubOpen[hidden],#siteAccount #clubOptions[hidden],#siteAccount #laneCountEdit[hidden]{display:none!important}
+#siteAccount #clubOpen{min-height:42px;min-width:84px;justify-content:center;touch-action:manipulation}
+#siteAccount .smb-club-options{padding:0 12px 10px 56px;display:grid;gap:4px}
+#siteAccount .smb-club-option{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;border:1px solid #e0e4e8;border-radius:7px;padding:9px 12px;text-align:left;background:#fff;color:var(--text,#30343b);font:inherit;font-size:13px;cursor:pointer;touch-action:manipulation}
+#siteAccount .smb-club-option[aria-pressed="true"]{background:var(--design-soft,#e4efe9);color:var(--design-ink,#478165);font-weight:650}
+#siteAccount .smb-club-check{min-width:16px;text-align:center}
+#siteAccount #clubOptions:not([hidden])+#laneSettings:not([hidden]){border-top:1px solid #e5e8eb}
+#siteAccount #clubOptions[hidden]+#laneSettings:not([hidden]){border-top:1px solid #e5e8eb}
+#siteAccount .lane-setting-row:has(#clubLaneCount:not(:disabled)){cursor:pointer;touch-action:manipulation}
+#siteAccount .lane-setting-row .lane-setting-controls{flex:0 0 auto;gap:5px}
+#siteAccount .smb-lane-edit{display:flex;align-items:center;min-height:42px;border:1px solid #dfe4e8;border-radius:8px;background:white;color:#46515b;overflow:hidden;flex:0 0 auto}
+#siteAccount .smb-lane-edit:focus-within{border-color:var(--design-ink,#478165);background:#f7f8fa}
+#siteAccount .smb-lane-edit.smb-lane-readonly{border-color:transparent;background:transparent}
+#siteAccount .lane-setting-controls input{width:42px;min-height:40px;padding:2px 0;border:0;background:transparent;color:#30343b;font-size:16px;font-weight:650;text-align:center;border-radius:6px;-moz-appearance:textfield;cursor:text}
+#siteAccount #laneCountEdit{width:36px;min-height:40px;padding:8px;background:transparent;border:0;color:var(--design-ink,#478165);display:grid;place-items:center;cursor:pointer;touch-action:manipulation}
+#siteAccount #laneCountEdit svg{width:17px;height:17px}
+#siteAccount #laneCountEdit:active{background:var(--design-soft,#e4efe9)}
+#siteAccount .lane-setting-controls input::-webkit-inner-spin-button,#siteAccount .lane-setting-controls input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+#siteAccount .lane-setting-controls input:focus{border:0;background:transparent;text-align:center;outline:none}
+#siteAccount .lane-setting-controls input:disabled{opacity:1;color:#30343b}
+#siteAccount #clubLaneSave:disabled{display:none!important}
+#siteAccount #clubLaneSave{min-height:36px;padding:7px 8px;font-size:12px}
+#siteAccount #desktopNavPreference{font-size:13px;min-width:0;max-width:47%;width:170px}
+#siteAccount #menuOrderStart{display:none!important}
+#siteAccount #menuOrderControls:not([hidden]){border-top:1px solid #e5e8eb}
+#siteAccount .smb-design-disclosure .smb-design-current-swatch{width:13px;height:13px;border-radius:4px;display:block}
+#siteAccount .smb-design-disclosure[aria-expanded="true"] .smb-setting-chevron{transform:rotate(90deg)}
+#siteAccount .smb-design-disclosure[aria-expanded="true"]{background:transparent;color:inherit}
+#siteAccount .smb-design-body:not([hidden]){background:white}
+#siteAccount .smb-version-refresh-button{display:flex;align-items:center;justify-content:center;flex:0 0 auto;min-height:42px;min-width:88px;padding:7px 12px;border:0;border-radius:8px;color:var(--design-ink,#467963);background:var(--design-soft,#e4efe9);font:inherit;font-size:13px;font-weight:650;cursor:pointer;touch-action:manipulation}
+#siteAccount .smb-version-refresh-button:active{filter:brightness(.94)}
+#siteAccount .smb-version-refresh-button:disabled{opacity:.7;cursor:wait}
+#siteAccount #settingsVersionError{padding:0 12px 10px 56px;font-size:12px}
+#siteAccount #settingsVersionError[hidden],#siteAccount #settingsVersionsContent{display:none!important}
+#siteAccount .smb-logout-row{color:#ae4851;min-height:58px}
+@media(max-width:360px){#siteAccount .smb-setting-row{padding:10px;gap:8px}#siteAccount .smb-setting-title{font-size:14px}#siteAccount .smb-setting-sub{font-size:12px}#siteAccount .smb-setting-icon{width:31px;height:31px;flex-basis:31px}#siteAccount .smb-setting-right{gap:5px}#siteAccount .smb-club-edit-button{font-size:12px;padding:6px}#siteAccount .lane-setting-controls{gap:3px}}
