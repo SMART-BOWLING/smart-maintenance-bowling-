@@ -76,7 +76,7 @@ function sync(account){
  versions.hidden=!info.available&&!versionBusy;
  versions.disabled=versionBusy;text(versions,versionBusy?'Обновляю…':'Обновить');
  const status=$('settingsVersionError');if(status){status.hidden=!versionError||!info.available;text(status,versionError)}
- const admin=$('settingsAdminCard'),children=['profileOwnerSetup','profileAdminSettings','profileStaffSettings','settingsVersionsRow'];if(admin)admin.hidden=children.every(id=>!$(id)||$(id).hidden);
+ const admin=$('settingsAdminCard'),children=['profileOwnerSetup','profileAdminSettings','profileStaffSettings'];if(admin)admin.hidden=children.every(id=>!$(id)||$(id).hidden);
  const int=$('settingsInterfaceCard');if(int)int.hidden=!Array.from(int.children).some(e=>!e.hidden);
 }
 window.smbSettingsLayout=Object.freeze({sync});
