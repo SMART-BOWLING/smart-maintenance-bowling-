@@ -73,3 +73,30 @@ body.tasks-loading::after{opacity:1!important;background:var(--smb-loading-tint)
 .tasks-progress-fill{display:block;height:100%;background:var(--accent,#4d8069);border-radius:4px}
 .tasks-lane-tile .tasks-step-progress{padding:5px 6px}
 .tasks-lane-tile .tasks-lane-complete.tasks-instruction{background:#e8edf0;color:#526b7a}
+
+/* Explicit, distinct controls: instruction and whole-task completion. */
+.tasks-step-progress{min-height:58px;background:#e8eef4;border:1px solid #d5e0e9;color:#526b80;gap:4px;padding:7px 9px}
+.tasks-progress-label{display:flex;align-items:center;gap:5px;font-weight:650;font-size:13px;line-height:1.2;min-width:0}
+.tasks-progress-label svg{width:16px;height:16px;flex:0 0 16px}
+.tasks-progress-info{color:#436f58;line-height:1.15}
+.tasks-progress-info small{color:#62796b}
+.tasks-progress-track{background:#d2ddd7}
+.tasks-progress-fill{background:var(--smb-add-color,#4d8069)}
+.tasks-step-progress:active,.tasks-open-instruction:active{filter:brightness(.96)}
+.tasks-step-progress:disabled{opacity:.5;cursor:default}
+.tasks-finish-task,.tasks-open-instruction{font-size:13px;gap:5px;min-height:44px;padding:8px;white-space:nowrap}
+.tasks-finish-task svg,.tasks-open-instruction svg{width:17px;height:17px;flex:0 0 17px}
+.tasks-lane-tile{padding:8px 6px;gap:6px}
+.tasks-lane-tile .tasks-step-progress{padding:6px 3px}
+.tasks-lane-tile .tasks-progress-label{font-size:11.5px;gap:2px;letter-spacing:-.15px;justify-content:center}
+.tasks-lane-tile .tasks-progress-label svg{width:13px;height:13px;flex-basis:13px}
+.tasks-lane-tile .tasks-finish-task,.tasks-lane-tile .tasks-open-instruction{font-size:11.5px;padding:5px 3px;gap:3px;letter-spacing:-.1px}
+.tasks-lane-tile .tasks-finish-task svg,.tasks-lane-tile .tasks-open-instruction svg{width:14px;height:14px;flex-basis:14px}
+/* Single task: title and dates span the card, actions share one explicit row. */
+.tasks-compact-card{grid-template-columns:minmax(0,1fr);gap:10px}
+.tasks-compact-main{gap:8px}
+.tasks-compact-actions{display:grid;grid-template-columns:minmax(0,1fr) minmax(98px,auto);align-items:stretch;gap:8px}
+.tasks-compact-actions.tasks-one-action{grid-template-columns:minmax(0,1fr)}
+.tasks-compact-actions.tasks-one-action .tasks-finish-task{justify-self:end;min-width:112px}
+@media (max-width:379px){.tasks-lane-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (prefers-reduced-motion:no-preference){.tasks-progress-fill{transition:width .15s}}
