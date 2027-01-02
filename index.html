@@ -61,7 +61,7 @@
   let page=await r.text();
   if(!/<head[^>]*>/i.test(page)||!page.includes('id="menuButton"'))throw Error("Invalid app entry");
   const cfg=JSON.stringify({mode:beta?"beta":"live",loaded:id,loaded_version_number:beta?(release.candidate_version_number??(release.version_number+(release.candidate!==release.active?1:0))):release.version_number,active:release.active,candidate:release.candidate,owner:release.owner,published_at:release.published_at,version_number:release.version_number,candidate_version_number:release.candidate_version_number,candidate_built_at:release.candidate_built_at}).replace(/</g,"\\u003c");
-  const runtime=new URL("js/beta-runtime.js?v=20261226-account-theme",ROOT).href;
+  const runtime=new URL("js/beta-runtime.js?v=20270102-checklist",ROOT).href;
   const ui=new URL("js/release-ui-20261226-build-selector.js?v=20261226-build-selector",ROOT).href;
   const injected='<base href="'+folder.href+'"><script>window.__SMB_RELEASE='+cfg+';<\/script><script src="'+runtime+'"><\/script><script src="'+ui+'"><\/script>';
   page=page.replace(/href="manifest\.webmanifest[^"]*"/i,()=> 'href="'+new URL("manifest.webmanifest",ROOT).href+'"').replace(/<head[^>]*>/i,m=>m+injected);
