@@ -65,38 +65,31 @@ body.tasks-loading::after{opacity:1!important;background:var(--smb-loading-tint)
 .tasks-grid.tasks-masonry{display:block;position:relative}
 .tasks-grid.tasks-masonry>.tasks-card{position:absolute;box-sizing:border-box;margin:0}
 
-/* Independent completion progress for each lane and task. */
-.tasks-step-progress{display:grid;gap:5px;width:100%;min-width:0;min-height:36px;padding:6px 8px;border:0;border-radius:8px;text-align:left;background:#e9edea;color:#426b59;font:inherit;cursor:pointer;touch-action:manipulation}
-.tasks-progress-info{display:flex;justify-content:space-between;align-items:center;gap:4px;font-size:12px;line-height:1.2}
-.tasks-progress-info small{color:#64756c;font-size:11px;font-variant-numeric:tabular-nums}
-.tasks-progress-track{display:block;height:4px;border-radius:4px;overflow:hidden;background:#d1dcd5}
-.tasks-progress-fill{display:block;height:100%;background:var(--accent,#4d8069);border-radius:4px}
-.tasks-lane-tile .tasks-step-progress{padding:5px 6px}
-.tasks-lane-tile .tasks-lane-complete.tasks-instruction{background:#e8edf0;color:#526b7a}
-
-/* Explicit, distinct controls: instruction and whole-task completion. */
-.tasks-step-progress{min-height:58px;background:#e8eef4;border:1px solid #d5e0e9;color:#526b80;gap:4px;padding:7px 9px}
-.tasks-progress-label{display:flex;align-items:center;gap:5px;font-weight:650;font-size:13px;line-height:1.2;min-width:0}
-.tasks-progress-label svg{width:16px;height:16px;flex:0 0 16px}
-.tasks-progress-info{color:#436f58;line-height:1.15}
-.tasks-progress-info small{color:#62796b}
-.tasks-progress-track{background:#d2ddd7}
-.tasks-progress-fill{background:var(--smb-add-color,#4d8069)}
-.tasks-step-progress:active,.tasks-open-instruction:active{filter:brightness(.96)}
-.tasks-step-progress:disabled{opacity:.5;cursor:default}
-.tasks-finish-task,.tasks-open-instruction{font-size:13px;gap:5px;min-height:44px;padding:8px;white-space:nowrap}
-.tasks-finish-task svg,.tasks-open-instruction svg{width:17px;height:17px;flex:0 0 17px}
-.tasks-lane-tile{padding:8px 6px;gap:6px}
-.tasks-lane-tile .tasks-step-progress{padding:6px 3px}
-.tasks-lane-tile .tasks-progress-label{font-size:11.5px;gap:2px;letter-spacing:-.15px;justify-content:center}
-.tasks-lane-tile .tasks-progress-label svg{width:13px;height:13px;flex-basis:13px}
-.tasks-lane-tile .tasks-finish-task,.tasks-lane-tile .tasks-open-instruction{font-size:11.5px;padding:5px 3px;gap:3px;letter-spacing:-.1px}
-.tasks-lane-tile .tasks-finish-task svg,.tasks-lane-tile .tasks-open-instruction svg{width:14px;height:14px;flex-basis:14px}
-/* Single task: title and dates span the card, actions share one explicit row. */
-.tasks-compact-card{grid-template-columns:minmax(0,1fr);gap:10px}
+/* A ring reports progress; the two adjacent square buttons perform distinct actions. */
+.tasks-progress-ring{width:46px;height:46px;position:relative;display:grid;place-items:center;flex:0 0 46px;color:var(--smb-add-color,#3d8062);font-variant-numeric:tabular-nums}
+.tasks-progress-ring svg{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke-width:5}
+.tasks-ring-track{stroke:#dce4df}
+.tasks-ring-fill{stroke:currentColor;stroke-linecap:round}
+.tasks-ring-percent{font-size:12px;font-weight:700;line-height:1;position:relative;letter-spacing:-.4px}
+.tasks-open-instruction,.tasks-finish-task{width:44px;min-width:44px;height:44px;min-height:44px;padding:0;flex:0 0 44px;box-sizing:border-box}
+.tasks-open-instruction svg,.tasks-finish-task svg{width:21px;height:21px;flex:none}
+.tasks-lane-tile{padding:8px 6px;gap:7px}
+.tasks-lane-head{display:flex;align-items:center;justify-content:space-between;gap:3px;min-height:46px;min-width:0}
+.tasks-lane-info{display:flex;flex-direction:column;gap:5px;min-width:0}
+.tasks-lane-number{font-size:clamp(12px,3.3vw,15px)}
+.tasks-lane-actions{display:flex;align-items:center;justify-content:center;gap:6px;min-width:0}
+.tasks-lane-tile .tasks-progress-ring{width:40px;height:40px;flex-basis:40px}
+.tasks-lane-tile .tasks-ring-percent{font-size:11px}
+.tasks-compact-card{grid-template-columns:minmax(0,1fr);gap:8px}
 .tasks-compact-main{gap:8px}
-.tasks-compact-actions{display:grid;grid-template-columns:minmax(0,1fr) minmax(98px,auto);align-items:stretch;gap:8px}
-.tasks-compact-actions.tasks-one-action{grid-template-columns:minmax(0,1fr)}
-.tasks-compact-actions.tasks-one-action .tasks-finish-task{justify-self:end;min-width:112px}
-@media (max-width:379px){.tasks-lane-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (prefers-reduced-motion:no-preference){.tasks-progress-fill{transition:width .15s}}
+.tasks-compact-actions{display:flex;flex-direction:row;align-items:center;justify-content:flex-end;gap:8px}
+.tasks-compact-actions .tasks-progress-ring{margin-right:auto}
+@media(min-width:651px){.tasks-lane-number{font-size:14px}}
+@media(max-width:379px){.tasks-lane-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container (max-width:330px){.tasks-lane-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.tasks-group-card{container-type:inline-size}
+/* Keep single-task metadata together with its controls, below its full-width title. */
+.tasks-compact-bottom{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+.tasks-compact-bottom .tasks-meta{flex:1 1 auto}
+.tasks-compact-bottom .tasks-compact-actions{flex:0 0 auto;align-self:center}
+.tasks-compact-bottom .tasks-compact-actions .tasks-progress-ring{margin-right:0}
