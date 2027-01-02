@@ -1,0 +1,146 @@
+#instructionsHost[hidden],#instructionsCrumbs[hidden],#instructionsActions[hidden]{display:none!important}
+.instructions-host{flex:1;min-width:0;min-height:0;overflow:auto;background:var(--background);overscroll-behavior:contain}
+.instructions-wrap{max-width:none;width:100%;margin:0;padding:16px 20px calc(20px + var(--safe-bottom));box-sizing:border-box}
+.instruction-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,400px),1fr));gap:10px;align-items:start}
+.instruction-list .parts-state{grid-column:1/-1}
+.instruction-list-card{display:flex;align-items:center;gap:10px;min-width:0;padding:12px;background:#fff;border:1px solid var(--line);border-radius:10px}
+.instruction-open{display:flex;align-items:center;gap:12px;flex:1;min-width:0;padding:0;background:transparent;border:0;text-align:left;color:var(--text);font:inherit;cursor:pointer;touch-action:manipulation}
+.instruction-open strong{min-width:0;font-size:15px;line-height:1.4;font-weight:650;overflow-wrap:anywhere}
+.instruction-book{display:grid;place-items:center;flex:0 0 42px;width:42px;height:42px;border-radius:8px;background:var(--smb-neutral-bg,#edf0f4);color:var(--smb-neutral-color,#5f6d7c)}.instruction-book svg{width:22px;height:22px}
+.instruction-row-actions{display:flex;align-items:center;gap:6px;flex:none}
+.instruction-icon{display:grid;place-items:center;flex:none;width:var(--smb-action-size,40px);height:var(--smb-action-size,40px);border:0;border-radius:var(--smb-action-radius,8px);padding:0;background:var(--smb-action-bg,#edf0f4);color:var(--smb-action-color,#5f6d7c);cursor:pointer;touch-action:manipulation}.instruction-icon svg{width:var(--smb-action-icon,22px);height:var(--smb-action-icon,22px)}
+.instruction-detail-wrap{display:grid;gap:10px;align-content:start}.instruction-step-card{background:#fff;border:1px solid var(--line);border-radius:10px;min-width:0;padding:14px;display:grid;gap:12px}
+.instruction-step-text{margin:0;color:var(--text);font-size:16px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
+.instruction-step-footer{display:flex;justify-content:space-between;align-items:center;gap:8px}.instruction-step-type{font-size:12px;color:#75808d}
+.instruction-photo{display:grid;place-items:center;position:relative;overflow:hidden;width:100%;height:clamp(240px,48vw,500px);border:0;border-radius:7px;padding:0;background:#fff;cursor:zoom-in}
+.instruction-photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:center;display:block}.instruction-photo:disabled{background:#f5f7f9;cursor:default}.instruction-photo-placeholder{color:#85909a;font-size:13px}
+.instruction-video{width:100%;max-height:560px;background:#111;border-radius:8px}.instruction-video-link{display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:8px;background:#edf1f4;color:#52616f;text-decoration:none;font-weight:600}
+.instructions-host .stock-entry-field[hidden],.instructions-host .stock-entry-photo-frame[hidden]{display:none!important}
+.instruction-textarea{display:block;width:100%;min-height:170px;resize:vertical;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:#f7f8fa;color:var(--text);font:inherit;font-size:16px;line-height:1.5;box-sizing:border-box}
+#instructionsCrumbs .eq-top-search{flex:1 1 0}#instructionsCrumbs input::-webkit-search-cancel-button{-webkit-appearance:none;display:none}
+body.instructions-loading::after{opacity:1!important;background:var(--smb-loading-tint)!important;backdrop-filter:blur(var(--smb-loading-blur))!important;-webkit-backdrop-filter:blur(var(--smb-loading-blur))!important}
+@media(max-width:650px){.instructions-wrap{padding:10px 8px calc(16px + var(--safe-bottom))}.instruction-list{grid-template-columns:1fr;gap:9px}.instruction-list-card{padding:11px;gap:7px}.instruction-open{gap:8px}.instruction-book{width:34px;height:34px;flex-basis:34px}.instruction-book svg{width:20px;height:20px}.instruction-open strong{font-size:14px}.instruction-row-actions{gap:5px}.instruction-step-card{padding:12px;gap:10px}.instruction-step-text{font-size:15px}.instruction-photo{height:clamp(225px,65vw,340px)}}
+
+/* The model replaces only this schematic inside the same instruction card. */
+.instruction-clutch-area{position:relative;display:grid;place-items:center;overflow:hidden;width:100%;height:clamp(240px,48vw,500px);border-radius:7px;background:#f3f4f6}
+.instruction-clutch-canvas{display:block;width:100%;height:100%;min-width:0;min-height:0;touch-action:none;cursor:grab;outline:none}
+.instruction-clutch-canvas:active{cursor:grabbing}
+.instruction-clutch-slot[hidden],.instruction-clutch-area[hidden],.instruction-clutch-slider-row[hidden],.instruction-photo[hidden]{display:none!important}
+.instruction-clutch-tabs{display:flex;gap:5px;align-items:center;flex:none}
+.instruction-clutch-tab{height:var(--smb-action-size,40px);border:0;border-radius:var(--smb-action-radius,8px);padding:0 12px;background:#edf0f4;color:#5f6d7c;font:600 14px system-ui;cursor:pointer;touch-action:manipulation}
+.instruction-clutch-tab[aria-pressed="true"]{background:#e1ece7;color:#356b59}
+.instruction-clutch-slider-row{display:grid;gap:5px;padding:0 2px 4px}
+.instruction-clutch-stage{font-size:13px;color:#576470;text-align:center;min-height:18px}
+.instruction-clutch-slider-line{display:flex;align-items:center;gap:6px}
+.instruction-clutch-slider{min-width:0;flex:1;width:100%;height:32px;margin:0;accent-color:#518273;touch-action:pan-y}
+.instruction-clutch-small:disabled{opacity:.4;cursor:default}
+.instruction-clutch-status{padding:18px;color:var(--text,#30343b);font-size:15px;text-align:center}
+.instruction-clutch-status button{display:block;margin:8px auto 0}
+@media(max-width:650px){.instruction-clutch-area{height:clamp(225px,65vw,340px)}.instruction-clutch-tab{padding:0 10px}.instruction-clutch-slider-line{gap:4px}}
+
+.instruction-clutch-expand{position:absolute;top:7px;right:7px;z-index:1;background:#fff;box-shadow:0 1px 4px #0001}
+.instruction-clutch-dialog{max-width:1000px;height:calc(100dvh - 24px)}
+.instruction-clutch-dialog .instruction-clutch-area{height:auto;flex:1;min-height:0;border-radius:0}
+.instruction-clutch-dialog .instruction-clutch-slider-row{padding:12px}
+.instruction-clutch-dialog .instruction-clutch-expand{display:none}
+.instruction-clutch-dialog .eq-image-action[aria-pressed="true"]{background:#e1ece7;color:#356b59}
+.instruction-clutch-dialog .eq-image-toolbar{flex:none}
+@media(max-width:480px){.instruction-clutch-dialog{height:calc(100dvh - 16px)}.instruction-clutch-dialog .eq-image-controls{gap:4px}}
+
+/* DISTRIBUTOR: approved maintenance layout. Other instruction pages keep their original styles. */
+.instruction-distributor-wrap{gap:10px}
+.instruction-distributor-wrap .instruction-step-card{border-radius:12px;gap:8px}
+.instruction-distributor-title{font:700 18px/1.35 system-ui;margin:0;color:var(--text);overflow-wrap:anywhere}
+.instruction-distributor-text .instruction-step-text{line-height:1.5;white-space:pre-wrap}
+.instruction-distributor-note{padding:10px 12px;border-radius:9px;background:#f6efe1;color:#795a2d;font-size:14px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
+.instruction-distributor-list{margin:0;padding-left:21px;color:var(--text);font-size:16px;line-height:1.48}.instruction-distributor-list li+li{margin-top:3px}
+.instruction-distributor-wrap .instruction-distributor-section{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 2px 0;border:0;background:transparent;box-shadow:none}
+.instruction-distributor-section-title{margin:0;font:750 13px/1.3 system-ui;letter-spacing:.045em;text-transform:uppercase;color:#65717d;min-width:0;overflow-wrap:anywhere}
+.instruction-distributor-section .instruction-icon{width:30px;height:30px;border-radius:7px}.instruction-distributor-section .instruction-icon svg{width:17px;height:17px}
+.instruction-distributor-wrap .instruction-step-footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:nowrap;gap:7px}
+.instruction-distributor-wrap .instruction-clutch-tabs{margin:0;gap:6px}.instruction-distributor-wrap .instruction-clutch-tab{height:var(--smb-action-size,40px)}
+.instruction-roller-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;min-width:0}
+.instruction-roller-tile{display:flex;flex-direction:column;min-width:0;background:#f0f2f4;border-radius:9px;padding:7px;gap:6px}
+.instruction-roller-image{display:block;aspect-ratio:1;width:100%;border:0;background:#f0f2f4;border-radius:6px;overflow:hidden;padding:0;cursor:zoom-in}.instruction-roller-image img{width:100%;height:100%;object-fit:contain;display:block}
+.instruction-roller-label{font-size:13px;line-height:1.28;overflow-wrap:anywhere;flex:1}
+.instruction-roller-link{align-self:flex-start;display:inline-flex;background:#d8e8e2;color:#356c5c;text-decoration:none;font:700 13px/1.2 system-ui;border-radius:6px;padding:7px 10px}
+@media(max-width:650px){.instruction-distributor-title{font-size:17px}.instruction-distributor-list{font-size:15px}.instruction-roller-label{font-size:12px}.instruction-roller-tile{padding:6px;gap:5px}.instruction-distributor-wrap .instruction-clutch-tab{padding:0 10px}}
+@media(max-width:360px){.instruction-roller-grid{gap:5px}.instruction-roller-tile{padding:4px}.instruction-roller-label{font-size:11px}.instruction-distributor-wrap .instruction-clutch-tabs{gap:4px}}
+
+/* Inline autoplay animation transport, without native fullscreen controls. */
+.instruction-animation-player{display:flex;align-items:center;gap:10px;min-width:0;color:#53616b;padding:0 1px;min-height:34px}
+.instruction-animation-toggle{appearance:none;border:0;background:#e8edef;color:#3b685c;border-radius:8px;height:34px;width:34px;flex:0 0 34px;display:grid;place-items:center;cursor:pointer;padding:7px}
+.instruction-animation-toggle svg{width:20px;height:20px;display:block}
+.instruction-animation-toggle:disabled{opacity:.5;cursor:default}
+.instruction-animation-seek{appearance:none;-webkit-appearance:none;flex:1;min-width:0;width:100%;margin:0;height:34px;background:transparent;cursor:pointer;touch-action:pan-y}
+.instruction-animation-seek::-webkit-slider-runnable-track{height:5px;border-radius:9px;background:linear-gradient(to right,#659e8d 0 var(--progress,0%),#e1e7e9 var(--progress,0%) 100%)}
+.instruction-animation-seek::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:#4a8475;border:2px solid #fff;margin-top:-5.5px;box-shadow:0 0 0 1px #a8bcb7}
+.instruction-animation-seek::-moz-range-track{height:5px;border-radius:9px;background:#e1e7e9}
+.instruction-animation-seek::-moz-range-progress{height:5px;border-radius:9px;background:#659e8d}
+.instruction-animation-seek::-moz-range-thumb{width:14px;height:14px;border:2px solid #fff;border-radius:50%;background:#4a8475;box-shadow:0 0 0 1px #a8bcb7}
+.instruction-animation-time{font-variant-numeric:tabular-nums;font-size:12px;white-space:nowrap;color:#64717c;flex:none}
+@media(max-width:650px){.instruction-animation-player{gap:8px;min-height:40px}.instruction-animation-toggle{height:40px;width:40px;flex-basis:40px}.instruction-animation-seek{height:40px}}
+
+/* Animation is a single snug card: media follows its actual aspect ratio. */
+.instruction-step-card.instruction-animation-card,.instruction-distributor-wrap .instruction-step-card.instruction-animation-card{box-sizing:border-box;width:100%;max-width:var(--animation-card-width,900px);justify-self:center;min-width:0;padding:0;gap:0;overflow:hidden;background:var(--background)}
+.instruction-animation-card .instruction-video{display:block;width:100%;height:auto;max-height:none;border-radius:0;object-fit:contain}
+.instruction-animation-card .instruction-animation-player{box-sizing:border-box;width:100%;padding:7px 10px;background:var(--background)}
+.instruction-animation-card .instruction-step-footer{padding:0 10px 10px;background:var(--background)}
+
+/* Inline 3D previews cannot intercept page scroll or rotate/zoom. A moved canvas in the opened dialog retains its original controls. */
+.instruction-clutch-slot>.instruction-clutch-area{touch-action:auto;cursor:zoom-in}.instruction-clutch-slot>.instruction-clutch-area>.instruction-clutch-canvas,.instruction-clutch-slot>.instruction-clutch-area>img{pointer-events:none;touch-action:auto!important;cursor:inherit!important;-webkit-user-drag:none;user-select:none}
+
+/* Worn gear, worn sleeve and the seizure animation share one native instruction card. */
+.instruction-step-card.instruction-wear-comparison,.instruction-distributor-wrap .instruction-step-card.instruction-wear-comparison{background:var(--background);padding:9px;gap:8px}
+.instruction-wear-comparison-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:start;min-width:0}
+.instruction-wear-comparison-panel{display:flex;flex-direction:column;gap:6px;min-width:0;max-width:100%;background:var(--background)}
+.instruction-wear-comparison-label{font-size:14px;line-height:1.25;min-height:2.5em;color:var(--text);overflow-wrap:anywhere}
+.instruction-wear-comparison-model>.instruction-clutch-slot>.instruction-clutch-area,.instruction-wear-comparison-model>.instruction-photo{height:auto;aspect-ratio:1;min-height:0;background:var(--background)}
+.instruction-wear-comparison-model .instruction-clutch-expand{width:32px;height:32px;top:5px;right:5px}
+.instruction-wear-comparison-model .instruction-clutch-expand svg{width:19px;height:19px}
+.instruction-wear-comparison-tabs{gap:4px}.instruction-wear-comparison-tabs .instruction-clutch-tab{height:32px;padding:0 8px;font-size:12px}
+.instruction-wear-comparison-video.instruction-animation-card{max-width:none;width:100%}
+.instruction-wear-comparison-video .instruction-animation-player{padding:3px 0;gap:6px}
+.instruction-wear-comparison-video .instruction-animation-toggle{width:34px;height:34px;flex-basis:34px}
+.instruction-wear-comparison-video .instruction-animation-time{font-size:11px}
+@media(max-width:700px){.instruction-wear-comparison-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.instruction-wear-comparison-video{grid-column:1/-1}.instruction-wear-comparison-label{font-size:12px}.instruction-wear-comparison-video .instruction-wear-comparison-label{min-height:0}.instruction-wear-comparison-video .instruction-animation-toggle{width:40px;height:40px;flex-basis:40px}.instruction-wear-comparison-video .instruction-animation-player{gap:8px}.instruction-wear-comparison-video .instruction-animation-time{font-size:12px}}
+
+/* One transport for every inline instruction video; expanded view retains it. */
+.instruction-media-shell{display:flex;flex-direction:column;gap:7px;min-width:0;width:100%;box-sizing:border-box}
+.instruction-animation-card .instruction-media-shell{gap:0}
+.instruction-media-shell>.instruction-video{display:block;min-width:0;object-fit:contain}
+.instruction-media-expand{color:#3b685c}
+.instruction-media-expand:focus-visible,.instruction-animation-toggle:focus-visible,.instruction-animation-seek:focus-visible{outline:2px solid #8db0a4;outline-offset:2px}
+.instruction-media-placeholder{width:100%;min-width:0}
+.instruction-video-dialog{position:fixed;inset:0;width:100vw;max-width:none;height:100dvh;max-height:none;margin:0;padding:0;border:0;border-radius:0;background:#15191c;overflow:hidden;box-sizing:border-box}
+.instruction-video-dialog[open]{display:flex}
+.instruction-video-dialog::backdrop{background:#15191c}
+.instruction-video-dialog .instruction-media-shell:fullscreen{width:100%;height:100%;max-width:none;max-height:none;background:#15191c}
+.instruction-video-dialog .instruction-media-shell{height:100%;width:100%;display:flex;flex-direction:column;gap:0;min-height:0}
+.instruction-video-dialog .instruction-video{flex:1 1 0!important;min-height:0!important;width:100%!important;height:100%!important;max-height:none!important;aspect-ratio:auto!important;border-radius:0!important;object-fit:contain!important;background:#15191c!important}
+.instruction-video-dialog .instruction-animation-player{flex:0 0 auto;padding:9px max(12px,env(safe-area-inset-right)) max(9px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));background:var(--background,#f4f5f6);min-height:44px;box-sizing:border-box}
+@media(max-width:360px){.instruction-media-shell .instruction-animation-player{gap:5px}.instruction-media-shell .instruction-animation-time{font-size:11px}.instruction-media-shell .instruction-animation-toggle{width:36px;height:36px;flex-basis:36px}}
+
+.instruction-checklist-summary{background:#fff;border:1px solid #dde4df;border-radius:12px;padding:14px 16px;display:grid;gap:9px}
+.instruction-checklist-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;color:#354f43;font-size:14px}
+.instruction-checklist-count{white-space:nowrap;font-weight:700;font-variant-numeric:tabular-nums}
+.instruction-checklist-track{height:7px;background:#e3eae5;border-radius:6px;overflow:hidden}
+.instruction-checklist-fill{display:block;height:100%;background:#548467;border-radius:6px;transition:width .15s}
+.instruction-checklist-notice{color:#526d60;font-size:13px;line-height:1.35}
+.instruction-checklist-notice:empty{display:none}
+.instruction-step-card[data-check-step]{transition:background .15s,border-color .15s}
+.instruction-step-card.instruction-step-done{background:#edf0ef;border-color:#dce1de}
+.instruction-step-done .instruction-step-text,.instruction-step-done .instruction-distributor-step-title{color:#68766e}
+.instruction-check-step{display:flex;align-items:center;gap:10px;min-height:44px;width:100%;margin-top:12px;padding:9px 12px;background:#e7efe9;border:none;border-radius:9px;color:#436e56;font:inherit;font-size:14px;font-weight:600;line-height:1.3;text-align:left;cursor:pointer;touch-action:manipulation;box-sizing:border-box}
+.instruction-check-step .instruction-check-box{border:1.5px solid #7a9b87;display:grid;place-items:center;border-radius:5px;width:23px;height:23px;flex:0 0 23px;background:#fff}
+.instruction-check-box svg{width:17px;height:17px;visibility:hidden}
+.instruction-check-step[aria-checked=true]{background:#dce4df;color:#526b5d}
+.instruction-check-step[aria-checked=true] .instruction-check-box{background:#56826a;border-color:#56826a;color:#fff}
+.instruction-check-step[aria-checked=true] svg{visibility:visible}
+.instruction-check-step:disabled{cursor:default;opacity:.75}
+
+.instruction-basic-label{font-size:13px;color:var(--smb-add-color,#3d8062);font-weight:700}
+.instruction-plan-safety{display:grid;gap:5px;padding:12px 14px;background:var(--card,#fff);border:1px solid var(--line,#dde4df);border-radius:12px}.instruction-plan-safety strong{font-size:16px}.instruction-plan-safety p{margin:0;color:var(--muted,#65716c);font-size:14px;line-height:1.45}
+.instruction-advanced-fold{min-width:0;background:#fff;border:1px solid var(--line,#dde4df);border-radius:12px;overflow:hidden}.instruction-advanced-toggle{display:flex;align-items:center;gap:12px;cursor:pointer;list-style:none;padding:13px 14px;min-height:54px;box-sizing:border-box}.instruction-advanced-toggle::-webkit-details-marker{display:none}.instruction-advanced-toggle::marker{content:""}.instruction-advanced-book{width:40px;height:40px;display:grid;place-items:center;background:#f5e5e6;color:#ad5b60;border-radius:10px;flex:none}.instruction-advanced-book svg{width:22px;height:22px}.instruction-advanced-info{min-width:0;flex:1;display:grid;gap:3px}.instruction-advanced-info strong{font-size:17px}.instruction-advanced-count{color:#ad5b60;font-size:13px}.instruction-advanced-chevron{display:grid;place-items:center;color:#75818a;transition:transform .18s}.instruction-advanced-fold[open] .instruction-advanced-chevron{transform:rotate(90deg)}.instruction-advanced-content{display:grid;gap:10px;padding:0 10px 10px}.instruction-advanced-notice{margin:0;padding:10px 4px 3px;font-size:14px;line-height:1.45;color:var(--muted,#65716c)}
+
+.instruction-checklist-compact{padding:9px 13px;gap:3px}.instruction-checklist-compact .instruction-checklist-notice:empty{display:none}.instruction-header-progress{width:40px!important;height:40px!important;flex-basis:40px!important;align-self:center}.instruction-header-progress .tasks-ring-percent{font-size:10px}
