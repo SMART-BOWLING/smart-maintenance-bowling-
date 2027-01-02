@@ -93,3 +93,8 @@ body.tasks-loading::after{opacity:1!important;background:var(--smb-loading-tint)
 .tasks-compact-bottom .tasks-meta{flex:1 1 auto}
 .tasks-compact-bottom .tasks-compact-actions{flex:0 0 auto;align-self:center}
 .tasks-compact-bottom .tasks-compact-actions .tasks-progress-ring{margin-right:0}
+
+/* Split ring: 60% limit = 100% planned, separate optional sector. */
+.tasks-progress-split .tasks-ring-track,.tasks-progress-split .tasks-ring-fill,.tasks-progress-split .tasks-ring-deep-fill{stroke-linecap:butt}
+.tasks-progress-split .tasks-ring-deep-fill{stroke:var(--smb-delete-color,#bd565a)}
+.tasks-progress-split .tasks-ring-stop{stroke:#69766f;stroke-width:2;stroke-linecap:round}
