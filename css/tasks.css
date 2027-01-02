@@ -64,3 +64,12 @@ body.tasks-loading::after{opacity:1!important;background:var(--smb-loading-tint)
 /* Independent card columns on desktop. Standard grid remains the mobile fallback. */
 .tasks-grid.tasks-masonry{display:block;position:relative}
 .tasks-grid.tasks-masonry>.tasks-card{position:absolute;box-sizing:border-box;margin:0}
+
+/* Independent completion progress for each lane and task. */
+.tasks-step-progress{display:grid;gap:5px;width:100%;min-width:0;min-height:36px;padding:6px 8px;border:0;border-radius:8px;text-align:left;background:#e9edea;color:#426b59;font:inherit;cursor:pointer;touch-action:manipulation}
+.tasks-progress-info{display:flex;justify-content:space-between;align-items:center;gap:4px;font-size:12px;line-height:1.2}
+.tasks-progress-info small{color:#64756c;font-size:11px;font-variant-numeric:tabular-nums}
+.tasks-progress-track{display:block;height:4px;border-radius:4px;overflow:hidden;background:#d1dcd5}
+.tasks-progress-fill{display:block;height:100%;background:var(--accent,#4d8069);border-radius:4px}
+.tasks-lane-tile .tasks-step-progress{padding:5px 6px}
+.tasks-lane-tile .tasks-lane-complete.tasks-instruction{background:#e8edf0;color:#526b7a}

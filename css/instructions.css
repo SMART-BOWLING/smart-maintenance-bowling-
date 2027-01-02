@@ -120,3 +120,21 @@ body.instructions-loading::after{opacity:1!important;background:var(--smb-loadin
 .instruction-video-dialog .instruction-video{flex:1 1 0!important;min-height:0!important;width:100%!important;height:100%!important;max-height:none!important;aspect-ratio:auto!important;border-radius:0!important;object-fit:contain!important;background:#15191c!important}
 .instruction-video-dialog .instruction-animation-player{flex:0 0 auto;padding:9px max(12px,env(safe-area-inset-right)) max(9px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));background:var(--background,#f4f5f6);min-height:44px;box-sizing:border-box}
 @media(max-width:360px){.instruction-media-shell .instruction-animation-player{gap:5px}.instruction-media-shell .instruction-animation-time{font-size:11px}.instruction-media-shell .instruction-animation-toggle{width:36px;height:36px;flex-basis:36px}}
+
+.instruction-checklist-summary{background:#fff;border:1px solid #dde4df;border-radius:12px;padding:14px 16px;display:grid;gap:9px}
+.instruction-checklist-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;color:#354f43;font-size:14px}
+.instruction-checklist-count{white-space:nowrap;font-weight:700;font-variant-numeric:tabular-nums}
+.instruction-checklist-track{height:7px;background:#e3eae5;border-radius:6px;overflow:hidden}
+.instruction-checklist-fill{display:block;height:100%;background:#548467;border-radius:6px;transition:width .15s}
+.instruction-checklist-notice{color:#526d60;font-size:13px;line-height:1.35}
+.instruction-checklist-notice:empty{display:none}
+.instruction-step-card[data-check-step]{transition:background .15s,border-color .15s}
+.instruction-step-card.instruction-step-done{background:#edf0ef;border-color:#dce1de}
+.instruction-step-done .instruction-step-text,.instruction-step-done .instruction-distributor-step-title{color:#68766e}
+.instruction-check-step{display:flex;align-items:center;gap:10px;min-height:44px;width:100%;margin-top:12px;padding:9px 12px;background:#e7efe9;border:none;border-radius:9px;color:#436e56;font:inherit;font-size:14px;font-weight:600;line-height:1.3;text-align:left;cursor:pointer;touch-action:manipulation;box-sizing:border-box}
+.instruction-check-step .instruction-check-box{border:1.5px solid #7a9b87;display:grid;place-items:center;border-radius:5px;width:23px;height:23px;flex:0 0 23px;background:#fff}
+.instruction-check-box svg{width:17px;height:17px;visibility:hidden}
+.instruction-check-step[aria-checked=true]{background:#dce4df;color:#526b5d}
+.instruction-check-step[aria-checked=true] .instruction-check-box{background:#56826a;border-color:#56826a;color:#fff}
+.instruction-check-step[aria-checked=true] svg{visibility:visible}
+.instruction-check-step:disabled{cursor:default;opacity:.75}
